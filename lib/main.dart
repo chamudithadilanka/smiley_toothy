@@ -3,12 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:smiley_toothy/screens/loading_screen/bloc_loading_screen/loading_bloc.dart';
 import 'package:smiley_toothy/screens/splash_screen/dart/splash_screen.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/service/notification_service.dart';
 
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized(); // ← required for Hive
   await HivService.init();                  // ← init Hive before app starts
-
+  await NotificationService.init();
   runApp(
     MultiBlocProvider(
       providers: [

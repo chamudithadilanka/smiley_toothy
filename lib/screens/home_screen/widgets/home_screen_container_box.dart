@@ -1,81 +1,247 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/service/hive_service.dart';
 
-import '../../../custom_widgets/home_container_box_button.dart';
-
-class HomeScreenContainerBoxRight extends StatelessWidget {
+class HomeScreenContainerBoxRight extends StatefulWidget {
   const HomeScreenContainerBoxRight({super.key});
+
+  @override
+  State<HomeScreenContainerBoxRight> createState() =>
+      _HomeScreenContainerBoxRightState();
+}
+
+class _HomeScreenContainerBoxRightState
+    extends State<HomeScreenContainerBoxRight> {
+
+  // ── Get days remaining ──
+  int get _daysRemaining => HivService.brushDaysRemaining();
+  bool get _isExpired    => HivService.isBrushExpired();
+  bool get _hasStarted   => HivService.getBrushStartDate() != null;
+
+  // ── Progress 0.0 → 1.0 (fills as days pass) ──
+  double get _progress {
+    if (!_hasStarted) return 0.0;
+    final used = 90 - _daysRemaining;
+    return (used / 90).clamp(0.0, 1.0);
+  }
+
+  // ── Color based on days left ──
+  Color get _progressColor {
+    if (_daysRemaining > 30) return Colors.greenAccent.shade400;
+    if (_daysRemaining > 10) return Colors.orangeAccent;
+    return Colors.redAccent;
+  }
+
+  void _onStartNewBrush() {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20)),
+        title: const Text('🪥 New Brush?'),
+        content: Text(
+          _hasStarted
+              ? 'Replace your current brush and start the 3-month timer again?'
+              : 'Start tracking your toothbrush? We\'ll remind you to replace it in 3 months!',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              HivService.startNewBrush();
+              Navigator.pop(context);
+              setState(() {});
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor:  Colors.green,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('Yes, Start!',
+                style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    final sw = size.width;
-    final sh = size.height;
+    final sw   = size.width;
+    final sh   = size.height;
 
     return Container(
-      width: sw * 0.430,
+      width:  sw * 0.430,
       height: sh * 0.120,
       decoration: BoxDecoration(
-        border: Border.all(color: kMainLoadingWhitContainerColor, width: 3),
+        border: Border.all(
+          // Red border when expired
+          color: _isExpired
+              ? Colors.redAccent
+              : kMainLoadingWhitContainerColor,
+          width: _isExpired ? 2.5 : 3,
+        ),
         borderRadius: BorderRadius.circular(10),
-        color: kMainLoadingWhitContainerColor.withOpacity(0.1),
+        color:        kMainLoadingWhitContainerColor.withValues(alpha: 0.1),
         boxShadow: [
           BoxShadow(
-            color: kMainLoadingWhitContainerColor.withOpacity(0.15),
-            blurRadius: 25,
+            color: _isExpired
+                ? Colors.red.withValues(alpha: 0.3)
+                : kMainLoadingWhitContainerColor.withValues(alpha: 0.15),
+            blurRadius:  25,
             spreadRadius: 5,
-            offset: Offset(1, 1),
+            offset:      const Offset(1, 1),
           ),
         ],
       ),
       child: Padding(
         padding: EdgeInsets.all(sw * 0.02),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisAlignment:  MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Title Row ──────────────────────────────
+
+            // ── Title ──
             Text(
-              "Brush Expire In:",
+              _isExpired
+                  ? "🚨 Replace Brush!"
+                  : "Brush Expires In:",
               style: TextStyle(
-                color: kMainLoadingWhitContainerColor,
+                color:      _isExpired
+                    ? Colors.redAccent
+                    : kMainLoadingWhitContainerColor,
                 fontWeight: FontWeight.w600,
-                fontSize: sw * 0.032,
+                fontSize:   sw * 0.030,
               ),
             ),
 
-            // ── Time + Image Row ───────────────────────
+            // ── Content row ──
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment:  MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.start, // optional
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "12:00",
-                        style: TextStyle(
-                          color: kMainLoadingWhitContainerColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: sw * 0.045,
-                        ),
-                      ),
-                      HomeContainerBoxButton(),
 
+                      // ── Days display OR start button ──
+                      if (!_hasStarted)
+                      // Not started yet — show start button
+                        GestureDetector(
+                          onTap: _onStartNewBrush,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color:        Colors.greenAccent.shade400,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              '+ Start',
+                              style: TextStyle(
+                                color:      Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize:   sw * 0.030,
+                              ),
+                            ),
+                          ),
+                        )
+                      else if (_isExpired)
+                      // Expired — show get new brush button
+                        GestureDetector(
+                          onTap: _onStartNewBrush,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color:        Colors.redAccent,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'Get New 🪥',
+                              style: TextStyle(
+                                color:      Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize:   sw * 0.028,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                      // Active — show days remaining
+                        RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '$_daysRemaining',
+                                style: TextStyle(
+                                  color:      _progressColor,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize:   sw * 0.066,
+                                ),
+                              ),
+                              TextSpan(
+                                text: ' days',
+                                style: TextStyle(
+                                  color:    kMainLoadingWhitContainerColor
+                                      .withValues(alpha: 0.8),
+                                  fontSize: sw * 0.035,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                      const SizedBox(height: 4),
+
+                      // ── Progress bar ──
+                      if (_hasStarted)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: LinearProgressIndicator(
+                            value:           _progress,
+                            minHeight:       5,
+                            backgroundColor: Colors.white.withValues(alpha: 0.2),
+                            valueColor:      AlwaysStoppedAnimation<Color>(
+                                _progressColor),
+                          ),
+                        ),
+
+                      // ── "New Brush" tap hint when active ──
+                      if (_hasStarted && !_isExpired)
+                        GestureDetector(
+                          onTap: _onStartNewBrush,
+                          child: Text(
+                            'Tap to replace',
+                            style: TextStyle(
+                              color:    kMainLoadingWhitContainerColor
+                                  .withValues(alpha: 0.5),
+                              fontSize: sw * 0.022,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
+
+                // ── Brush image ──
                 Image.asset(
                   "assets/image/brush.png",
-                  width: sw * 0.2,
-                  height: sh * 0.064,
-                  fit: BoxFit.contain,
+                  width:  sw * 0.18,
+                  height: sh * 0.06,
+                  fit:    BoxFit.contain,
+                  color: _isExpired
+                      ? Colors.redAccent.withValues(alpha: 0.7)
+                      : null, // tint red when expired
                 ),
               ],
             ),
-
+            SizedBox(height: sh * 0.0001,)
           ],
         ),
       ),

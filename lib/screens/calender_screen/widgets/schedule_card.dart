@@ -5,12 +5,16 @@ import 'package:smiley_toothy/service/hive_service.dart';
 
 class BrushingTimerCard extends StatefulWidget {
   final ScheduleModel schedule;
-  final VoidCallback? onChanged;
+  final VoidCallback?  onChanged;
+  final bool           forcePastDay;
+  final String?        heroTag;
 
   const BrushingTimerCard({
     super.key,
     required this.schedule,
     this.onChanged,
+    this.forcePastDay = false,
+    this.heroTag,
   });
 
   @override
@@ -27,22 +31,47 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
       _isMorning ? const Color(0xFF4DC8F5) : const Color(0xFF6C63FF);
 
   Color get _shadowColor => _isMorning
-      ? const Color(0xFF4DC8F5).withOpacity(0.4)
-      : const Color(0xFF6C63FF).withOpacity(0.4);
+      ? const Color(0xFF4DC8F5).withValues(alpha: 0.4)
+      : const Color(0xFF6C63FF).withValues(alpha: 0.4);
 
-  bool get _isMorning => widget.schedule.title == 'Morning';
-
-  // ── Read completion directly from Hive model ──
+  bool get _isMorning   => widget.schedule.title == 'Morning';
   bool get _isCompleted => widget.schedule.isCompleted;
+
+  bool get _isTimePassed {
+    if (_isCompleted) return false;
+    // Past day cards always show as missed
+    if (widget.forcePastDay) return true;
+    try {
+      final rawTime    = widget.schedule.time.trim();
+      final spaceIdx   = rawTime.lastIndexOf(' ');
+      final timePart   = spaceIdx != -1
+          ? rawTime.substring(0, spaceIdx).trim() : rawTime;
+      final periodPart = spaceIdx != -1
+          ? rawTime.substring(spaceIdx + 1).trim().toUpperCase() : '';
+      final colonIdx = timePart.indexOf(':');
+      int hour   = int.parse(
+          colonIdx != -1 ? timePart.substring(0, colonIdx) : timePart);
+      int minute = int.parse(
+          colonIdx != -1 ? timePart.substring(colonIdx + 1) : '0');
+      final isPm = periodPart == 'PM';
+      if (isPm && hour != 12) hour += 12;
+      if (!isPm && hour == 12) hour = 0;
+      hour   = hour.clamp(0, 23);
+      minute = minute.clamp(0, 59);
+      final now           = DateTime.now();
+      final scheduledTime =
+      DateTime(now.year, now.month, now.day, hour, minute);
+      return now.isAfter(scheduledTime);
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _resetTimer();
-    // If already completed, show full progress
-    if (_isCompleted) {
-      _remainingSeconds = 0;
-    }
+    _totalSeconds     = widget.schedule.durationMinutes * 60;
+    _remainingSeconds = _isCompleted ? 0 : _totalSeconds;
   }
 
   void _resetTimer() {
@@ -51,9 +80,22 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
   }
 
   void _startStop() {
-    // ── Block if already completed ──
-    if (_isCompleted) return;
-
+    // Block all interaction on past day cards
+    if (_isCompleted || widget.forcePastDay) return;
+    if (!_isRunning && _isTimePassed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              '${widget.schedule.title} brushing time has passed for today!'),
+          backgroundColor: Colors.redAccent,
+          behavior:        SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     if (_isRunning) {
       _timer?.cancel();
       setState(() => _isRunning = false);
@@ -61,6 +103,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
       if (_remainingSeconds == 0) _resetTimer();
       setState(() => _isRunning = true);
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
         if (_remainingSeconds > 0) {
           setState(() => _remainingSeconds--);
         } else {
@@ -76,17 +119,15 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
     widget.schedule.isCompleted = true;
     HivService.updateSchedule(widget.schedule);
     widget.onChanged?.call();
-    setState(() {}); // rebuild to show completed button
-
+    if (mounted) setState(() {});
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('🎉 Great job!'),
+        shape:   RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title:   const Text('🎉 Great job!'),
         content: Text(
-          'You finished your ${widget.schedule.title.toLowerCase()} brushing!',
-        ),
+            'You finished your ${widget.schedule.title.toLowerCase()} brushing!'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -98,53 +139,44 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
   }
 
   Future<void> _pickTime() async {
-    if (_isCompleted) return; // can't change time after completion
+    if (_isCompleted || _isRunning || widget.forcePastDay) return;
     try {
-      final rawTime  = widget.schedule.time.trim();
-      final spaceIdx = rawTime.lastIndexOf(' ');
-      final timePart = spaceIdx != -1
-          ? rawTime.substring(0, spaceIdx).trim()
-          : rawTime;
+      final rawTime    = widget.schedule.time.trim();
+      final spaceIdx   = rawTime.lastIndexOf(' ');
+      final timePart   = spaceIdx != -1
+          ? rawTime.substring(0, spaceIdx).trim() : rawTime;
       final periodPart = spaceIdx != -1
-          ? rawTime.substring(spaceIdx + 1).trim().toUpperCase()
-          : '';
+          ? rawTime.substring(spaceIdx + 1).trim().toUpperCase() : '';
       final colonIdx = timePart.indexOf(':');
-      int hour       = int.parse(colonIdx != -1
-          ? timePart.substring(0, colonIdx)
-          : timePart);
-      int minute     = int.parse(colonIdx != -1
-          ? timePart.substring(colonIdx + 1)
-          : '0');
+      int hour   = int.parse(
+          colonIdx != -1 ? timePart.substring(0, colonIdx) : timePart);
+      int minute = int.parse(
+          colonIdx != -1 ? timePart.substring(colonIdx + 1) : '0');
       final isPm = periodPart == 'PM';
       if (isPm && hour != 12) hour += 12;
       if (!isPm && hour == 12) hour = 0;
       hour   = hour.clamp(0, 23);
       minute = minute.clamp(0, 59);
-
       final picked = await showTimePicker(
         context: context,
         initialTime: TimeOfDay(hour: hour, minute: minute),
         builder: (context, child) => Theme(
           data: Theme.of(context).copyWith(
             colorScheme: ColorScheme.light(
-              primary: _cardColor,
-              onSurface: Colors.black,
-            ),
+                primary: _cardColor, onSurface: Colors.black),
           ),
           child: child!,
         ),
       );
-
       if (picked != null && mounted) {
         setState(() => widget.schedule.time = _formatTimeOfDay(picked));
         HivService.updateSchedule(widget.schedule);
         widget.onChanged?.call();
       }
     } catch (_) {
-      final picked = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.now(),
-      );
+      if (!mounted) return;
+      final picked =
+      await showTimePicker(context: context, initialTime: TimeOfDay.now());
       if (picked != null && mounted) {
         setState(() => widget.schedule.time = _formatTimeOfDay(picked));
         HivService.updateSchedule(widget.schedule);
@@ -174,239 +206,322 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
   }
 
   double get _progress => _isCompleted
-      ? 1.0 // full bar when completed
-      : (_totalSeconds == 0
-      ? 0
-      : 1 - (_remainingSeconds / _totalSeconds));
+      ? 1.0
+      : (_totalSeconds == 0 ? 0 : 1 - (_remainingSeconds / _totalSeconds));
+
+  _ButtonState get _buttonState {
+    if (_isCompleted)  return _ButtonState.completed;
+    if (_isRunning)    return _ButtonState.running;
+    if (_isTimePassed) return _ButtonState.missed;
+    return _ButtonState.ready;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 400),
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      height: 150,
-      decoration: BoxDecoration(
-        // ── Card dims slightly when completed ──
-        color: _isCompleted
-            ? _cardColor.withOpacity(0.75)
-            : _cardColor,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: _isCompleted
-                ? Colors.green.withOpacity(0.3)
-                : _shadowColor,
-            blurRadius: _isCompleted ? 20 : 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // ── Icon pops out top-left ──
-          Positioned(
-            left: -20,
-            top: -60,
-            bottom: 60,
-            child: Center(
+    final mq = MediaQuery.of(context);
+    final sw = mq.size.width;
+    final sh = mq.size.height;
+
+    final cardHeight      = sh * 0.175;
+    final iconSize        = sw * 0.190;
+    final iconLeft        = -(sw * 0.048);
+    final iconTop         = -(sh * 0.030);
+    final contentPadLeft  = sw * 0.175;
+    final contentPadRight = sw * 0.038;
+    final badgeIconSize   = sw * 0.028;
+    final timerFontSize   = sw * 0.068;
+    final timeFontSize    = sw * 0.036;
+    final btnPadH         = sw * 0.043;
+    final btnPadV         = sh * 0.007;
+    final btnFontSize     = sw * 0.031;
+    final btnIconSize     = sw * 0.034;
+    final tickSize        = sw * 0.062;
+    final tickIconSize    = sw * 0.038;
+
+    return Hero(
+      tag: widget.heroTag ?? 'brushing_card_${widget.schedule.dateKey}_${widget.schedule.title}',
+      child: Container(
+        margin: EdgeInsets.symmetric(
+            horizontal: sw * 0.038, vertical: sh * 0.009),
+        height: cardHeight,
+        decoration: BoxDecoration(
+          color: _isCompleted ? _cardColor.withValues(alpha: 0.75) : _cardColor,
+          borderRadius: BorderRadius.circular(sw * 0.058),
+          boxShadow: [
+            BoxShadow(
+              color: _isCompleted
+                  ? Colors.green.withValues(alpha: 0.3)
+                  : _isTimePassed && !_isRunning
+                  ? Colors.red.withValues(alpha: 0.3)
+                  : _shadowColor,
+              blurRadius: 16,
+              offset:     const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+
+            // ── Icon pops out top-left ──
+            Positioned(
+              left: iconLeft,
+              top:  iconTop,
               child: Stack(
                 children: [
                   Image.asset(
                     _isMorning
                         ? 'assets/image/sun.png'
                         : 'assets/image/moon.png',
-                    width: 80,
-                    height: 80,
+                    width:  iconSize,
+                    height: iconSize,
                   ),
-                  // ── Green tick overlay on icon when completed ──
                   if (_isCompleted)
                     Positioned(
-                      right: 0,
+                      right:  0,
                       bottom: 0,
                       child: Container(
-                        width: 26,
-                        height: 26,
+                        width:  tickSize,
+                        height: tickSize,
                         decoration: const BoxDecoration(
-                          color: Colors.green,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.check,
-                          color: Colors.white,
-                          size: 16,
-                        ),
+                            color: Colors.green, shape: BoxShape.circle),
+                        child: Icon(Icons.check,
+                            color: Colors.white, size: tickIconSize),
+                      ),
+                    ),
+                  if (_isTimePassed && !_isRunning && !_isCompleted)
+                    Positioned(
+                      right:  0,
+                      bottom: 0,
+                      child: Container(
+                        width:  tickSize,
+                        height: tickSize,
+                        decoration: const BoxDecoration(
+                            color: Colors.redAccent, shape: BoxShape.circle),
+                        child: Icon(Icons.close,
+                            color: Colors.white, size: tickIconSize),
                       ),
                     ),
                 ],
               ),
             ),
-          ),
 
-          // ── Card content ──
-          Padding(
-            padding: const EdgeInsets.only(
-                left: 72, right: 16, top: 12, bottom: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            // ── Card content ──
+            Padding(
+              padding: EdgeInsets.only(
+                left:   contentPadLeft,
+                right:  contentPadRight,
+                top:    sh * 0.014,
+                bottom: sh * 0.014,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment:  MainAxisAlignment.spaceBetween,
+                children: [
 
-                // Row 1: Title + badge
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Brushing Timer',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500),
-                    ),
-                    // ── Badge changes to "Done" when completed ──
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: _isCompleted
-                            ? Colors.green.withOpacity(0.85)
-                            : Colors.white.withOpacity(0.25),
-                        borderRadius: BorderRadius.circular(20),
+                  // Row 1: Title + status badge
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Brushing Timer',
+                        style: TextStyle(
+                            color:      Colors.white,
+                            fontSize:   sw * 0.031,
+                            fontWeight: FontWeight.w500),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_isCompleted) ...[
-                            const Icon(Icons.check_circle,
-                                color: Colors.white, size: 11),
-                            const SizedBox(width: 3),
-                          ],
-                          Text(
-                            _isCompleted
-                                ? 'Done'
-                                : (_isMorning ? 'Day' : 'Night'),
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                // Row 2: Timer display
-                Text(
-                  _isCompleted ? '00 : 00' : _timerDisplay,
-                  style: TextStyle(
-                      color: _isCompleted
-                          ? Colors.white.withOpacity(0.6)
-                          : Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2),
-                ),
-
-                // Row 3: Progress bar — full green when completed
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: LinearProgressIndicator(
-                    value: _progress,
-                    minHeight: 6,
-                    backgroundColor: Colors.white.withOpacity(0.3),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      _isCompleted
-                          ? Colors.greenAccent.shade400
-                          : const Color(0xFFE8D44D),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                // Row 4: Time + button
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-
-                    // Time label (no edit icon when completed)
-                    GestureDetector(
-                      onTap: _isRunning || _isCompleted ? null : _pickTime,
-                      child: Row(
-                        children: [
-                          Text(
-                            widget.schedule.time,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1),
-                          ),
-                          if (!_isCompleted) ...[
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.edit,
-                              color: Colors.white
-                                  .withOpacity(_isRunning ? 0.2 : 0.7),
-                              size: 13,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-
-                    // ── Completed button (green, locked) ──
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _isCompleted
-                            ? Colors.greenAccent.shade400
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: _isCompleted
-                            ? [
-                          BoxShadow(
-                            color: Colors.green.withOpacity(0.4),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          )
-                        ]
-                            : [],
-                      ),
-                      child: GestureDetector(
-                        onTap: _isCompleted ? null : _startStop,
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        padding: EdgeInsets.symmetric(
+                            horizontal: sw * 0.024, vertical: sh * 0.003),
+                        decoration: BoxDecoration(
+                          color: switch (_buttonState) {
+                            _ButtonState.completed =>
+                                Colors.green.withValues(alpha: 0.85),
+                            _ButtonState.missed =>
+                                Colors.red.withValues(alpha: 0.85),
+                            _ButtonState.running =>
+                                Colors.white.withValues(alpha: 0.45),
+                            _ButtonState.ready =>
+                                Colors.white.withValues(alpha: 0.25),
+                          },
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (_isCompleted)
-                              const Icon(Icons.check,
-                                  color: Colors.white, size: 14),
-                            if (_isCompleted) const SizedBox(width: 4),
+                            Icon(
+                              switch (_buttonState) {
+                                _ButtonState.completed => Icons.check_circle,
+                                _ButtonState.missed    => Icons.access_time_filled,
+                                _ButtonState.running   => Icons.circle,
+                                _ButtonState.ready     => null,
+                              },
+                              color: _buttonState == _ButtonState.running
+                                  ? Colors.greenAccent
+                                  : Colors.white,
+                              size: badgeIconSize,
+                            ),
+                            if (_buttonState != _ButtonState.ready)
+                              SizedBox(width: sw * 0.007),
                             Text(
-                              _isCompleted
-                                  ? 'Completed'
-                                  : (_isRunning ? 'Stop' : 'Start'),
+                              switch (_buttonState) {
+                                _ButtonState.completed => 'Done',
+                                _ButtonState.missed    => 'Missed',
+                                _ButtonState.running   => 'Running',
+                                _ButtonState.ready     =>
+                                (_isMorning ? 'Day' : 'Night'),
+                              },
                               style: TextStyle(
-                                  color: _isCompleted
-                                      ? Colors.white
-                                      : _cardColor,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold),
+                                  color:      Colors.white,
+                                  fontSize:   sw * 0.026,
+                                  fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
                       ),
+                    ],
+                  ),
+
+                  // Row 2: Timer display
+                  Text(
+                    _isCompleted ? '00 : 00' : _timerDisplay,
+                    style: TextStyle(
+                        color: _isCompleted
+                            ? Colors.white.withValues(alpha: 0.6)
+                            : Colors.white,
+                        fontSize:      timerFontSize,
+                        fontWeight:    FontWeight.bold,
+                        letterSpacing: 2),
+                  ),
+
+                  // Row 3: Progress bar
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: LinearProgressIndicator(
+                      value:      _progress,
+                      minHeight:  sh * 0.007,
+                      backgroundColor: Colors.white.withValues(alpha: 0.3),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        switch (_buttonState) {
+                          _ButtonState.completed => Colors.greenAccent.shade400,
+                          _ButtonState.missed    => Colors.redAccent.withValues(alpha: 0.7),
+                          _                      => const Color(0xFFE8D44D),
+                        },
+                      ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+
+                  // Row 4: Time label + action button
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      GestureDetector(
+                        onTap: _pickTime,
+                        child: Row(
+                          children: [
+                            Text(
+                              widget.schedule.time,
+                              style: TextStyle(
+                                  color:         Colors.white,
+                                  fontSize:      timeFontSize,
+                                  fontWeight:    FontWeight.w600,
+                                  letterSpacing: 1),
+                            ),
+                            // Only show edit icon on today's cards
+                            if (!_isCompleted &&
+                                !_isTimePassed &&
+                                !widget.forcePastDay) ...[
+                              SizedBox(width: sw * 0.010),
+                              Icon(
+                                Icons.edit,
+                                color: Colors.white
+                                    .withValues(alpha: _isRunning ? 0.2 : 0.7),
+                                size: sw * 0.031,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: _startStop,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          padding: EdgeInsets.symmetric(
+                              horizontal: btnPadH, vertical: btnPadV),
+                          decoration: BoxDecoration(
+                            color: switch (_buttonState) {
+                              _ButtonState.completed =>
+                              Colors.greenAccent.shade400,
+                              _ButtonState.missed =>
+                                  Colors.redAccent.withValues(alpha: 0.9),
+                              _ => Colors.white,
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: switch (_buttonState) {
+                                  _ButtonState.completed =>
+                                      Colors.green.withValues(alpha: 0.4),
+                                  _ButtonState.missed =>
+                                      Colors.red.withValues(alpha: 0.3),
+                                  _ => Colors.transparent,
+                                },
+                                blurRadius: 8,
+                                offset:     const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                switch (_buttonState) {
+                                  _ButtonState.completed => Icons.check,
+                                  _ButtonState.missed    =>
+                                  Icons.access_time_filled,
+                                  _ButtonState.running   => Icons.stop,
+                                  _ButtonState.ready     => Icons.play_arrow,
+                                },
+                                color: switch (_buttonState) {
+                                  _ButtonState.completed ||
+                                  _ButtonState.missed => Colors.white,
+                                  _ => _cardColor,
+                                },
+                                size: btnIconSize,
+                              ),
+                              SizedBox(width: sw * 0.010),
+                              Text(
+                                switch (_buttonState) {
+                                  _ButtonState.completed => 'Completed',
+                                  _ButtonState.missed    => 'Missed',
+                                  _ButtonState.running   => 'Stop',
+                                  _ButtonState.ready     => 'Start',
+                                },
+                                style: TextStyle(
+                                  color: switch (_buttonState) {
+                                    _ButtonState.completed ||
+                                    _ButtonState.missed => Colors.white,
+                                    _ => _cardColor,
+                                  },
+                                  fontSize:   btnFontSize,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
+
+enum _ButtonState { ready, running, completed, missed }

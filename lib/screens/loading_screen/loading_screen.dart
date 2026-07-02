@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:smiley_toothy/screens/loading_screen/bloc_loading_screen/loading_bloc.dart';
@@ -84,7 +83,7 @@ class _LoadingScreenState extends State<LoadingScreen>
           decoration: BoxDecoration(
             gradient: RadialGradient(
               colors: [
-                kMainBackgroundBlueNormal.withOpacity(1.0),
+                kMainBackgroundBlueNormal.withValues(alpha: 1.0),
                 kMainBackgroundBlueDark,
                 kMainBackgroundBlueDark,
               ],
@@ -124,7 +123,7 @@ class _LoadingScreenState extends State<LoadingScreen>
                               boxShadow: [
                                 BoxShadow(
                                   color: kMainLoadingWhitContainerColor
-                                      .withOpacity(0.2),
+                                      .withValues(alpha: 0.2),
                                   offset: const Offset(0, 1),
                                   blurRadius: 1,
                                   spreadRadius: 30,
@@ -142,7 +141,7 @@ class _LoadingScreenState extends State<LoadingScreen>
                         width: 210,
                         height: 210,
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade400.withOpacity(0.2),
+                          color: Colors.grey.shade400.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(300),
                         ),
                       ),
@@ -179,13 +178,13 @@ class _LoadingScreenState extends State<LoadingScreen>
                           boxShadow: [
                             // bottom shadow — gives depth
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.5),
+                              color: Colors.black.withValues(alpha: 0.5),
                               offset: const Offset(0, 2),
                               blurRadius: 6,
                             ),
                             // subtle top highlight — makes it look raised
                             BoxShadow(
-                              color: Colors.white.withOpacity(0.5),
+                              color: Colors.white.withValues(alpha: 0.5),
                               offset: const Offset(0, 2),
                               blurRadius: 4,
                             ),
@@ -194,8 +193,8 @@ class _LoadingScreenState extends State<LoadingScreen>
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: [
-                              kMainLoadingWhitContainerColor.withOpacity(0.9),
-                              kMainLoadingWhitContainerColor.withOpacity(0.7),
+                              kMainLoadingWhitContainerColor.withValues(alpha: 0.9),
+                              kMainLoadingWhitContainerColor.withValues(alpha: 0.7),
                             ],
                           ),
                         ),

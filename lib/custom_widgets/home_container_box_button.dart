@@ -12,7 +12,7 @@ class HomeContainerBoxButton extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [kMainBackgroundBlueNormal,kMainBackgroundBlueDark]),
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: kMainLoadingWhitContainerColor.withOpacity(0.4),width: 2),
+        border: Border.all(color: kMainLoadingWhitContainerColor.withValues(alpha: 0.4),width: 2),
         boxShadow: [
           BoxShadow(color: kMainBackgroundBlueDark,spreadRadius: 5,blurRadius: 60)
         ]

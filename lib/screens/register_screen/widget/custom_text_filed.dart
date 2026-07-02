@@ -9,7 +9,7 @@ class CustomTextInputRegisterScreen extends StatelessWidget {
   final bool isHintText;
   final double boarderRadius;
 
-  CustomTextInputRegisterScreen({
+  const CustomTextInputRegisterScreen({
     super.key,
     required this.hintText,
     required this.isNumber,
@@ -34,7 +34,7 @@ class CustomTextInputRegisterScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(boarderRadius),
 
             boxShadow: [
-              BoxShadow( color: Colors.black.withOpacity(0.2),
+              BoxShadow( color: Colors.black.withValues(alpha: 0.2),
                 offset: Offset(0, 1),
                 blurRadius: 10,),
             ],

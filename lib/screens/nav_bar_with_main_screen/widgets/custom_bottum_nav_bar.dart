@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/nav_item.dart';
-
 import '../../../color_theme/color_theme.dart';
 
 class CustomBottomNavBar extends StatelessWidget {
@@ -14,41 +13,51 @@ class CustomBottomNavBar extends StatelessWidget {
   });
 
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _lightBlue = Color(0xFF60A5FA);
-  static const _navBarHeight = 90.0;
-  static const _floatingBtnSize = 75.0;
-  static const _overlapAmount = 20.0;
-
-  // ✅ Change this to any color you want for the gap background
-  static  final Color  _backgroundColor = kMainBackgroundBlueDark;
+  static const _lightBlue   = Color(0xFF60A5FA);
+  static final  Color _backgroundColor = kMainBackgroundBlueDark;
 
   @override
   Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final sw = mq.size.width;
+    final sh = mq.size.height;
+
+    // ✅ All sizes scale with screen — no hardcoded values
+    final isTablet       = mq.size.shortestSide >= 600;
+    final navBarHeight   = isTablet ? sh * 0.110 : sh * 0.095;
+    final floatingBtnSize = isTablet ? sw * 0.140 : sw * 0.175;
+    final overlapAmount  = floatingBtnSize * 0.28;
+    final iconSize       = isTablet ? sw * 0.040 : sw * 0.055;
+    final calIconSize    = selectedIndex == 1
+        ? iconSize * 1.20
+        : iconSize;
+
     return ColoredBox(
-      color: _backgroundColor, // ← background fills the full SizedBox area
+      color: _backgroundColor,
       child: SizedBox(
-        height: _navBarHeight + _overlapAmount,
+        height: navBarHeight + overlapAmount,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // ── White bar at the bottom ──
+
+            // ── White bar ──
             Positioned(
               bottom: 0,
-              left: 0,
-              right: 0,
-              height: _navBarHeight,
+              left:   0,
+              right:  0,
+              height: navBarHeight,
               child: Container(
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(28),
+                    topLeft:  Radius.circular(28),
                     topRight: Radius.circular(28),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Color(0x14000000),
+                      color:      Color(0x14000000),
                       blurRadius: 20,
-                      offset: Offset(0, -4),
+                      offset:     Offset(0, -4),
                     ),
                   ],
                 ),
@@ -56,19 +65,20 @@ class CustomBottomNavBar extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     NavItem(
-                      icon: Icons.home_rounded,
-                      index: 0,
+                      icon:          Icons.home_rounded,
+                      index:         0,
                       selectedIndex: selectedIndex,
-                      onTap: onItemTapped,
-                      primaryColor: _primaryBlue,
+                      onTap:         onItemTapped,
+                      primaryColor:  _primaryBlue,
                     ),
-                    const SizedBox(width: _floatingBtnSize + 16),
+                    // ✅ Gap scales with floating button size
+                    SizedBox(width: floatingBtnSize + sw * 0.04),
                     NavItem(
-                      icon: Icons.person_outline_rounded,
-                      index: 2,
+                      icon:          Icons.person_outline_rounded,
+                      index:         2,
                       selectedIndex: selectedIndex,
-                      onTap: onItemTapped,
-                      primaryColor: _primaryBlue,
+                      onTap:         onItemTapped,
+                      primaryColor:  _primaryBlue,
                     ),
                   ],
                 ),
@@ -77,16 +87,16 @@ class CustomBottomNavBar extends StatelessWidget {
 
             // ── Floating center button ──
             Positioned(
-              top: 0,
-              left: 0,
+              top:   0,
+              left:  0,
               right: 0,
               child: Center(
                 child: GestureDetector(
                   onTap: () => onItemTapped(1),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    width: _floatingBtnSize,
-                    height: _floatingBtnSize,
+                    width:  floatingBtnSize,
+                    height: floatingBtnSize,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: const RadialGradient(
@@ -96,14 +106,14 @@ class CustomBottomNavBar extends StatelessWidget {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: _primaryBlue.withValues(alpha: 0.4),
-                          blurRadius: 20,
+                          color:        _primaryBlue.withValues(alpha: 0.4),
+                          blurRadius:   20,
                           spreadRadius: 4,
-                          offset: const Offset(0, 4),
+                          offset:       const Offset(0, 4),
                         ),
                         BoxShadow(
-                          color: _lightBlue.withValues(alpha: 0.3),
-                          blurRadius: 40,
+                          color:        _lightBlue.withValues(alpha: 0.3),
+                          blurRadius:   40,
                           spreadRadius: 10,
                         ),
                       ],
@@ -111,12 +121,13 @@ class CustomBottomNavBar extends StatelessWidget {
                     child: Icon(
                       Icons.calendar_month_rounded,
                       color: Colors.white,
-                      size: selectedIndex == 1 ? 32 : 28,
+                      size:  calIconSize,
                     ),
                   ),
                 ),
               ),
             ),
+
           ],
         ),
       ),

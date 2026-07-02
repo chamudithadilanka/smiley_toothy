@@ -15,10 +15,10 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  // ── Controllers (NEW) ──────────────────────────────────────
-  final _nameController  = TextEditingController();
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _ageController   = TextEditingController();
+  final _ageController = TextEditingController();
+
   String? selectGender;
 
   @override
@@ -29,14 +29,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  // ── Save to Hive + Navigate (NEW) ─────────────────────────
   void _onRegister() {
-    final name  = _nameController.text.trim();
+    final name = _nameController.text.trim();
     final email = _emailController.text.trim();
-    final age   = int.tryParse(_ageController.text.trim());
+    final age = int.tryParse(_ageController.text.trim());
 
-    // Basic validation
-    if (name.isEmpty || email.isEmpty || age == null || selectGender == null) {
+    if (name.isEmpty ||
+        email.isEmpty ||
+        age == null ||
+        selectGender == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please fill all fields'),
@@ -46,15 +47,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    // Save user to Hive
-    HivService.saveUser(UserModel(
-      name:   name,
-      email:  email,
-      age:    age,
-      gender: selectGender!,
-    ));
+    HivService.saveUser(
+      UserModel(
+        name: name,
+        email: email,
+        age: age,
+        gender: selectGender!,
+      ),
+    );
 
-    // Navigate (your existing navigation)
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -65,177 +66,304 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth  = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
+    final media = MediaQuery.of(context);
+
+    final sw = media.size.width;
+    final sh = media.size.height;
+
+    final bool isTablet = sw >= 600;
+
+    double responsive({
+      required double mobile,
+      required double tablet,
+    }) {
+      return isTablet ? tablet : mobile;
+    }
 
     return Scaffold(
-      body: SingleChildScrollView(
-        child: Container(
-          width: screenWidth,
-          height: screenHeight * 1.0,
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              colors: [kMainBackgroundBlueNormal, kMainBackgroundBlueDark],
-            ),
+      resizeToAvoidBottomInset: true,
+
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            radius: 1.4,
+            center: const Alignment(0, -0.3),
+            colors: [
+              kMainBackgroundBlueNormal,
+              kMainBackgroundBlueDark,
+            ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(10.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                SizedBox(height: screenHeight * 0.08),
-                Image.asset("assets/image/create_account.png", width: 380),
-                SizedBox(height: screenHeight * 0.05),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100),
-                  child: Container(
-                    width: screenWidth * 0.44,
-                    height: screenHeight * 0.19,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(100),
-                      boxShadow: [
-                        BoxShadow(
-                          color: kMainLoadingWhitContainerColor.withValues(alpha: 0.2),
-                          spreadRadius: 3,
-                          blurRadius: 3,
+        ),
+
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+
+                padding: EdgeInsets.only(
+                  left: sw * 0.05,
+                  right: sw * 0.05,
+                  top: sh * 0.02,
+                  bottom: media.viewInsets.bottom + 20,
+                ),
+
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight,
+                  ),
+
+                  child: IntrinsicHeight(
+                    child: Column(
+                      children: [
+                        SizedBox(height: sh * 0.02),
+
+                        // ================= IMAGE =================
+
+                        Image.asset(
+                          "assets/image/create_account.png",
+                          width: responsive(
+                            mobile: sw * 0.75,
+                            tablet: 400,
+                          ),
+                          fit: BoxFit.contain,
                         ),
+
+                        SizedBox(height: sh * 0.03),
+
+                        // ================= TOOTH =================
+
+                        Container(
+                          width: responsive(
+                            mobile: sw * 0.34,
+                            tablet: 220,
+                          ),
+
+                          height: responsive(
+                            mobile: sw * 0.34,
+                            tablet: 220,
+                          ),
+
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+
+                            border: Border.all(
+                              color: kMainLoadingIndicatorYellowdark,
+                              width: 3,
+                            ),
+
+                            boxShadow: [
+                              BoxShadow(
+                                color:
+                                kMainLoadingWhitContainerColor
+                                    .withValues(alpha: 0.15),
+                                blurRadius: 15,
+                                spreadRadius: 2,
+                              ),
+                            ],
+
+                            image: const DecorationImage(
+                              image: AssetImage(
+                                "assets/image/splash_screen_teeth.png",
+                              ),
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+
+                        SizedBox(height: sh * 0.05),
+
+                        // ================= NAME =================
+
+                        CustomTextInputRegisterScreen(
+                          controller: _nameController,
+                          hintText: "Enter Your Name",
+                          isNumber: false,
+                          isHintText: true,
+                          boarderRadius: 35,
+                        ),
+
+                        SizedBox(height: sh * 0.022),
+
+                        // ================= EMAIL =================
+
+                        CustomTextInputRegisterScreen(
+                          controller: _emailController,
+                          hintText: "Enter Your Email",
+                          isNumber: false,
+                          isHintText: true,
+                          boarderRadius: 35,
+                        ),
+
+                        SizedBox(height: sh * 0.022),
+
+                        // ================= AGE =================
+
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: Text(
+                                "Age",
+                                style: TextStyle(
+                                  fontSize: responsive(
+                                    mobile: 18,
+                                    tablet: 22,
+                                  ),
+                                  fontWeight: FontWeight.w600,
+                                  color:
+                                  kMainLoadingIndicatorYellowdark,
+                                ),
+                              ),
+                            ),
+
+                            SizedBox(width: sw * 0.03),
+
+                            Expanded(
+                              flex: 6,
+                              child:
+                              CustomTextInputRegisterScreen(
+                                controller: _ageController,
+                                hintText: "15",
+                                isNumber: true,
+                                isHintText: true,
+                                boarderRadius: 100,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        SizedBox(height: sh * 0.025),
+
+                        // ================= GENDER =================
+
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: Text(
+                                "Gender",
+                                style: TextStyle(
+                                  fontSize: responsive(
+                                    mobile: 18,
+                                    tablet: 22,
+                                  ),
+                                  fontWeight: FontWeight.w600,
+                                  color:
+                                  kMainLoadingIndicatorYellowdark,
+                                ),
+                              ),
+                            ),
+
+                            SizedBox(width: sw * 0.03),
+
+                            Expanded(
+                              flex: 6,
+                              child:
+                              DropdownButtonFormField<String>(
+                                initialValue: selectGender,
+
+                                dropdownColor: Colors.white,
+
+                                iconEnabledColor:
+                                kMainLoadingIndicatorYellowdark,
+
+                                style: TextStyle(
+                                  color:
+                                  kMainLoadingIndicatorYellowdark,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: responsive(
+                                    mobile: 15,
+                                    tablet: 18,
+                                  ),
+                                ),
+
+                                decoration: InputDecoration(
+                                  filled: true,
+                                  fillColor: Colors.white
+                                      .withValues(alpha: 0.03),
+
+                                  contentPadding:
+                                  EdgeInsets.symmetric(
+                                    horizontal: sw * 0.04,
+                                    vertical: sh * 0.018,
+                                  ),
+
+                                  enabledBorder:
+                                  OutlineInputBorder(
+                                    borderRadius:
+                                    BorderRadius.circular(30),
+
+                                    borderSide: BorderSide(
+                                      color:
+                                      kMainLoadingIndicatorYellowdark,
+                                      width: 2.5,
+                                    ),
+                                  ),
+
+                                  focusedBorder:
+                                  OutlineInputBorder(
+                                    borderRadius:
+                                    BorderRadius.circular(30),
+
+                                    borderSide: BorderSide(
+                                      color:
+                                      kMainLoadingIndicatorYellowdark,
+                                      width: 3,
+                                    ),
+                                  ),
+                                ),
+
+                                hint: Text(
+                                  "Select",
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: responsive(
+                                      mobile: 14,
+                                      tablet: 17,
+                                    ),
+                                  ),
+                                ),
+
+                                items: ["Male", "Female"]
+                                    .map((item) {
+                                  return DropdownMenuItem(
+                                    value: item,
+                                    child: Text(item),
+                                  );
+                                }).toList(),
+
+                                onChanged: (value) {
+                                  setState(() {
+                                    selectGender = value;
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        SizedBox(height: sh * 0.06),
+
+                        // ================= BUTTON =================
+
+                        SizedBox(
+                          width: double.infinity,
+                          child: CustomButtonRegister(
+                            onPress: _onRegister,
+                          ),
+                        ),
+
+                        SizedBox(height: sh * 0.03),
                       ],
-                      border: Border.all(
-                        color: kMainLoadingIndicatorYellowdark,
-                        width: 3,
-                      ),
-                      image: const DecorationImage(
-                        image: AssetImage("assets/image/splash_screen_teeth.png"),
-                      ),
                     ),
                   ),
                 ),
-                SizedBox(height: screenHeight * 0.06),
-
-                // ── Name field (controller added) ──
-                CustomTextInputRegisterScreen(
-                  controller: _nameController,   // ← ADD THIS
-                  hintText: "Enter Your Name",
-                  isNumber: false,
-                  isHintText: true,
-                  boarderRadius: 35,
-                ),
-                SizedBox(height: screenHeight * 0.02),
-
-                // ── Email field (controller added) ──
-                CustomTextInputRegisterScreen(
-                  controller: _emailController,  // ← ADD THIS
-                  hintText: "Enter Your Email",
-                  isNumber: false,
-                  isHintText: true,
-                  boarderRadius: 35,
-                ),
-                SizedBox(height: screenHeight * 0.02),
-
-                // ── Age row (controller added) ──
-                Row(
-                  children: [
-                    SizedBox(width: screenWidth * 0.07),
-                    Text(
-                      "Enter Your Age : ",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w500,
-                        color: kMainLoadingIndicatorYellowdark,
-                      ),
-                    ),
-                    Expanded(
-                      child: SizedBox(
-                        child: CustomTextInputRegisterScreen(
-                          controller: _ageController,  // ← ADD THIS
-                          isHintText: true,
-                          hintText: "ex - 15",
-                          isNumber: true,
-                          boarderRadius: 100,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: screenHeight * 0.02),
-                // ── Gender dropdown (unchanged) ──
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    SizedBox(width: screenWidth * 0.07),
-                    Text(
-                      "Select Gender  : ",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w500,
-                        color: kMainLoadingIndicatorYellowdark,
-                      ),
-                    ),
-                    SizedBox(width: screenWidth * 0.05),
-                    Expanded(
-                      child: SizedBox(
-                        width: screenWidth * 0.04,
-                        child: DropdownButtonFormField<String>(
-                          value: selectGender,
-                          hint: const Text(
-                            "Select",
-                            style: TextStyle(color: Colors.white),
-                          ),
-                          style: TextStyle(
-                            color: kMainLoadingWhitContainerColor.withValues(alpha: 0.6),
-                            fontSize: 18,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: InputDecoration(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 15,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: kMainLoadingIndicatorYellowdark,
-                                width: 3,
-                              ),
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: kMainLoadingIndicatorYellowdark,
-                                width: 3,
-                              ),
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                          ),
-                          dropdownColor: Colors.white,
-                          items: ["Male", "Female"].map((item) {
-                            return DropdownMenuItem(
-                              value: item,
-                              child: Text(
-                                item,
-                                style: TextStyle(
-                                  color: kMainLoadingIndicatorYellowdark,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (value) {
-                            setState(() => selectGender = value);
-                          },
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: screenWidth * 0.05),
-                  ],
-                ),
-                SizedBox(height: screenHeight * 0.11),
-
-                // ── Button (onPress now calls _onRegister) ──
-                CustomButtonRegister(
-                  onPress: _onRegister,  // ← CHANGED from inline Navigator to _onRegister
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),
