@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/notifications/notifications.dart';
 
 class BrushingTimerCard extends StatefulWidget {
   final ScheduleModel schedule;
@@ -118,6 +119,13 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
   void _markCompleted() {
     widget.schedule.isCompleted = true;
     HivService.updateSchedule(widget.schedule);
+    Notifications.scheduleDailyReminders();
+    Notifications.showImmediateNotification(
+      id: _isMorning ? 9001 : 9002,
+      title: '🎉 ${_isMorning ? "Morning" : "Night"} Brushing Completed!',
+      body: 'Great job keeping your teeth clean! 🦷',
+      notificationId: 'completed_${widget.schedule.title.toLowerCase()}_${widget.schedule.dateKey}',
+    );
     widget.onChanged?.call();
     if (mounted) setState(() {});
     showDialog(
@@ -140,6 +148,9 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
 
   Future<void> _pickTime() async {
     if (_isCompleted || _isRunning || widget.forcePastDay) return;
+
+    // ── Parse current stored time ──
+    int hour = 8, minute = 0;
     try {
       final rawTime    = widget.schedule.time.trim();
       final spaceIdx   = rawTime.lastIndexOf(' ');
@@ -148,42 +159,77 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
       final periodPart = spaceIdx != -1
           ? rawTime.substring(spaceIdx + 1).trim().toUpperCase() : '';
       final colonIdx = timePart.indexOf(':');
-      int hour   = int.parse(
+      hour   = int.parse(
           colonIdx != -1 ? timePart.substring(0, colonIdx) : timePart);
-      int minute = int.parse(
+      minute = int.parse(
           colonIdx != -1 ? timePart.substring(colonIdx + 1) : '0');
       final isPm = periodPart == 'PM';
       if (isPm && hour != 12) hour += 12;
       if (!isPm && hour == 12) hour = 0;
       hour   = hour.clamp(0, 23);
       minute = minute.clamp(0, 59);
-      final picked = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay(hour: hour, minute: minute),
-        builder: (context, child) => Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-                primary: _cardColor, onSurface: Colors.black),
-          ),
-          child: child!,
-        ),
-      );
-      if (picked != null && mounted) {
-        setState(() => widget.schedule.time = _formatTimeOfDay(picked));
-        HivService.updateSchedule(widget.schedule);
-        widget.onChanged?.call();
-      }
     } catch (_) {
-      if (!mounted) return;
-      final picked =
-      await showTimePicker(context: context, initialTime: TimeOfDay.now());
-      if (picked != null && mounted) {
-        setState(() => widget.schedule.time = _formatTimeOfDay(picked));
-        HivService.updateSchedule(widget.schedule);
-        widget.onChanged?.call();
-      }
+      // fallback to 08:00 if parsing fails
     }
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: hour, minute: minute),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: ColorScheme.light(
+              primary: _cardColor, onSurface: Colors.black),
+        ),
+        child: child!,
+      ),
+    );
+
+    if (picked == null || !mounted) return;
+
+    // ── Save new time ──
+    final newTimeStr = _formatTimeOfDay(picked);
+    setState(() => widget.schedule.time = newTimeStr);
+    HivService.updateSchedule(widget.schedule);
+
+    // ── Re-schedule BOTH reminders (1h + 30min) with await ──
+    await Notifications.scheduleDailyReminders();
+
+    widget.onChanged?.call();
+
+    // ── Show confirmation snackbar with exact reminder times ──
+    if (!mounted) return;
+    final brushTime = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+      picked.hour,
+      picked.minute,
+    );
+    final oneHour   = brushTime.subtract(const Duration(hours: 1));
+    final thirtyMin = brushTime.subtract(const Duration(minutes: 30));
+
+    String _fmt(DateTime t) {
+      final h  = t.hour > 12 ? t.hour - 12 : (t.hour == 0 ? 12 : t.hour);
+      final m  = t.minute.toString().padLeft(2, '0');
+      final pm = t.hour >= 12 ? 'PM' : 'AM';
+      return '$h:$m $pm';
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '🔔 Reminders set!\n'
+          '• 1 hour before  → ${_fmt(oneHour)}\n'
+          '• 30 min before → ${_fmt(thirtyMin)}',
+        ),
+        backgroundColor: _cardColor.withValues(alpha: 0.95),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
+
 
   String _formatTimeOfDay(TimeOfDay time) {
     final period  = time.period == DayPeriod.am ? 'AM' : 'PM';

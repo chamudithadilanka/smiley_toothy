@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
@@ -13,6 +14,7 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       builder:
           (ctx) => AlertDialog(
+            backgroundColor: kMainLoadingIndicatorYellowdark,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
@@ -23,11 +25,16 @@ class ProfileScreen extends StatelessWidget {
             content: const Text('Are you sure you want to logout?'),
             actions: [
               // Cancel
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(
-                  'Cancel',
-                  style: TextStyle(color: Colors.grey.shade600),
+              Container(
+                width: 100,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: Text('Cancel', style: TextStyle(color: Colors.white)),
                 ),
               ),
               // Confirm logout
@@ -148,7 +155,10 @@ class ProfileScreen extends StatelessWidget {
                       const SizedBox(height: 32),
 
                       // ── Logout Button ──
-                      _LogoutButton(onTap: () => _logout(context)),
+                      AnimateOnOpen(
+                        beginOffset: const Offset(0, 0.08), // slide from bottom
+                        child: _LogoutButton(onTap: () => _logout(context)),
+                      ),
 
                       const SizedBox(height: 30),
                     ],
@@ -174,12 +184,13 @@ class _ProfileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final firstName = user?.name.split(' ').first ?? 'User';
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
-      child: Column(
-        children: [
-          // Screen title
-          Text(
+    return Column(
+      children: [
+        const SizedBox(height: 22),
+        // Screen title
+        AnimateOnOpen(
+          beginOffset: const Offset(0, -0.08), // slide from top
+          child: Text(
             'My Profile',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.9),
@@ -188,11 +199,14 @@ class _ProfileHeader extends StatelessWidget {
               letterSpacing: 0.5,
             ),
           ),
+        ),
 
-          const SizedBox(height: 22),
+        const SizedBox(height: 22),
 
-          // Avatar circle with yellow border
-          Container(
+        // Avatar circle with yellow border
+        AnimateOnOpen(
+          beginOffset: const Offset(-0.08, 0), // slide from left
+          child: Container(
             width: 100,
             height: 100,
             decoration: BoxDecoration(
@@ -211,41 +225,47 @@ class _ProfileHeader extends StatelessWidget {
               ],
             ),
             child: ClipOval(
-              child: Image.asset(
-                'assets/image/normal.png',
-                fit: BoxFit.contain,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Image.asset(
+                  avatarAssetForIndex(HivService.getAvatarIndex()),
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
           ),
+        ),
 
-          const SizedBox(height: 16),
+        const SizedBox(height: 16),
 
-          // Greeting name
-          Text(
-            'Hello, $firstName! 👋',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
+        // Greeting name
+        Text(
+          'Hello, $firstName! 👋',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
           ),
+        ),
 
-          const SizedBox(height: 6),
+        const SizedBox(height: 6),
 
-          // Email
-          Text(
-            user?.email ?? '',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.7),
-              fontSize: 13,
-              fontWeight: FontWeight.w400,
-            ),
+        // Email
+        Text(
+          user?.email ?? '',
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.7),
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
           ),
+        ),
 
-          const SizedBox(height: 20),
+        const SizedBox(height: 20),
 
-          // Quick stat chips row
-          Row(
+        // Quick stat chips row
+        AnimateOnOpen(
+          beginOffset: const Offset(0.08, 0), // slide from right
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _StatChip(label: '${user?.age ?? 0}', sublabel: 'Age'),
@@ -258,8 +278,8 @@ class _ProfileHeader extends StatelessWidget {
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

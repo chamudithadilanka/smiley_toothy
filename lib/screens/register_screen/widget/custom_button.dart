@@ -7,34 +7,43 @@ class CustomButtonRegister extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
     return Container(
-      width: screenWidth * 0.9,
-      height: screenHeight * 0.06,
+      height: screenHeight * 0.065,
       decoration: BoxDecoration(
-        color: kMainLoadingWhitContainerColor.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(25),
+        gradient: LinearGradient(
+          colors: [
+            kMainLoadingIndicatorYellowdark,
+            kMianLoadingIndicatorYellowNormal,
+          ],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(16), // Match text field border radius
         boxShadow: [
-          BoxShadow(color: kMainLoadingWhitContainerColor.withValues(alpha: 0.2),
-          blurRadius: 4,
-            spreadRadius: 4,
+          BoxShadow(
+            color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           )
         ],
-        border: Border.all(color: kMainLoadingWhitContainerColor, width: 3),
       ),
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
         onPressed: onPress,
-        child: Text(
-          "Submit",
+        child: const Text(
+          "Get Started", // More active CTA than "Submit"
           style: TextStyle(
-            fontSize: 25,
-            color: kMainLoadingWhitContainerColor,
-            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            color: Color(0xFF0038A8), // Deep blue text for contrast and theme consistency
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
           ),
         ),
       ),

@@ -1,9 +1,8 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
+import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
 import '../../../service/hive_service.dart';
-import '../../home_screen/home_screen.dart';
 import '../../register_screen/register_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -112,12 +111,11 @@ class _SplashScreenState extends State<SplashScreen>
       _secImageSlideController.forward().then((_) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder:
-                (_) =>
-                    HivService.isRegistered()
-                        ? const MainScreenWithNavBar()
-                        : const RegisterScreen(),
+          PremiumPageRoute(
+            page:
+                HivService.isRegistered()
+                    ? const MainScreenWithNavBar()
+                    : const RegisterScreen(),
           ),
         );
       });

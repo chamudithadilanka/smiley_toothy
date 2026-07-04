@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 
 class CalenderScreen extends StatefulWidget {
   const CalenderScreen({super.key});
@@ -14,6 +16,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
   final DateTime _today       = DateTime.now();
   DateTime       _selectedDay = DateTime.now();
   late final ScrollController _scrollController;
+  bool _isSidebarOpen = false;
 
   late final DateTime       _appStartDate;
   late final List<DateTime> _allDays;
@@ -68,6 +71,10 @@ class _CalenderScreenState extends State<CalenderScreen> {
     final target    = (todayIndex * itemWidth) - (sw / 2) + (sw * 0.148 / 2);
     final maxScroll = _scrollController.position.maxScrollExtent;
     _scrollController.jumpTo(target.clamp(0.0, maxScroll));
+  }
+
+  void _toggleSidebar() {
+    setState(() => _isSidebarOpen = !_isSidebarOpen);
   }
 
   @override
@@ -140,234 +147,267 @@ class _CalenderScreenState extends State<CalenderScreen> {
     final badgeSize      = sw * 0.048;
 
     return Scaffold(
-      body: Column(
+      body: Stack(
         children: [
+          Column(
+            children: [
 
-          // ── Top calendar strip ──
-          Container(
-            width:   double.infinity,
-            height:  stripHeight,
-            padding: EdgeInsets.only(
-              top:    stripTopPad,
-              left:   sw * 0.040,
-              right:  sw * 0.040,
-              bottom: sh * 0.024,
-            ),
-            color: kMainLoadingWhitContainerColor,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-
-                // ── Month label + Add button ──
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // ── Top calendar strip ──
+              AnimateOnOpen(
+                delay: Duration.zero,
+                child: Container(
+                  width:   double.infinity,
+                  height:  stripHeight,
+                padding: EdgeInsets.only(
+                  top:    stripTopPad,
+                  left:   sw * 0.040,
+                  right:  sw * 0.040,
+                  bottom: sh * 0.024,
+                ),
+                color: kMainLoadingWhitContainerColor,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      transitionBuilder: (child, anim) => FadeTransition(
-                        opacity: anim,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, -0.3),
-                            end:   Offset.zero,
-                          ).animate(anim),
-                          child: child,
-                        ),
-                      ),
-                      child: Text(
-                        _visibleMonthLabel,
-                        key:   ValueKey(_visibleMonthLabel),
-                        style: TextStyle(
-                          color:      kMainBackgroundBlueDark,
-                          fontSize:   monthFontSize,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    // ── Add button with heroTag ──
-                    Hero(
-                      tag: 'fab_add_schedule',
-                      child: GestureDetector(
-                        onTap: () {
-                          // TODO: open add schedule sheet
-                        },
-                        child: Container(
-                          width:  sw * 0.096,
-                          height: sw * 0.096,
-                          decoration: BoxDecoration(
-                            color:        kMainBackgroundBlueDark,
-                            borderRadius: BorderRadius.circular(sw * 0.030),
+
+                    // ── Month label + Add button ──
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Menu Button
+                        GestureDetector(
+                          onTap: _toggleSidebar,
+                          child: Icon(
+                            Icons.menu_rounded,
+                            color: kMainBackgroundBlueDark,
+                            size: sw * 0.060,
                           ),
-                          child: Icon(Icons.add,
-                              color: Colors.white, size: sw * 0.054),
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                SizedBox(height: sh * 0.035),
-
-                // ── Scrollable day strip ──
-                SizedBox(
-                  height: dayStripHeight,
-                  child: ListView.separated(
-                    controller:       _scrollController,
-                    scrollDirection:  Axis.horizontal,
-                    physics:          const BouncingScrollPhysics(),
-                    itemCount:        _allDays.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final date     = _allDays[index];
-                      final selected = _isSelected(date);
-                      final today    = _isToday(date);
-                      final status   = _getDayStatus(date);
-
-                      final isFirstOfMonth = date.day == 1 && index != 0;
-
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (isFirstOfMonth) ...[
-                            _MonthDividerPill(
-                              label: _getMonthName(date)
-                                  .substring(0, 3)
-                                  .toUpperCase(),
-                              sw: sw,
-                              sh: sh,
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 250),
+                            transitionBuilder: (child, anim) => FadeTransition(
+                              opacity: anim,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, -0.3),
+                                  end:   Offset.zero,
+                                ).animate(anim),
+                                child: child,
+                              ),
                             ),
-                            const SizedBox(width: 8),
-                          ],
-                          GestureDetector(
-                            onTap: () => setState(() => _selectedDay = date),
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
+                            child: Text(
+                              _visibleMonthLabel,
+                              key:   ValueKey(_visibleMonthLabel),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color:      kMainBackgroundBlueDark,
+                                fontSize:   monthFontSize,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                        // ── Add button with heroTag ──
+                        Hero(
+                          tag: 'fab_add_schedule',
+                          child: GestureDetector(
+                            onTap: () {
+                              // TODO: open add schedule sheet
+                            },
+                            child: Container(
+                              width:  sw * 0.096,
+                              height: sw * 0.096,
+                              decoration: BoxDecoration(
+                                color:        kMainBackgroundBlueDark,
+                                borderRadius: BorderRadius.circular(sw * 0.030),
+                              ),
+                              child: Icon(Icons.add,
+                                  color: Colors.white, size: sw * 0.054),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
 
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  width:  dayCardWidth,
-                                  height: dayCardHeight,
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? kMainBackgroundBlueDark
-                                        : kMainBackgroundBlueNormal
-                                        .withValues(alpha: 0.4),
-                                    borderRadius:
-                                    BorderRadius.circular(sw * 0.044),
-                                    border: Border.all(
-                                      color: selected
-                                          ? kMainBackgroundBlueNormal
-                                          : today
-                                          ? kMainBackgroundBlueDark
-                                          .withValues(alpha: 0.8)
-                                          : kMainBackgroundBlueNormal
-                                          .withValues(alpha: 0.4),
-                                      width: today && !selected ? 2.0 : 1.5,
-                                    ),
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        _getDayName(date),
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(alpha: 0.85),
-                                          fontSize: dayFontSize,
-                                        ),
-                                      ),
-                                      SizedBox(height: sh * 0.006),
-                                      Text(
-                                        '${date.day}',
-                                        style: TextStyle(
-                                          color:      Colors.white,
-                                          fontSize:   dayNumFontSize,
-                                          fontWeight: selected || today
-                                              ? FontWeight.bold
-                                              : FontWeight.w400,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                    SizedBox(height: sh * 0.035),
+
+                    // ── Scrollable day strip ──
+                    SizedBox(
+                      height: dayStripHeight,
+                      child: ListView.separated(
+                        controller:       _scrollController,
+                        scrollDirection:  Axis.horizontal,
+                        physics:          const BouncingScrollPhysics(),
+                        itemCount:        _allDays.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final date     = _allDays[index];
+                          final selected = _isSelected(date);
+                          final today    = _isToday(date);
+                          final status   = _getDayStatus(date);
+
+                          final isFirstOfMonth = date.day == 1 && index != 0;
+
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isFirstOfMonth) ...[
+                                _MonthDividerPill(
+                                  label: _getMonthName(date)
+                                      .substring(0, 3)
+                                      .toUpperCase(),
+                                  sw: sw,
+                                  sh: sh,
                                 ),
+                                const SizedBox(width: 8),
+                              ],
+                              GestureDetector(
+                                onTap: () => setState(() => _selectedDay = date),
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
 
-                                // ── Status badge ──
-                                if (status != _DayStatus.none)
-                                  Positioned(
-                                    top:   -sw * 0.014,
-                                    right: -sw * 0.014,
-                                    child: Container(
-                                      width:  badgeSize,
-                                      height: badgeSize,
+                                    AnimatedContainer(
+                                      duration: const Duration(milliseconds: 200),
+                                      width:  dayCardWidth,
+                                      height: dayCardHeight,
                                       decoration: BoxDecoration(
-                                        color: status == _DayStatus.full
-                                            ? Colors.greenAccent.shade400
-                                            : Colors.orangeAccent,
-                                        shape: BoxShape.circle,
+                                        color: selected
+                                            ? kMainBackgroundBlueDark
+                                            : kMainBackgroundBlueNormal
+                                            .withValues(alpha: 0.4),
+                                        borderRadius:
+                                        BorderRadius.circular(sw * 0.044),
                                         border: Border.all(
-                                            color: Colors.white, width: 1.5),
+                                          color: selected
+                                              ? kMainBackgroundBlueNormal
+                                              : today
+                                              ? kMainBackgroundBlueDark
+                                              .withValues(alpha: 0.8)
+                                              : kMainBackgroundBlueNormal
+                                              .withValues(alpha: 0.4),
+                                          width: today && !selected ? 2.0 : 1.5,
+                                        ),
                                       ),
-                                      child: Icon(
-                                        status == _DayStatus.full
-                                            ? Icons.check
-                                            : Icons.remove,
-                                        size:  sw * 0.028,
-                                        color: Colors.white,
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            _getDayName(date),
+                                            style: TextStyle(
+                                              color: Colors.white.withValues(alpha: 0.85),
+                                              fontSize: dayFontSize,
+                                            ),
+                                          ),
+                                          SizedBox(height: sh * 0.006),
+                                          Text(
+                                            '${date.day}',
+                                            style: TextStyle(
+                                              color:      Colors.white,
+                                              fontSize:   dayNumFontSize,
+                                              fontWeight: selected || today
+                                                  ? FontWeight.bold
+                                                  : FontWeight.w400,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
 
-          // ── Bottom schedule area ──
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.only(
-                  topLeft:  Radius.circular(40),
-                  topRight: Radius.circular(40),
-                ),
-                gradient: RadialGradient(
-                  colors: [
-                    kMainBackgroundBlueNormal,
-                    kMainBackgroundBlueDark,
-                    kMainBackgroundBlueDark,
+                                    // ── Status badge ──
+                                    if (status != _DayStatus.none)
+                                      Positioned(
+                                        top:   -sw * 0.014,
+                                        right: -sw * 0.014,
+                                        child: Container(
+                                          width:  badgeSize,
+                                          height: badgeSize,
+                                          decoration: BoxDecoration(
+                                            color: status == _DayStatus.full
+                                                ? Colors.greenAccent.shade400
+                                                : Colors.orangeAccent,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                                color: Colors.white, width: 1.5),
+                                          ),
+                                          child: Icon(
+                                            status == _DayStatus.full
+                                                ? Icons.check
+                                                : Icons.remove,
+                                            size:  sw * 0.028,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
                   ],
                 ),
               ),
-              child: Column(
-                children: [
-                  SizedBox(height: sh * 0.014),
-                  Text(
-                    'Your Schedule',
-                    style: TextStyle(
-                      color:      kMainLoadingWhitContainerColor,
-                      fontSize:   sw * 0.072,
-                      fontWeight: FontWeight.w500,
+              ),
+
+              // ── Bottom schedule area ──
+              Expanded(
+                child: AnimateOnOpen(
+                  delay: const Duration(milliseconds: 200),
+                  child: Container(
+                    width: double.infinity,
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.only(
+                      topLeft:  Radius.circular(40),
+                      topRight: Radius.circular(40),
+                    ),
+                    gradient: RadialGradient(
+                      colors: [
+                        kMainBackgroundBlueNormal,
+                        kMainBackgroundBlueDark,
+                        kMainBackgroundBlueDark,
+                      ],
                     ),
                   ),
-                  Text(
-                    '${_selectedDay.day} ${_getMonthName(_selectedDay)} ${_selectedDay.year}',
-                    style: TextStyle(
-                        color: Colors.white70, fontSize: sw * 0.038),
+                  child: Column(
+                    children: [
+                      SizedBox(height: sh * 0.014),
+                      Text(
+                        'Your Schedule',
+                        style: TextStyle(
+                          color:      kMainLoadingWhitContainerColor,
+                          fontSize:   sw * 0.072,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        '${_selectedDay.day} ${_getMonthName(_selectedDay)} ${_selectedDay.year}',
+                        style: TextStyle(
+                            color: Colors.white70, fontSize: sw * 0.038),
+                      ),
+                      SizedBox(height: sh * 0.010),
+                      Expanded(
+                          child: _buildScheduleContent(schedules, sw, sh)),
+                    ],
                   ),
-                  SizedBox(height: sh * 0.010),
-                  Expanded(
-                      child: _buildScheduleContent(schedules, sw, sh)),
-                ],
+                ),
+              ),
+              ),
+            ],
+          ),
+          // ================= SIDEBAR OVERLAY =================
+          if (_isSidebarOpen)
+            GestureDetector(
+              onTap: _toggleSidebar,
+              child: Container(
+                color: Colors.black.withValues(alpha: 0.5),
               ),
             ),
-          ),
+          // ================= SIDEBAR =================
+          if (_isSidebarOpen)
+            HomeScreenSidebar(onClose: _toggleSidebar),
         ],
       ),
     );
@@ -435,7 +475,6 @@ class _CalenderScreenState extends State<CalenderScreen> {
                           schedule:     schedule,
                           onChanged:    () {},
                           forcePastDay: true,
-                          // ✅ unique heroTag per date + title
                           heroTag: 'card_${_dateKey(_selectedDay)}_${schedule.title}',
                         ),
                       ),
@@ -509,7 +548,6 @@ class _CalenderScreenState extends State<CalenderScreen> {
             BrushingTimerCard(
               schedule:  schedules[i],
               onChanged: () => setState(() {}),
-              // ✅ unique heroTag per date + title
               heroTag: 'card_${_dateKey(_selectedDay)}_${schedules[i].title}',
             ),
           ],
