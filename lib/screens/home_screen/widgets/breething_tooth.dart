@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/core/constants/app_constants.dart';
+import 'package:smiley_toothy/core/utils/app_utils.dart';
 
 import '../../../models/schedule_model.dart';
 
@@ -391,6 +393,8 @@ class _BreathingToothState extends State<BreathingTooth>
   void _playEmojiSpray(
       _ToothStatus status,
       ) {
+    _playSoundForStatus(status);
+    
     final emojis = _emojisFromStatus(status);
 
     particles = List.generate(
@@ -415,6 +419,23 @@ class _BreathingToothState extends State<BreathingTooth>
         }
       },
     );
+  }
+
+  void _playSoundForStatus(_ToothStatus status) {
+    switch (status) {
+      case _ToothStatus.happy:
+        AppUtils.playSound(AppConstants.soundHappy);
+        break;
+      case _ToothStatus.sad:
+        AppUtils.playSound(AppConstants.soundSad);
+        break;
+      case _ToothStatus.crash:
+        AppUtils.playSound(AppConstants.soundCrash);
+        break;
+      case _ToothStatus.normal:
+        AppUtils.playSound(AppConstants.soundLovely);
+        break;
+    }
   }
 
   @override

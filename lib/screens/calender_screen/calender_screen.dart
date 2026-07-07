@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
+import 'package:smiley_toothy/screens/calender_screen/widgets/add_custom_schedule_sheet.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
@@ -212,7 +213,15 @@ class _CalenderScreenState extends State<CalenderScreen> {
                           tag: 'fab_add_schedule',
                           child: GestureDetector(
                             onTap: () {
-                              // TODO: open add schedule sheet
+                              showModalBottomSheet(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: Colors.transparent,
+                                builder: (_) => AddCustomScheduleSheet(
+                                  dateKey: _dateKey(_selectedDay),
+                                  onScheduleAdded: () => setState(() {}),
+                                ),
+                              );
                             },
                             child: Container(
                               width:  sw * 0.096,
@@ -352,12 +361,12 @@ class _CalenderScreenState extends State<CalenderScreen> {
               ),
               ),
 
-              // ── Bottom schedule area ──
-              Expanded(
-                child: AnimateOnOpen(
-                  delay: const Duration(milliseconds: 200),
-                  child: Container(
-                    width: double.infinity,
+              // ── Bottom schedule area with fixed height ──
+              AnimateOnOpen(
+                delay: const Duration(milliseconds: 200),
+                child: Container(
+                  width: double.infinity,
+                  height: sh * 0.65,
                   decoration: BoxDecoration(
                     borderRadius: const BorderRadius.only(
                       topLeft:  Radius.circular(40),
@@ -389,11 +398,17 @@ class _CalenderScreenState extends State<CalenderScreen> {
                       ),
                       SizedBox(height: sh * 0.010),
                       Expanded(
-                          child: _buildScheduleContent(schedules, sw, sh)),
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: sh * 0.05),
+                            child: _buildScheduleContent(schedules, sw, sh),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
               ),
             ],
           ),
@@ -414,24 +429,26 @@ class _CalenderScreenState extends State<CalenderScreen> {
   }
 
   Widget _buildScheduleContent(List schedules, double sw, double sh) {
-
     // ── FUTURE ──
     if (_isFuture(_selectedDay)) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.lock, color: Colors.orangeAccent, size: sw * 0.168),
-            SizedBox(height: sh * 0.020),
-            Text(
-              'Future dates are locked 🔒',
-              style: TextStyle(
-                color:      Colors.white70,
-                fontSize:   sw * 0.048,
-                fontWeight: FontWeight.bold,
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: sh * 0.1),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.lock, color: Colors.orangeAccent, size: sw * 0.168),
+              SizedBox(height: sh * 0.020),
+              Text(
+                'Future dates are locked 🔒',
+                style: TextStyle(
+                  color:      Colors.white70,
+                  fontSize:   sw * 0.048,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -440,119 +457,141 @@ class _CalenderScreenState extends State<CalenderScreen> {
     if (_isPast(_selectedDay)) {
       if (schedules.isEmpty) {
         return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.sentiment_dissatisfied,
-                  color: Colors.white54, size: sw * 0.144),
-              SizedBox(height: sh * 0.016),
-              Text(
-                'No record for this day',
-                style: TextStyle(color: Colors.white70, fontSize: sw * 0.043),
-              ),
-            ],
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: sh * 0.1),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.sentiment_dissatisfied,
+                    color: Colors.white54, size: sw * 0.144),
+                SizedBox(height: sh * 0.016),
+                Text(
+                  'No record for this day',
+                  style: TextStyle(color: Colors.white70, fontSize: sw * 0.043),
+                ),
+              ],
+            ),
           ),
         );
       }
 
-      return ListView.builder(
-        padding:     EdgeInsets.symmetric(horizontal: sw * 0.020),
-        itemCount:   schedules.length,
-        itemBuilder: (_, i) {
-          final schedule = schedules[i];
-          final isDone   = schedule.isCompleted;
-          return Padding(
-            padding: EdgeInsets.symmetric(vertical: sh * 0.006),
-            child: Column(
-              children: [
-                SizedBox(height: sh * 0.015),
-                Stack(
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding:     EdgeInsets.symmetric(horizontal: sw * 0.020),
+            itemCount:   schedules.length,
+            itemBuilder: (_, i) {
+              final schedule = schedules[i];
+              final isDone   = schedule.isCompleted;
+              return Padding(
+                padding: EdgeInsets.symmetric(vertical: sh * 0.009),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    IgnorePointer(
-                      child: Opacity(
-                        opacity: isDone ? 0.80 : 0.55,
-                        child: BrushingTimerCard(
-                          schedule:     schedule,
-                          onChanged:    () {},
-                          forcePastDay: true,
-                          heroTag: 'card_${_dateKey(_selectedDay)}_${schedule.title}',
+                    SizedBox(height: sh * 0.015),
+                    Stack(
+                      children: [
+                        Opacity(
+                          opacity: isDone ? 0.80 : 0.55,
+                          child: BrushingTimerCard(
+                            schedule:     schedule,
+                            onChanged:    () {},
+                            forcePastDay: true,
+                            heroTag: 'card_${_dateKey(_selectedDay)}_${schedule.title}',
+                          ),
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      top:   sh * 0.014,
-                      right: sw * 0.055,
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: sw * 0.020, vertical: sh * 0.004),
-                        decoration: BoxDecoration(
-                          color: isDone
-                              ? Colors.green.withValues(alpha: 0.85)
-                              : Colors.redAccent.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color:      Colors.black.withValues(alpha: 0.2),
-                              blurRadius: 4,
+                        Positioned(
+                          top:   sh * 0.014,
+                          right: sw * 0.055,
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                                horizontal: sw * 0.020, vertical: sh * 0.004),
+                            decoration: BoxDecoration(
+                              color: isDone
+                                  ? Colors.green.withValues(alpha: 0.85)
+                                  : Colors.redAccent.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color:      Colors.black.withValues(alpha: 0.2),
+                                  blurRadius: 4,
+                                ),
+                              ],
                             ),
-                          ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isDone ? Icons.check_circle : Icons.cancel,
+                                  color: Colors.white,
+                                  size:  sw * 0.030,
+                                ),
+                                SizedBox(width: sw * 0.010),
+                                Text(
+                                  isDone ? 'Done ✅' : 'Missed ❌',
+                                  style: TextStyle(
+                                    color:      Colors.white,
+                                    fontSize:   sw * 0.028,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isDone ? Icons.check_circle : Icons.cancel,
-                              color: Colors.white,
-                              size:  sw * 0.030,
-                            ),
-                            SizedBox(width: sw * 0.010),
-                            Text(
-                              isDone ? 'Done ✅' : 'Missed ❌',
-                              style: TextStyle(
-                                color:      Colors.white,
-                                fontSize:   sw * 0.028,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          );
-        },
+              );
+            },
+          ),
+          SizedBox(height: sh * 0.02),
+        ],
       );
     }
 
     // ── TODAY ──
     if (schedules.isEmpty) {
       return Center(
-        child: Text(
-          'No schedule for today',
-          style: TextStyle(color: Colors.white70, fontSize: sw * 0.043),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: sh * 0.1),
+          child: Text(
+            'No schedule for today',
+            style: TextStyle(color: Colors.white70, fontSize: sw * 0.043),
+          ),
         ),
       );
     }
 
-    return ListView.builder(
-      padding:     EdgeInsets.symmetric(horizontal: sw * 0.020),
-      itemCount:   schedules.length,
-      itemBuilder: (_, i) => Padding(
-        padding: EdgeInsets.symmetric(vertical: sh * 0.006),
-        child: Column(
-          children: [
-            SizedBox(height: sh * 0.020),
-            BrushingTimerCard(
-              schedule:  schedules[i],
-              onChanged: () => setState(() {}),
-              heroTag: 'card_${_dateKey(_selectedDay)}_${schedules[i].title}',
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding:     EdgeInsets.symmetric(horizontal: sw * 0.020),
+          itemCount:   schedules.length,
+          itemBuilder: (_, i) => Padding(
+            padding: EdgeInsets.symmetric(vertical: sh * 0.006),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(height: sh * 0.020),
+                BrushingTimerCard(
+                  schedule:  schedules[i],
+                  onChanged: () => setState(() {}),
+                  heroTag: 'card_${_dateKey(_selectedDay)}_${schedules[i].title}',
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
+        SizedBox(height: sh * 0.02),
+      ],
     );
   }
 }

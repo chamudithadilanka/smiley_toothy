@@ -1,5 +1,5 @@
 name: smiley_toothy
-description: "A new Flutter project."
+description: "Smiley Toothy - Dental health app with daily streaks and teeth cleaning games"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -46,6 +46,7 @@ dependencies:
   flutter_local_notifications: ^18.0.0
   timezone: ^0.10.1
   flutter_timezone: ^5.1.0
+  just_audio: ^0.9.36
 
 dev_dependencies:
   flutter_test:
@@ -73,6 +74,7 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/image/
+    - assets/sounds/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

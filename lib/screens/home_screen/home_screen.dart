@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/screens/daily_strike_screen/daily_strike_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/daily_strike_widget.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box_left.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
@@ -20,12 +22,17 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  int _notifCount = 0;
   bool _isSidebarOpen = false;
 
   @override
   void initState() {
     super.initState();
-    // Notifications are initialised in main.dart — no need to repeat here.
+    _refreshNotifCount();
+  }
+
+  void _refreshNotifCount() {
+    setState(() => _notifCount = HivService.getUnseenNotificationCount());
   }
 
   void _toggleSidebar() {
@@ -40,7 +47,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final sw = size.width;
     final sh = size.height;
 
-    // Responsive helpers
     final bool isTablet = sw > 600;
 
     double responsive(double mobile, double tablet) {
@@ -54,7 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final double titleFont = responsive(sw * 0.045, 24);
     final double subtitleFont = responsive(sw * 0.040, 20);
 
-    // Tooth sizes
     final double outerCircle = sw * 0.78;
     final double innerCircle = sw * 0.63;
 
@@ -98,7 +103,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Avatar - Tap to open sidebar
                               GestureDetector(
                                 onTap: _toggleSidebar,
                                 child: Container(
@@ -115,21 +119,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(8.0),
                                     child: Image.asset(
-                                      avatarAssetForIndex(HivService.getAvatarIndex()),
+                                      avatarAssetForIndex(
+                                        HivService.getAvatarIndex(),
+                                      ),
                                       fit: BoxFit.contain,
                                     ),
                                   ),
                                 ),
                               ),
-
-                              SizedBox(width: sw * 0.03),
-
-                              // Date + Name
+                              SizedBox(width: sw * 0.0),
                               Expanded(
                                 child: Column(
                                   children: [
                                     SizedBox(height: sh * 0.01),
-
                                     Text(
                                       formattedDate,
                                       textAlign: TextAlign.center,
@@ -139,19 +141,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-
                                     SizedBox(height: sh * 0.008),
-
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         Image.asset(
                                           'assets/image/hello.png',
                                           width: sw * 0.10,
                                         ),
-
                                         SizedBox(width: sw * 0.01),
-
                                         Flexible(
                                           child: Text(
                                             user?.name ?? "",
@@ -169,22 +168,51 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ],
                                 ),
                               ),
-
-                              // Notification
                               GestureDetector(
                                 onTap: () {
-                                  notificationDialog(context);
+                                  setState(() => _notifCount = 0);
+                                  HivService.markNotificationsSeen();
+                                  notificationDialog(context).then((_) => _refreshNotifCount());
                                 },
-                                child: Icon(
-                                  Icons.notifications,
-                                  color: kMainLoadingWhitContainerColor,
-                                  size: iconSize,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Icon(
+                                      Icons.notifications,
+                                      color: kMainLoadingWhitContainerColor,
+                                      size: iconSize,
+                                    ),
+                                    if (_notifCount > 0)
+                                      Positioned(
+                                        top: -4,
+                                        right: -4,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(3),
+                                          decoration: const BoxDecoration(
+                                            color: Colors.red,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          constraints: const BoxConstraints(
+                                            minWidth: 18,
+                                            minHeight: 18,
+                                          ),
+                                          child: Text(
+                                            _notifCount > 99 ? '99+' : '$_notifCount',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                            textAlign: TextAlign.center,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
                         ),
-
                         SizedBox(height: sh * 0.035),
 
                         // ================= BOXES =================
@@ -193,14 +221,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Row(
                             children: [
                               Expanded(child: HomeScreenContainerBoxLeft()),
-
                               SizedBox(width: sw * 0.04),
-
                               Expanded(child: HomeScreenContainerBoxRight()),
                             ],
                           ),
                         ),
-
                         SizedBox(height: sh * 0.07),
 
                         // ================= TOOTH =================
@@ -240,53 +265,70 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
+                        SizedBox(height: sh * 0.0),
 
-                        SizedBox(height: sh * 0.07),
-
-                        // ================= CHAT BUTTON =================
-                        AnimateOnOpen(
-                          delay: const Duration(milliseconds: 450),
-                          child: GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                PremiumPageRoute(page: const ToothChatScreen()),
-                              );
-                            },
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: sw * 0.06,
-                                vertical: sh * 0.015,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(25),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.3),
-                                  width: 1.8,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.bolt_sharp,
-                                    color: Colors.white,
-                                    size: sw * 0.05,
+                        // ================= STRIKE + CHAT BOX =================
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const DailyStrikeWidget(),
+                            SizedBox(width: sw * 0.03),
+                            AnimateOnOpen(
+                              delay: const Duration(milliseconds: 450),
+                              child: GestureDetector(
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    PremiumPageRoute(
+                                      page: const ToothChatScreen(),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: sw * 0.06,
+                                    vertical: sh * 0.038,
                                   ),
-                                  SizedBox(width: sw * 0.025),
-                                  Text(
-                                    'Chat with your Tooth',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: responsive(14, 17),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(25),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.3),
+                                      width: 1.8,
                                     ),
                                   ),
-                                ],
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.bolt_sharp,
+                                        color: Colors.white,
+                                        size: sw * 0.07,
+                                      ),
+                                      SizedBox(height: sw * 0.01),
+                                      Text(
+                                        'Chat',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: sw * 0.035,
+                                        ),
+                                      ),
+                                      SizedBox(height: sw * 0.005),
+                                      Text(
+                                        'Tooth',
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(alpha: 0.7),
+                                          fontSize: sw * 0.025,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
                       ],
                     ),
@@ -295,17 +337,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // ================= SIDEBAR OVERLAY =================
           if (_isSidebarOpen)
             GestureDetector(
               onTap: _toggleSidebar,
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.5),
-              ),
+              child: Container(color: Colors.black.withValues(alpha: 0.5)),
             ),
-          // ================= SIDEBAR =================
-          if (_isSidebarOpen)
-            HomeScreenSidebar(onClose: _toggleSidebar),
+          if (_isSidebarOpen) HomeScreenSidebar(onClose: _toggleSidebar),
         ],
       ),
     );

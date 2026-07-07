@@ -7,8 +7,8 @@ import 'package:smiley_toothy/notifications/notifications.dart';
 
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized(); // ← required for Hive
-  await HivService.init();                  // ← init Hive before app starts
+  WidgetsFlutterBinding.ensureInitialized();
+  await HivService.init();
   await Notifications.init();
   if (HivService.isRegistered()) {
     await Notifications.scheduleDailyReminders();

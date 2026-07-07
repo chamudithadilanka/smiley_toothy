@@ -1,0 +1,24 @@
+Smiley Toothy App Icon Description
+
+Icon Design:
+- Primary Emoji: 🦷 (Tooth)
+- Background: Blue gradient (matching app theme)
+- Smile: 😊 (Smiling face)
+- Colors: White tooth, blue background, yellow smile
+
+Icon Concept:
+A smiling tooth emoji (🦷) with a happy face (😊) inside it
+Blue circular background
+Clean, modern, friendly design
+
+For Android/iOS:
+- Use tooth emoji with smile
+- Blue background (#4A90E2)
+- White border
+- Simple and recognizable
+
+Icon should represent:
+- Dental health
+- Happiness
+- Cleanliness
+- Modern design

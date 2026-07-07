@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -24,7 +25,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
 
   // ── API CONFIG ──
   static const _apiKey = String.fromEnvironment('OPENROUTER_API_KEY');
-  static const String _model = 'openai/gpt-oss-120b:free';
+  static const String _model = 'gpt-3.5-turbo';
 
   // ── Animation Controllers ──
   late AnimationController _toothBobController;
@@ -62,14 +63,10 @@ class _ToothChatScreenState extends State<ToothChatScreen>
     final schedules = HivService.getSchedulesForDate(dateKey);
     if (schedules.isEmpty) return ToothMood.normal;
 
-    final morning = schedules.firstWhere(
-      (s) => s.title == 'Morning',
-      orElse: () => schedules.first,
-    );
-    final night = schedules.firstWhere(
-      (s) => s.title == 'Night',
-      orElse: () => schedules.first,
-    );
+    final morning = schedules.where((s) => s.title == 'Morning').firstOrNull;
+    final night = schedules.where((s) => s.title == 'Night').firstOrNull;
+    
+    if (morning == null || night == null) return ToothMood.normal;
 
     final morningDone = morning.isCompleted;
     final nightDone = night.isCompleted;
@@ -99,7 +96,11 @@ class _ToothChatScreenState extends State<ToothChatScreen>
       final now = DateTime.now();
       final scheduled = DateTime(now.year, now.month, now.day, h, m);
       return now.isAfter(scheduled);
-    } catch (_) {
+    } on FormatException catch (e) {
+      print('Error parsing time: ${s.time} - $e');
+      return false;
+    } catch (e) {
+      print('Unexpected error in _isTimePassed: $e');
       return false;
     }
   }
@@ -419,18 +420,28 @@ class _ToothChatScreenState extends State<ToothChatScreen>
           'X-Title': 'Smiley Toothy',
         },
         body: jsonEncode({
-          "model": _model,
-          "messages": messages,
-          "max_tokens": 250,
-          "temperature": 0.8,
+          'model': _model,
+          'messages': messages,
+          'max_tokens': 250,
+          'temperature': 0.8,
         }),
       );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        final replyText =
-            data['choices']?[0]?['message']?['content'] ??
-            'Sorry, I could not understand that 😅';
+        
+        if (data is! Map || data['choices'] is! List || data['choices'].isEmpty) {
+          _handleError('Invalid API response format');
+          return;
+        }
+        
+        final choice = data['choices'][0];
+        if (choice is! Map || choice['message'] is! Map) {
+          _handleError('Invalid choice format in API response');
+          return;
+        }
+        
+        final replyText = choice['message']['content'] ?? 'Sorry, I could not understand that 😅';
 
         if (mounted) {
           setState(() {
@@ -443,11 +454,19 @@ class _ToothChatScreenState extends State<ToothChatScreen>
             _confettiController.forward(from: 0);
           }
         }
+        
+        _tryCreateScheduleFromMessage(text);
       } else {
-        _handleError('OpenRouter API error ${response.statusCode}');
+        final errorBody = response.body;
+        print('API Error ${response.statusCode}: $errorBody');
+        _handleError('API error ${response.statusCode}');
       }
-    } catch (e) {
+    } on SocketException catch (_) {
       _handleError('No internet connection 📶');
+    } on FormatException catch (_) {
+      _handleError('Invalid response format from server');
+    } catch (e) {
+      _handleError('Error: ${e.toString()}');
     }
   }
 
@@ -462,6 +481,45 @@ class _ToothChatScreenState extends State<ToothChatScreen>
         );
         _isLoading = false;
       });
+    }
+  }
+
+  void _tryCreateScheduleFromMessage(String userMessage) {
+    final lowerMessage = userMessage.toLowerCase();
+    
+    if (lowerMessage.contains('schedule') || lowerMessage.contains('brush') || lowerMessage.contains('time')) {
+      final timePattern = RegExp(r'(\d{1,2}):(\d{2})\s*(am|pm)?', caseSensitive: false);
+      final match = timePattern.firstMatch(userMessage);
+      
+      if (match != null) {
+        final hour = match.group(1);
+        final minute = match.group(2);
+        final period = match.group(3)?.toUpperCase() ?? 'AM';
+        final time = '$hour:$minute $period';
+        
+        final dateKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+        final schedule = ScheduleModel(
+          title: 'Custom',
+          time: time,
+          durationMinutes: 2,
+          isEnabled: true,
+          dateKey: dateKey,
+          isCompleted: false,
+        );
+        
+        HivService.saveSchedule(schedule);
+        
+        if (mounted) {
+          setState(() {
+            _messages.add(
+              _ChatMessage(
+                text: '✅ I\'ve created a brushing schedule for $time! Make sure to brush at that time.',
+                isUser: false,
+              ),
+            );
+          });
+        }
+      }
     }
   }
 
@@ -1067,7 +1125,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
                   ),
                   const SizedBox(width: 6),
                   GestureDetector(
-                    onTap: () => _sendMessage(_inputController.text),
+                    onTap: _isLoading ? null : () => _sendMessage(_inputController.text),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       width: 46,

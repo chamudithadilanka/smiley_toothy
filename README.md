@@ -1,10 +1,10 @@
-# smiley_toothy
+# Smiley Toothy
 
-A new Flutter project.
+A dental health app with smile tracking, daily streaks, and teeth cleaning games.
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
+Smiley Toothy helps you maintain dental health with daily check-ins, streak tracking, and fun teeth cleaning games.
 
 A few resources to get you started if this is your first Flutter project:
 

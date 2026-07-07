@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/core/constants/app_constants.dart';
+import 'package:smiley_toothy/core/utils/app_utils.dart';
 
 class HomeScreenContainerBoxRight extends StatefulWidget {
   const HomeScreenContainerBoxRight({super.key});
@@ -241,15 +243,18 @@ class _HomeScreenContainerBoxRightState
                 ),
 
                 // ── Brush image ──
-                Image.asset(
-                  "assets/image/brush.png",
-                  width: sw * 0.18,
-                  height: sh * 0.06,
-                  fit: BoxFit.contain,
-                  color:
-                      _isExpired
-                          ? Colors.redAccent.withValues(alpha: 0.7)
-                          : null, // tint red when expired
+                GestureDetector(
+                  onTap: () => AppUtils.playSound(AppConstants.soundSuccess),
+                  child: Image.asset(
+                    "assets/image/brush.png",
+                    width: sw * 0.18,
+                    height: sh * 0.06,
+                    fit: BoxFit.contain,
+                    color:
+                        _isExpired
+                            ? Colors.redAccent.withValues(alpha: 0.7)
+                            : null,
+                  ),
                 ),
               ],
             ),

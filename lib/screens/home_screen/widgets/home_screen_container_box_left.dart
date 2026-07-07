@@ -4,6 +4,8 @@ import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:intl/intl.dart';
+import 'package:smiley_toothy/core/constants/app_constants.dart';
+import 'package:smiley_toothy/core/utils/app_utils.dart';
 
 class HomeScreenContainerBoxLeft extends StatefulWidget {
   const HomeScreenContainerBoxLeft({super.key});
@@ -183,11 +185,14 @@ class _HomeScreenContainerBoxLeftState
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // ── Tooth image ──
-                Image.asset(
-                  "assets/image/smile_teeth_with_brush.png",
-                  width: sw * 0.17,
-                  height: sh * 0.060,
-                  fit: BoxFit.contain,
+                GestureDetector(
+                  onTap: () => AppUtils.playSound(AppConstants.soundLovely),
+                  child: Image.asset(
+                    "assets/image/smile_teeth_with_brush.png",
+                    width: sw * 0.17,
+                    height: sh * 0.060,
+                    fit: BoxFit.contain,
+                  ),
                 ),
 
                 // ── Countdown info ──

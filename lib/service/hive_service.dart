@@ -13,6 +13,7 @@ class HivService {
   static const String _deletedNotificationsKey = 'deletedNotifications';
   static const String _lastClearAllKey = 'lastClearAllTime';
   static const String _avatarIndexKey = 'avatarIndex';
+  static const String _lastSeenNotifKey = 'lastSeenNotifTime';
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -110,8 +111,16 @@ class HivService {
     return all;
   }
 
+  static void saveSchedule(ScheduleModel schedule) {
+    scheduleBox.add(schedule);
+  }
+
   static void updateSchedule(ScheduleModel schedule) {
     schedule.save();
+  }
+
+  static void deleteSchedule(ScheduleModel schedule) {
+    schedule.delete();
   }
 
   //──────────────────────────────────────────────
@@ -264,5 +273,20 @@ class HivService {
     }
 
     print("Deleted notification: ${item['title']}");
+  }
+
+  static void markNotificationsSeen() {
+    _settings.put(_lastSeenNotifKey, DateTime.now().toIso8601String());
+  }
+
+  static int getUnseenNotificationCount() {
+    final val = _settings.get(_lastSeenNotifKey);
+    final lastSeen = val != null ? DateTime.tryParse(val as String) : null;
+    final all = getNotifications();
+    if (lastSeen == null) return all.length;
+    return all.where((n) {
+      final d = DateTime.tryParse(n['date']?.toString() ?? '');
+      return d != null && d.isAfter(lastSeen);
+    }).length;
   }
 }

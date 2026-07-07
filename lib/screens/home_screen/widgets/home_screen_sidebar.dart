@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/screens/ai_agent/tooth_chat_screen.dart';
+import 'package:smiley_toothy/screens/brush_history_screen/brush_history_screen.dart';
 import 'package:smiley_toothy/screens/calender_screen/calender_screen.dart';
 import 'package:smiley_toothy/screens/help_support/help_support_screen.dart';
 import 'package:smiley_toothy/screens/profile_screen/profile_screen.dart';
@@ -126,6 +127,12 @@ class _HomeScreenSidebarState extends State<HomeScreenSidebar>
                       icon: Icons.calendar_today_rounded,
                       label: 'Calendar',
                       onTap: () => _navigateTo(const CalenderScreen()),
+                      sw: sw,
+                    ),
+                    _SidebarMenuItem(
+                      icon: Icons.history_rounded,
+                      label: 'Brush History',
+                      onTap: () => _navigateTo(const BrushHistoryScreen()),
                       sw: sw,
                     ),
                     _SidebarMenuItem(
