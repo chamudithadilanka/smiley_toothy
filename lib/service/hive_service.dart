@@ -1,11 +1,14 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/schedule_model.dart';
 import '../models/user_model.dart';
+import '../models/dental_health_model.dart';
 
 class HivService {
   static const String _userbox = 'userBox';
   static const String _scheduleBox = 'scheduleBox';
   static const String _settingsBox = 'settingsBox';
+  static const String _healthBox = 'dentalHealthBox';
+  static const String _healthProfileBox = 'dentalHealthProfileBox';
 
   static const String _brushDateKey = 'brushStartDate';
   static const String _appStartKey = 'appStartDate';
@@ -20,10 +23,14 @@ class HivService {
 
     Hive.registerAdapter(UserModelAdapter());
     Hive.registerAdapter(ScheduleModelAdapter());
+    Hive.registerAdapter(DentalHealthRecordAdapter());
+    Hive.registerAdapter(DentalHealthProfileAdapter());
 
     await Hive.openBox<UserModel>(_userbox);
     await Hive.openBox<ScheduleModel>(_scheduleBox);
     await Hive.openBox(_settingsBox);
+    await Hive.openBox<DentalHealthRecord>(_healthBox);
+    await Hive.openBox<DentalHealthProfile>(_healthProfileBox);
   }
 
   //──────────────────────────────────────────────
@@ -128,6 +135,18 @@ class HivService {
   //──────────────────────────────────────────────
 
   static Box get _settings => Hive.box(_settingsBox);
+
+  //──────────────────────────────────────────────
+  // GENERIC SETTINGS HELPERS
+  //──────────────────────────────────────────────
+
+  static bool getBool(String key) {
+    return _settings.get(key) == true;
+  }
+
+  static void setBool(String key, bool value) {
+    _settings.put(key, value);
+  }
 
   //──────────────────────────────────────────────
   // BRUSH TRACKER

@@ -8,6 +8,7 @@ import 'package:smiley_toothy/screens/register_screen/widget/custom_dropdown.dar
 import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import '../../service/hive_service.dart';
 
 // --- Avatar options (existing app assets) ------------------------------------
@@ -39,12 +40,14 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen>
     with TickerProviderStateMixin {
   final _nameController  = TextEditingController();
-  final _emailController = TextEditingController();
+  final _lastNameController = TextEditingController();
   final _ageController   = TextEditingController();
 
   String? _selectGender;
   int _selectedAvatar = 0;
   int _step = 0; // 0 = avatar pick, 1 = form
+  bool _isContinueLoading = false;
+  bool _isRegisterLoading = false;
 
   late final AnimationController _stepCtrl;
   late final Animation<double> _stepFade;
@@ -77,7 +80,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   @override
   void dispose() {
     _nameController.dispose();
-    _emailController.dispose();
+    _lastNameController.dispose();
     _ageController.dispose();
     _stepCtrl.dispose();
     _bounceCtrl.dispose();
@@ -89,8 +92,14 @@ class _RegisterScreenState extends State<RegisterScreen>
     _bounceCtrl.reverse().then((_) => _bounceCtrl.forward());
   }
 
-  void _nextStep() {
-    setState(() => _step = 1);
+  void _nextStep() async {
+    setState(() => _isContinueLoading = true);
+    await Future.delayed(const Duration(milliseconds: 600));
+    if (!mounted) return;
+    setState(() {
+      _isContinueLoading = false;
+      _step = 1;
+    });
     _stepCtrl..reset()..forward();
   }
 
@@ -101,10 +110,10 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   Future<void> _onRegister() async {
     final name  = _nameController.text.trim();
-    final email = _emailController.text.trim();
+    final lastName = _lastNameController.text.trim();
     final age   = int.tryParse(_ageController.text.trim());
 
-    if (name.isEmpty || email.isEmpty || age == null || _selectGender == null) {
+    if (name.isEmpty || lastName.isEmpty || age == null || _selectGender == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please fill all fields'),
@@ -114,17 +123,30 @@ class _RegisterScreenState extends State<RegisterScreen>
       return;
     }
 
+    setState(() => _isRegisterLoading = true);
+
     HivService.saveUser(
-      UserModel(name: name, email: email, age: age, gender: _selectGender!),
+      UserModel(name: name, lastName: lastName, age: age, gender: _selectGender!),
     );
     HivService.saveAvatarIndex(_selectedAvatar);
     await Notifications.scheduleDailyReminders();
+
+    await Future.delayed(const Duration(milliseconds: 800));
 
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
       PremiumPageRoute(page: const MainScreenWithNavBar()),
     );
+  }
+
+  /// Determine if user is adult (13+) or child (< 13)
+  /// Default is adult (professional design), child gets fun design
+  bool get _isAdult {
+    final age = int.tryParse(_ageController.text.trim());
+    // If no age entered yet, default to adult (professional)
+    if (age == null) return true;
+    return age >= 13;
   }
 
   // -- Build ------------------------------------------------------------------
@@ -162,17 +184,21 @@ class _RegisterScreenState extends State<RegisterScreen>
                       bounceCtrl: _bounceCtrl,
                       onSelect: _selectAvatar,
                       onContinue: _nextStep,
+                      isLoading: _isContinueLoading,
+                      isAdult: _isAdult,
                     )
                   : _FormStep(
                       sw: sw, sh: sh, res: res,
                       selectedAvatar: _selectedAvatar,
                       nameController: _nameController,
-                      emailController: _emailController,
+                      lastNameController: _lastNameController,
                       ageController: _ageController,
                       selectGender: _selectGender,
                       onGenderChanged: (v) => setState(() => _selectGender = v),
                       onBack: _prevStep,
                       onRegister: _onRegister,
+                      isLoading: _isRegisterLoading,
+                      isAdult: _isAdult,
                     ),
             ),
           ),
@@ -192,15 +218,24 @@ class _AvatarStep extends StatelessWidget {
   final AnimationController bounceCtrl;
   final ValueChanged<int> onSelect;
   final VoidCallback onContinue;
+  final bool isLoading;
+  final bool isAdult;
 
   const _AvatarStep({
     required this.sw, required this.sh, required this.res,
     required this.selectedAvatar, required this.bounceCtrl,
     required this.onSelect, required this.onContinue,
+    this.isLoading = false,
+    this.isAdult = true,
   });
 
   @override
   Widget build(BuildContext context) {
+    return isAdult ? _buildAdultDesign(context) : _buildChildDesign(context);
+  }
+
+  // ── Adult Design: Professional, sleek, modern ──
+  Widget _buildAdultDesign(BuildContext context) {
     return AnimateOnOpen(
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -208,153 +243,376 @@ class _AvatarStep extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(height: sh * 0.01),
+            SizedBox(height: sh * 0.02),
 
-            // Title
-            Text('Choose Your Avatar',
-              style: TextStyle(
-                fontSize: res(mobile: 26, tablet: 34),
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: 0.6,
+            // Professional badge
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: sw * 0.04, vertical: sh * 0.01),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.verified_rounded, color: Colors.greenAccent, size: sw * 0.04),
+                  SizedBox(width: sw * 0.02),
+                  Text(
+                    'Professional Mode',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      fontSize: sw * 0.032,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text('Pick the tooth that best represents you ??',
+            SizedBox(height: sh * 0.015),
+            Text(localization.t('choose_avatar'),
+              style: TextStyle(
+                fontSize: res(mobile: 24, tablet: 32),
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                letterSpacing: 0.3,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(localization.t('pick_tooth'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: res(mobile: 13, tablet: 17),
-                color: Colors.white.withValues(alpha: 0.65),
-              ),
-            ),
-
-            SizedBox(height: sh * 0.04),
-
-            // -- Large preview ----------------------------------------------
-            ScaleTransition(
-              scale: bounceCtrl,
-              child: Container(
-                width:  res(mobile: sw * 0.38, tablet: 200),
-                height: res(mobile: sw * 0.38, tablet: 200),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: [
-                    Colors.white.withValues(alpha: 0.22),
-                    Colors.white.withValues(alpha: 0.05),
-                  ]),
-                  border: Border.all(color: kMainLoadingIndicatorYellowdark, width: 3.5),
-                  boxShadow: [BoxShadow(
-                    color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.35),
-                    blurRadius: 30, spreadRadius: 4,
-                  )],
-                ),
-                child: ClipOval(child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Image.asset(kAvatarOptions[selectedAvatar]['asset'] as String, fit: BoxFit.contain),
-                )),
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // Selected label
-            Text(kAvatarOptions[selectedAvatar]['label'] as String,
-              style: TextStyle(
-                color: kMainLoadingIndicatorYellowdark,
-                fontSize: res(mobile: 15, tablet: 19),
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.4,
+                fontSize: res(mobile: 12, tablet: 16),
+                color: Colors.white.withValues(alpha: 0.55),
               ),
             ),
 
             SizedBox(height: sh * 0.035),
 
-            // -- Avatar grid ------------------------------------------------
+            // Large preview with smooth scale animation
+            ScaleTransition(
+              scale: bounceCtrl,
+              child: Container(
+                width: res(mobile: sw * 0.38, tablet: 200),
+                height: res(mobile: sw * 0.38, tablet: 200),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0.15),
+                      Colors.white.withValues(alpha: 0.05),
+                    ],
+                  ),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                    width: 2.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.white.withValues(alpha: 0.1),
+                      blurRadius: 30,
+                      spreadRadius: 5,
+                    ),
+                  ],
+                ),
+                child: ClipOval(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: Image.asset(
+                        kAvatarOptions[selectedAvatar]['asset'] as String,
+                        key: ValueKey(selectedAvatar),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            SizedBox(height: sh * 0.012),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: Text(
+                kAvatarOptions[selectedAvatar]['label'] as String,
+                key: ValueKey(selectedAvatar),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: res(mobile: 14, tablet: 18),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+
+            SizedBox(height: sh * 0.03),
+
+            // Avatar grid with staggered animation feel
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 4,
-                crossAxisSpacing: 14,
-                mainAxisSpacing: 14,
-                childAspectRatio: 0.82,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 0.85,
               ),
               itemCount: kAvatarOptions.length,
               itemBuilder: (_, i) {
                 final isSel = i == selectedAvatar;
                 return GestureDetector(
                   onTap: () => onSelect(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 230),
-                    curve: Curves.easeOut,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isSel
-                          ? kMainLoadingIndicatorYellowdark.withValues(alpha: 0.22)
-                          : Colors.white.withValues(alpha: 0.09),
-                      border: Border.all(
-                        color: isSel ? kMainLoadingIndicatorYellowdark : Colors.white.withValues(alpha: 0.20),
-                        width: isSel ? 3 : 1.5,
+                  child: AnimatedScale(
+                    scale: isSel ? 1.08 : 1.0,
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutBack,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOut,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: isSel
+                            ? RadialGradient(colors: [
+                                Colors.white.withValues(alpha: 0.2),
+                                Colors.white.withValues(alpha: 0.08),
+                              ])
+                            : null,
+                        color: isSel ? null : Colors.white.withValues(alpha: 0.05),
+                        border: Border.all(
+                          color: isSel
+                              ? Colors.white.withValues(alpha: 0.7)
+                              : Colors.white.withValues(alpha: 0.12),
+                          width: isSel ? 2.5 : 1,
+                        ),
+                        boxShadow: isSel
+                            ? [
+                                BoxShadow(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                  blurRadius: 12,
+                                  spreadRadius: 2,
+                                ),
+                              ]
+                            : [],
                       ),
-                      boxShadow: isSel ? [BoxShadow(
-                        color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.4),
-                        blurRadius: 14, spreadRadius: 1,
-                      )] : [],
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Expanded(child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Image.asset(kAvatarOptions[i]['asset'] as String, fit: BoxFit.contain),
-                        )),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Text(kAvatarOptions[i]['label'] as String,
-                            style: TextStyle(
-                              color: isSel ? kMainLoadingIndicatorYellowdark : Colors.white.withValues(alpha: 0.5),
-                              fontSize: 9,
-                              fontWeight: FontWeight.w600,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Image.asset(
+                                kAvatarOptions[i]['asset'] as String,
+                                fit: BoxFit.contain,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              kAvatarOptions[i]['label'] as String,
+                              style: TextStyle(
+                                color: isSel
+                                    ? Colors.white
+                                    : Colors.white.withValues(alpha: 0.4),
+                                fontSize: 8,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
               },
             ),
 
-            SizedBox(height: sh * 0.045),
+            SizedBox(height: sh * 0.04),
+            CustomButtonRegister(
+              onPress: onContinue,
+              label: localization.t('continue_text'),
+              isLoading: isLoading,
+            ),
+            SizedBox(height: sh * 0.03),
+          ],
+        ),
+      ),
+    );
+  }
 
-            // -- Continue button --------------------------------------------
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: onContinue,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: kMainLoadingIndicatorYellowdark,
-                  foregroundColor: const Color(0xFF1A237E),
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                  elevation: 8,
-                  shadowColor: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.5),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('Continue',
-                      style: TextStyle(
-                        fontSize: res(mobile: 17, tablet: 21),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                      ),
+  // ── Child Design: Fun, colorful, simple ──
+  Widget _buildChildDesign(BuildContext context) {
+    return AnimateOnOpen(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.symmetric(horizontal: sw * 0.06, vertical: sh * 0.02),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(height: sh * 0.02),
+
+            // Fun title with emoji
+            Text('🪥 ${localization.t('choose_avatar')} 🪥',
+              style: TextStyle(
+                fontSize: res(mobile: 28, tablet: 36),
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(localization.t('pick_tooth'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: res(mobile: 14, tablet: 18),
+                color: Colors.white.withValues(alpha: 0.7),
+              ),
+            ),
+
+            SizedBox(height: sh * 0.03),
+
+            // Large preview with fun glow and smooth animation
+            ScaleTransition(
+              scale: bounceCtrl,
+              child: Container(
+                width: res(mobile: sw * 0.42, tablet: 220),
+                height: res(mobile: sw * 0.42, tablet: 220),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [
+                    Colors.amber.withValues(alpha: 0.3),
+                    Colors.orange.withValues(alpha: 0.1),
+                  ]),
+                  border: Border.all(color: Colors.amber, width: 4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.amber.withValues(alpha: 0.5),
+                      blurRadius: 35,
+                      spreadRadius: 5,
                     ),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward_rounded, size: 22),
+                    BoxShadow(
+                      color: Colors.orange.withValues(alpha: 0.3),
+                      blurRadius: 50,
+                      spreadRadius: 10,
+                    ),
                   ],
                 ),
+                child: ClipOval(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: Image.asset(
+                        kAvatarOptions[selectedAvatar]['asset'] as String,
+                        key: ValueKey(selectedAvatar),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
               ),
+            ),
+
+            const SizedBox(height: 10),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: Text(
+                kAvatarOptions[selectedAvatar]['label'] as String,
+                key: ValueKey(selectedAvatar),
+                style: TextStyle(
+                  color: Colors.amber,
+                  fontSize: res(mobile: 18, tablet: 22),
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+
+            SizedBox(height: sh * 0.03),
+
+            // Avatar grid - bigger, more colorful with bounce
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.8,
+              ),
+              itemCount: kAvatarOptions.length,
+              itemBuilder: (_, i) {
+                final isSel = i == selectedAvatar;
+                final colors = [Colors.pink, Colors.blue, Colors.green, Colors.orange, Colors.purple, Colors.red, Colors.teal, Colors.indigo];
+                return GestureDetector(
+                  onTap: () => onSelect(i),
+                  child: AnimatedScale(
+                    scale: isSel ? 1.12 : 1.0,
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.elasticOut,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.elasticOut,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: isSel ? RadialGradient(colors: [
+                          colors[i % colors.length].withValues(alpha: 0.4),
+                          colors[i % colors.length].withValues(alpha: 0.15),
+                        ]) : null,
+                        color: isSel ? null : Colors.white.withValues(alpha: 0.1),
+                        border: Border.all(
+                          color: isSel ? colors[i % colors.length] : Colors.white.withValues(alpha: 0.2),
+                          width: isSel ? 3 : 1.5,
+                        ),
+                        boxShadow: isSel ? [
+                          BoxShadow(
+                            color: colors[i % colors.length].withValues(alpha: 0.6),
+                            blurRadius: 18,
+                            spreadRadius: 3,
+                          ),
+                          BoxShadow(
+                            color: colors[i % colors.length].withValues(alpha: 0.3),
+                            blurRadius: 30,
+                            spreadRadius: 5,
+                          ),
+                        ] : [],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: Image.asset(
+                                kAvatarOptions[i]['asset'] as String,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              kAvatarOptions[i]['label'] as String,
+                              style: TextStyle(
+                                color: isSel ? Colors.white : Colors.white.withValues(alpha: 0.6),
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+
+            SizedBox(height: sh * 0.04),
+            CustomButtonRegister(
+              onPress: onContinue,
+              label: localization.t('continue_text'),
+              isLoading: isLoading,
             ),
             SizedBox(height: sh * 0.03),
           ],
@@ -372,24 +630,33 @@ class _FormStep extends StatelessWidget {
   final double Function({required double mobile, required double tablet}) res;
   final int selectedAvatar;
   final TextEditingController nameController;
-  final TextEditingController emailController;
+  final TextEditingController lastNameController;
   final TextEditingController ageController;
   final String? selectGender;
   final ValueChanged<String?> onGenderChanged;
   final VoidCallback onBack;
   final VoidCallback onRegister;
+  final bool isLoading;
+  final bool isAdult;
 
   const _FormStep({
     required this.sw, required this.sh, required this.res,
     required this.selectedAvatar,
-    required this.nameController, required this.emailController,
+    required this.nameController, required this.lastNameController,
     required this.ageController,
     required this.selectGender, required this.onGenderChanged,
     required this.onBack, required this.onRegister,
+    this.isLoading = false,
+    this.isAdult = true,
   });
 
   @override
   Widget build(BuildContext context) {
+    return isAdult ? _buildAdultForm(context) : _buildChildForm(context);
+  }
+
+  // ── Adult Form: Professional, sleek, modern ──
+  Widget _buildAdultForm(BuildContext context) {
     return LayoutBuilder(builder: (ctx, constraints) {
       return SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -406,31 +673,174 @@ class _FormStep extends StatelessWidget {
               children: [
                 SizedBox(height: sh * 0.01),
 
-                // -- Top row: back + mini avatar preview -----------------
+                // Top row: back + mini avatar
                 Row(
                   children: [
                     GestureDetector(
                       onTap: onBack,
                       child: Container(
-                        width: 42, height: 42,
+                        width: 40, height: 40,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.13),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                          color: Colors.white.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
                         ),
-                        child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+                        child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
                       ),
                     ),
                     const Spacer(),
                     Container(
-                      width: 52, height: 52,
+                      width: 60, height: 60,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.13),
-                        border: Border.all(color: kMainLoadingIndicatorYellowdark, width: 2.5),
+                        color: Colors.white.withValues(alpha: 0.1),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 2),
+                      ),
+                      child: ClipOval(child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Image.asset(kAvatarOptions[selectedAvatar]['asset'] as String, fit: BoxFit.contain),
+                      )),
+                    ),
+                  ],
+                ),
+
+                SizedBox(height: sh * 0.02),
+
+                // Header image
+                Center(child: Image.asset(
+                  'assets/image/create_account.png',
+                  width: res(mobile: sw * 0.75, tablet: 240),
+                  fit: BoxFit.contain,
+                )),
+
+                SizedBox(height: sh * 0.015),
+
+                // Title
+                // Center(child: Text(localization.t('create_account'),
+                //   style: TextStyle(
+                //     fontSize: res(mobile: 22, tablet: 30),
+                //     fontWeight: FontWeight.w700,
+                //     color: Colors.white,
+                //     letterSpacing: 0.3,
+                //   ),
+                // )),
+                const SizedBox(height: 5),
+                Center(child: Text(localization.t('register_save'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: res(mobile: 11, tablet: 15),
+                    color: Colors.white.withValues(alpha: 0.55),
+                  ),
+                )),
+
+                SizedBox(height: sh * 0.025),
+
+                // Name
+                CustomTextInputRegisterScreen(
+                  controller: nameController,
+                  hintText: localization.t('full_name'),
+                  isNumber: false,
+                  prefixIcon: Icons.person_outline_rounded,
+                  borderRadius: 12,
+                ),
+
+                SizedBox(height: sh * 0.013),
+
+                // Last Name
+                CustomTextInputRegisterScreen(
+                  controller: lastNameController,
+                  hintText: localization.t('last_name'),
+                  isNumber: false,
+                  prefixIcon: Icons.person_outline_rounded,
+                  borderRadius: 12,
+                ),
+
+                SizedBox(height: sh * 0.013),
+
+                // Age + Gender
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: CustomTextInputRegisterScreen(
+                      controller: ageController,
+                      hintText: localization.t('age'),
+                      isNumber: true,
+                      prefixIcon: Icons.cake_outlined,
+                      borderRadius: 12,
+                    )),
+                    const SizedBox(width: 12),
+                    Expanded(child: CustomDropdown(
+                      selectedGender: selectGender,
+                      hintText: localization.t('gender'),
+                      prefixIcon: Icons.wc_outlined,
+                      borderRadius: 12,
+                      onChanged: onGenderChanged,
+                    )),
+                  ],
+                ),
+
+                const Spacer(),
+                SizedBox(height: sh * 0.04),
+
+                // Register button
+                CustomButtonRegister(
+                  onPress: onRegister,
+                  label: localization.t('get_started'),
+                  isLoading: isLoading,
+                ),
+
+                SizedBox(height: sh * 0.03),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  // ── Child Form: Fun, colorful, simple ──
+  Widget _buildChildForm(BuildContext context) {
+    return LayoutBuilder(builder: (ctx, constraints) {
+      return SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.only(
+          left: sw * 0.06, right: sw * 0.06,
+          top: sh * 0.02,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(height: sh * 0.01),
+
+                // Top row: back + mini avatar
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: onBack,
+                      child: Container(
+                        width: 46, height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.amber, width: 2),
+                        ),
+                        child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.amber, size: 20),
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      width: 56, height: 56,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.amber.withValues(alpha: 0.2),
+                        border: Border.all(color: Colors.amber, width: 3),
                         boxShadow: [BoxShadow(
-                          color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.3),
-                          blurRadius: 12,
+                          color: Colors.amber.withValues(alpha: 0.4),
+                          blurRadius: 15,
                         )],
                       ),
                       child: ClipOval(child: Padding(
@@ -441,76 +851,67 @@ class _FormStep extends StatelessWidget {
                   ],
                 ),
 
-                SizedBox(height: sh * 0.022),
+                SizedBox(height: sh * 0.02),
 
-                // -- Header image ---------------------------------------
-                Center(child: Image.asset(
-                  'assets/image/create_account.png',
-                  width: res(mobile: sw * 0.55, tablet: 280),
-                  fit: BoxFit.contain,
-                )),
-
-                SizedBox(height: sh * 0.018),
-
-                // -- Title ---------------------------------------------
-                Center(child: Text('Create Account',
+                // Fun title
+                Center(child: Text('✨ ${localization.t('create_account')} ✨',
                   style: TextStyle(
                     fontSize: res(mobile: 26, tablet: 34),
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                     color: Colors.white,
-                    letterSpacing: 0.8,
+                    letterSpacing: 0.5,
                   ),
                 )),
                 const SizedBox(height: 6),
-                Center(child: Text('Register to save your smiley tooth progress',
+                Center(child: Text(localization.t('register_save'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: res(mobile: 13, tablet: 17),
-                    color: Colors.white.withValues(alpha: 0.65),
+                    color: Colors.white.withValues(alpha: 0.7),
                   ),
                 )),
 
-                SizedBox(height: sh * 0.03),
+                SizedBox(height: sh * 0.025),
 
-                // -- Name ----------------------------------------------
+                // Name
                 CustomTextInputRegisterScreen(
                   controller: nameController,
-                  hintText: 'Full Name',
+                  hintText: localization.t('full_name'),
                   isNumber: false,
                   prefixIcon: Icons.person_outline_rounded,
-                  borderRadius: 16,
+                  borderRadius: 18,
                 ),
 
-                SizedBox(height: sh * 0.018),
+                SizedBox(height: sh * 0.015),
 
-                // -- Email ---------------------------------------------
+                // Last Name
                 CustomTextInputRegisterScreen(
-                  controller: emailController,
-                  hintText: 'Email Address',
+                  controller: lastNameController,
+                  hintText: localization.t('last_name'),
                   isNumber: false,
-                  prefixIcon: Icons.email_outlined,
-                  borderRadius: 16,
+                  prefixIcon: Icons.person_outline_rounded,
+                  borderRadius: 18,
                 ),
 
-                SizedBox(height: sh * 0.018),
+                SizedBox(height: sh * 0.015),
 
-                // -- Age + Gender --------------------------------------
+                // Age + Gender
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: CustomTextInputRegisterScreen(
                       controller: ageController,
-                      hintText: 'Age',
+                      hintText: localization.t('age'),
                       isNumber: true,
                       prefixIcon: Icons.cake_outlined,
-                      borderRadius: 16,
+                      borderRadius: 18,
                     )),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 14),
                     Expanded(child: CustomDropdown(
                       selectedGender: selectGender,
-                      hintText: 'Gender',
+                      hintText: localization.t('gender'),
                       prefixIcon: Icons.wc_outlined,
-                      borderRadius: 16,
+                      borderRadius: 18,
                       onChanged: onGenderChanged,
                     )),
                   ],
@@ -519,8 +920,12 @@ class _FormStep extends StatelessWidget {
                 const Spacer(),
                 SizedBox(height: sh * 0.04),
 
-                // -- Register button -----------------------------------
-                CustomButtonRegister(onPress: onRegister),
+                // Register button
+                CustomButtonRegister(
+                  onPress: onRegister,
+                  label: localization.t('get_started'),
+                  isLoading: isLoading,
+                ),
 
                 SizedBox(height: sh * 0.03),
               ],

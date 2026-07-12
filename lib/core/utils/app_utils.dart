@@ -77,4 +77,9 @@ class AppUtils {
   static Future<void> playSound(String soundPath) async {
     await SoundService().playSound(soundPath);
   }
+
+  /// Stop all currently playing sounds
+  static Future<void> stopAllSounds() async {
+    await SoundService().stopSound();
+  }
 }

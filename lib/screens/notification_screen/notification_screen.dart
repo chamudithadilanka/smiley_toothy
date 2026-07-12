@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/screens/catch_up_screen/catch_up_screen.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
@@ -174,8 +175,8 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      const Text(
-                        'Notifications',
+                      Text(
+                        localization.t('notifications'),
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 20,
@@ -278,7 +279,7 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
           ),
           const SizedBox(height: 10),
           Text(
-            "No new reminders or missed brush alerts to show right now.",
+            localization.t('no_notifications'),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.6),
@@ -357,6 +358,16 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
     final isMissed = title.contains('Missed') || title.contains('missed');
     final isMorning = title.contains('Morning') || title.contains('morning');
 
+    // Extract dateKey from the notification date
+    String? notifDateKey;
+    if (dateStr.isNotEmpty) {
+      try {
+        final dt = DateTime.parse(dateStr);
+        notifDateKey =
+            '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+      } catch (_) {}
+    }
+
     return GestureDetector(
       onTap: isMissed
           ? () {
@@ -364,7 +375,10 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
               Navigator.push(
                 context,
                 PremiumPageRoute(
-                  page: CatchUpScreen(isMorning: isMorning),
+                  page: CatchUpScreen(
+                    isMorning: isMorning,
+                    dateKey: notifDateKey,
+                  ),
                 ),
               );
             }
@@ -471,6 +485,8 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                               const SizedBox(height: 5),
                               Text(
                                 title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -481,6 +497,8 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                               const SizedBox(height: 4),
                               Text(
                                 body,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.80),
                                   fontSize: 11.5,

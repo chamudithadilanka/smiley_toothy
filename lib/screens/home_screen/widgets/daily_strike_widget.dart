@@ -1,6 +1,8 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/service/daily_checkin_service.dart';
 import 'package:smiley_toothy/screens/daily_strike_screen/daily_strike_screen.dart';
 import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
@@ -25,7 +27,13 @@ class _DailyStrikeWidgetState extends State<DailyStrikeWidget>
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
-    _checkDailyCheckIn();
+
+    // Delay check to after first frame to avoid setState during build
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _checkDailyCheckIn();
+      }
+    });
   }
 
   @override
@@ -37,9 +45,11 @@ class _DailyStrikeWidgetState extends State<DailyStrikeWidget>
   void _checkDailyCheckIn() {
     if (!DailyCheckInService.hasCheckedInToday()) {
       DailyCheckInService.performDailyCheckIn();
-      _showRewardPopup = true;
-      _rewardMessage =
-          DailyCheckInService.getRewardMessage(DailyCheckInService.getStrikeCount());
+      setState(() {
+        _showRewardPopup = true;
+        _rewardMessage =
+            DailyCheckInService.getRewardMessage(DailyCheckInService.getStrikeCount());
+      });
       _animationController.forward();
       AppUtils.playSound('assets/sounds/success.mp3');
     }
@@ -50,7 +60,11 @@ class _DailyStrikeWidgetState extends State<DailyStrikeWidget>
     final strikeCount = DailyCheckInService.getStrikeCount();
     final totalRewards = DailyCheckInService.getTotalRewards();
     final size = MediaQuery.of(context).size;
+    final sw = size.width;
     final sh = size.height;
+
+    // Calculate progress (max 30 days for full circle)
+    final progress = (strikeCount / 30).clamp(0.0, 1.0);
 
     return GestureDetector(
       onTap: () {
@@ -60,69 +74,122 @@ class _DailyStrikeWidgetState extends State<DailyStrikeWidget>
         );
       },
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           Container(
+            width: sw * 0.36,
             padding: EdgeInsets.symmetric(
-              horizontal: size.width * 0.04,
-              vertical: sh * 0.01,
+              horizontal: sw * 0.025,
+              vertical: sh * 0.014,
             ),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(25),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.3),
-                width: 1.8,
+              gradient: LinearGradient(
+                colors: [
+                     const Color.fromARGB(255, 194, 206, 250).withValues(alpha: 0.4),
+                                        Colors.blue.withValues(alpha: 0.3),
+                  Colors.white.withValues(alpha: 0.08),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.25),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.15),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  '🔥',
-                  style: TextStyle(fontSize: size.width * 0.07),
-                ),
-                SizedBox(height: size.width * 0.01),
-                Text(
-                  '$strikeCount',
-                  style: TextStyle(
-                    color: kMainLoadingIndicatorYellowdark,
-                    fontWeight: FontWeight.bold,
-                    fontSize: size.width * 0.05,
+                // Circular progress with fire icon
+                SizedBox(
+                  width: sw * 0.16,
+                  height: sw * 0.16,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Background circle
+                      Container(
+                        width: sw * 0.16,
+                        height: sw * 0.16,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      // Progress circle
+                      CustomPaint(
+                        size: Size(sw * 0.16, sw * 0.16),
+                        painter: _CircularProgressPainter(
+                          progress: progress,
+                          color: kMainLoadingIndicatorYellowdark,
+                          backgroundColor: Colors.white.withValues(alpha: 0.15),
+                          strokeWidth: 5,
+                        ),
+                      ),
+                      // Fire icon
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '🔥',
+                            style: TextStyle(fontSize: sw * 0.045),
+                          ),
+                          Text(
+                            '$strikeCount',
+                            style: TextStyle(
+                              color: kMainLoadingIndicatorYellowdark,
+                              fontWeight: FontWeight.bold,
+                              fontSize: sw * 0.04,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                SizedBox(height: size.width * 0.005),
+                SizedBox(height: sh * 0.008),
+                // Streak label
                 Text(
-                  'Streak',
+                  localization.t('daily_strike'),
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: size.width * 0.025,
+                    color: Colors.white.withValues(alpha: 0.8),
+                    fontSize: sw * 0.027,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                SizedBox(height: size.width * 0.01),
+                SizedBox(height: sh * 0.006),
+                // Rewards badge
                 Container(
                   padding: EdgeInsets.symmetric(
-                    horizontal: size.width * 0.02,
-                    vertical: size.width * 0.005,
+                    horizontal: sw * 0.02,
+                    vertical: sh * 0.004,
                   ),
                   decoration: BoxDecoration(
                     color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         '⭐',
-                        style: TextStyle(fontSize: size.width * 0.04),
+                        style: TextStyle(fontSize: sw * 0.03),
                       ),
-                      SizedBox(width: size.width * 0.01),
+                      SizedBox(width: sw * 0.01),
                       Text(
                         '$totalRewards',
                         style: TextStyle(
                           color: kMainLoadingIndicatorYellowdark,
                           fontWeight: FontWeight.bold,
-                          fontSize: size.width * 0.035,
+                          fontSize: sw * 0.028,
                         ),
                       ),
                     ],
@@ -134,16 +201,16 @@ class _DailyStrikeWidgetState extends State<DailyStrikeWidget>
           // Reward Popup
           if (_showRewardPopup)
             Positioned(
-              top: -size.width * 0.12,
-              left: size.width * 0.02,
+              top: -sh * 0.06,
+              left: sw * 0.02,
               child: ScaleTransition(
                 scale: Tween<double>(begin: 0, end: 1).animate(
                   CurvedAnimation(parent: _animationController, curve: Curves.elasticOut),
                 ),
                 child: Container(
                   padding: EdgeInsets.symmetric(
-                    horizontal: size.width * 0.03,
-                    vertical: size.width * 0.015,
+                    horizontal: sw * 0.03,
+                    vertical: sh * 0.008,
                   ),
                   decoration: BoxDecoration(
                     color: kMainLoadingIndicatorYellowdark,
@@ -160,7 +227,7 @@ class _DailyStrikeWidgetState extends State<DailyStrikeWidget>
                     _rewardMessage,
                     style: TextStyle(
                       color: Colors.black,
-                      fontSize: size.width * 0.03,
+                      fontSize: sw * 0.028,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -170,5 +237,57 @@ class _DailyStrikeWidgetState extends State<DailyStrikeWidget>
         ],
       ),
     );
+  }
+}
+
+class _CircularProgressPainter extends CustomPainter {
+  final double progress;
+  final Color color;
+  final Color backgroundColor;
+  final double strokeWidth;
+
+  _CircularProgressPainter({
+    required this.progress,
+    required this.color,
+    required this.backgroundColor,
+    required this.strokeWidth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.width - strokeWidth) / 2;
+
+    // Background circle
+    final bgPaint = Paint()
+      ..color = backgroundColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawCircle(center, radius, bgPaint);
+
+    // Progress arc
+    final progressPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    final startAngle = -pi / 2;
+    final sweepAngle = 2 * pi * progress;
+
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      startAngle,
+      sweepAngle,
+      false,
+      progressPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CircularProgressPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.color != color;
   }
 }

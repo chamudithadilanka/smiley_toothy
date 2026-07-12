@@ -7,7 +7,7 @@ class UserModel extends HiveObject {
   late String name;
 
   @HiveField(1)
-  late String email;
+  late String lastName;
 
   @HiveField(2)
   late int age;
@@ -17,8 +17,10 @@ class UserModel extends HiveObject {
 
   UserModel({
     required this.name,
-    required this.email,
+    required this.lastName,
     required this.age,
     required this.gender,
   });
+
+  String get fullName => '$name $lastName';
 }

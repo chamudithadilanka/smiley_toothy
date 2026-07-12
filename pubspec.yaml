@@ -47,6 +47,8 @@ dependencies:
   timezone: ^0.10.1
   flutter_timezone: ^5.1.0
   just_audio: ^0.9.36
+  flutter_tts: ^4.0.0
+  google_fonts: ^6.2.1
 
 dev_dependencies:
   flutter_test:

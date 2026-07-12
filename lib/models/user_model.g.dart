@@ -18,7 +18,7 @@ class UserModelAdapter extends TypeAdapter<UserModel> {
     };
     return UserModel(
       name: fields[0] as String,
-      email: fields[1] as String,
+      lastName: fields[1] as String,
       age: fields[2] as int,
       gender: fields[3] as String,
     );
@@ -31,7 +31,7 @@ class UserModelAdapter extends TypeAdapter<UserModel> {
       ..writeByte(0)
       ..write(obj.name)
       ..writeByte(1)
-      ..write(obj.email)
+      ..write(obj.lastName)
       ..writeByte(2)
       ..write(obj.age)
       ..writeByte(3)

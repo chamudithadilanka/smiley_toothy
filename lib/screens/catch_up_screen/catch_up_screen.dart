@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
+import 'package:smiley_toothy/models/schedule_model.dart';
+import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/notifications/notifications.dart';
 
 class CatchUpScreen extends StatefulWidget {
   final bool isMorning;
+  final String? dateKey;
 
   const CatchUpScreen({
     super.key,
     this.isMorning = true,
+    this.dateKey,
   });
 
   @override
@@ -18,6 +24,14 @@ class _CatchUpScreenState extends State<CatchUpScreen>
     with TickerProviderStateMixin {
   late AnimationController _animationController;
   bool _brushCompleted = false;
+  bool _isRescheduleLoading = false;
+  bool _isBrushLoading = false;
+
+  String get _dateKey {
+    if (widget.dateKey != null) return widget.dateKey!;
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
 
   @override
   void initState() {
@@ -35,12 +49,118 @@ class _CatchUpScreenState extends State<CatchUpScreen>
     super.dispose();
   }
 
-  void _markBrushComplete() {
-    setState(() => _brushCompleted = true);
+  void _markBrushComplete() async {
+    setState(() => _isBrushLoading = true);
+    await Future.delayed(const Duration(milliseconds: 800));
+    if (!mounted) return;
+
+    // Mark the schedule as completed
+    final schedules = HivService.getSchedulesForDate(_dateKey);
+    final target = schedules.firstWhere(
+      (s) => s.title == (widget.isMorning ? 'Morning' : 'Night'),
+      orElse: () => ScheduleModel(
+        title: widget.isMorning ? 'Morning' : 'Night',
+        time: widget.isMorning ? '07:00 AM' : '09:00 PM',
+        durationMinutes: 2,
+        isEnabled: true,
+        dateKey: _dateKey,
+      ),
+    );
+    target.isCompleted = true;
+    HivService.updateSchedule(target);
+
+    setState(() {
+      _isBrushLoading = false;
+      _brushCompleted = true;
+    });
     AppUtils.playSound('assets/sounds/success.mp3');
     _animationController.forward();
 
+    await Notifications.scheduleDailyReminders();
+
     Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) Navigator.pop(context, true);
+    });
+  }
+
+  Future<void> _reschedule() async {
+    final initialHour = widget.isMorning ? 7 : 21;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: initialHour, minute: 0),
+      helpText: widget.isMorning ? 'Reschedule Morning' : 'Reschedule Night',
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: ColorScheme.light(
+            primary: kMainLoadingIndicatorYellowdark,
+            onPrimary: Colors.white,
+            surface: const Color(0xFF1A237E),
+            onSurface: Colors.white,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked == null) return;
+
+    // Validate range
+    final h = picked.hour;
+    final inRange =
+        widget.isMorning ? (h >= 5 && h <= 11) : (h >= 18 && h <= 23);
+    if (!inRange) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.isMorning
+                ? 'Morning time must be between 5:00 AM – 11:00 AM'
+                : 'Night time must be between 6:00 PM – 11:00 PM',
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isRescheduleLoading = true);
+    await Future.delayed(const Duration(milliseconds: 600));
+
+    // Update schedule time
+    final schedules = HivService.getSchedulesForDate(_dateKey);
+    final target = schedules.firstWhere(
+      (s) => s.title == (widget.isMorning ? 'Morning' : 'Night'),
+      orElse: () => ScheduleModel(
+        title: widget.isMorning ? 'Morning' : 'Night',
+        time: widget.isMorning ? '07:00 AM' : '09:00 PM',
+        durationMinutes: 2,
+        isEnabled: true,
+        dateKey: _dateKey,
+      ),
+    );
+
+    if (!mounted) return;
+    final formatted = picked.format(context);
+    target.time = formatted;
+    HivService.updateSchedule(target);
+
+    // Reschedule notifications
+    await Notifications.scheduleDailyReminders();
+
+    setState(() => _isRescheduleLoading = false);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${widget.isMorning ? 'Morning' : 'Night'} brush rescheduled to $formatted',
+        ),
+        backgroundColor: Colors.green,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+
+    Future.delayed(const Duration(milliseconds: 500), () {
       if (mounted) Navigator.pop(context, true);
     });
   }
@@ -89,7 +209,7 @@ class _CatchUpScreenState extends State<CatchUpScreen>
                       ),
                       SizedBox(width: sw * 0.04),
                       Text(
-                        'Catch Up!',
+                        localization.t('catch_up'),
                         style: TextStyle(
                           color: kMainLoadingWhitContainerColor,
                           fontSize: sw * 0.06,
@@ -137,7 +257,7 @@ class _CatchUpScreenState extends State<CatchUpScreen>
                           ),
                           SizedBox(height: sw * 0.04),
                           Text(
-                            'Missed Your ${widget.isMorning ? 'Morning' : 'Night'} Brush?',
+                            widget.isMorning ? localization.t('missed_morning') : localization.t('missed_night'),
                             style: TextStyle(
                               color: kMainLoadingWhitContainerColor,
                               fontSize: sw * 0.05,
@@ -147,7 +267,7 @@ class _CatchUpScreenState extends State<CatchUpScreen>
                           ),
                           SizedBox(height: sw * 0.02),
                           Text(
-                            'No worries! You can still brush now and keep your streak alive! 🔥',
+                            localization.t('no_worries'),
                             style: TextStyle(
                               color: kMainLoadingWhitContainerColor
                                   .withValues(alpha: 0.8),
@@ -178,7 +298,7 @@ class _CatchUpScreenState extends State<CatchUpScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '💡 Why Brush Now?',
+                          localization.t('why_brush_now'),
                           style: TextStyle(
                             color: kMainLoadingWhitContainerColor,
                             fontSize: sw * 0.045,
@@ -188,66 +308,20 @@ class _CatchUpScreenState extends State<CatchUpScreen>
                         SizedBox(height: sw * 0.03),
                         _buildBenefitItem(
                           sw,
-                          '🔥 Keep Your Streak',
-                          'Brushing now keeps your daily streak alive!',
+                          localization.t('keep_streak'),
+                          localization.t('keep_streak_desc'),
                         ),
                         SizedBox(height: sw * 0.02),
                         _buildBenefitItem(
                           sw,
-                          '⭐ Earn Rewards',
-                          'Get points for every brush session!',
+                          localization.t('earn_rewards'),
+                          localization.t('earn_rewards_desc'),
                         ),
                         SizedBox(height: sw * 0.02),
                         _buildBenefitItem(
                           sw,
-                          '😊 Healthy Teeth',
-                          'Regular brushing keeps your smile bright!',
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  SizedBox(height: sh * 0.04),
-
-                  // Tips Section
-                  Container(
-                    padding: EdgeInsets.all(sw * 0.05),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.green.withValues(alpha: 0.3),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '🦷 Brushing Tips',
-                          style: TextStyle(
-                            color: kMainLoadingWhitContainerColor,
-                            fontSize: sw * 0.045,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: sw * 0.03),
-                        _buildTipItem(
-                          sw,
-                          'Brush for 2 minutes',
-                          'Use gentle circular motions',
-                        ),
-                        SizedBox(height: sw * 0.02),
-                        _buildTipItem(
-                          sw,
-                          'Brush all surfaces',
-                          'Front, back, and chewing surfaces',
-                        ),
-                        SizedBox(height: sw * 0.02),
-                        _buildTipItem(
-                          sw,
-                          'Twice daily',
-                          'Morning and night for best results',
+                          localization.t('healthy_teeth'),
+                          localization.t('healthy_teeth_desc'),
                         ),
                       ],
                     ),
@@ -259,9 +333,14 @@ class _CatchUpScreenState extends State<CatchUpScreen>
                   if (!_brushCompleted)
                     Column(
                       children: [
+                        // I Just Brushed button
                         GestureDetector(
-                          onTap: _markBrushComplete,
-                          child: Container(
+                          onTap:
+                              _isBrushLoading || _isRescheduleLoading
+                                  ? null
+                                  : _markBrushComplete,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
                             width: double.infinity,
                             padding: EdgeInsets.symmetric(
                               vertical: sh * 0.02,
@@ -269,34 +348,168 @@ class _CatchUpScreenState extends State<CatchUpScreen>
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [
-                                  kMainLoadingIndicatorYellowdark,
-                                  kMainLoadingIndicatorYellowdark
-                                      .withValues(alpha: 0.8),
+                                  _isBrushLoading
+                                      ? kMainLoadingIndicatorYellowdark
+                                          .withValues(alpha: 0.6)
+                                      : kMainLoadingIndicatorYellowdark,
+                                  _isBrushLoading
+                                      ? kMainLoadingIndicatorYellowdark
+                                          .withValues(alpha: 0.4)
+                                      : kMainLoadingIndicatorYellowdark
+                                          .withValues(alpha: 0.8),
                                 ],
                               ),
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
                                   color: kMainLoadingIndicatorYellowdark
-                                      .withValues(alpha: 0.4),
-                                  blurRadius: 15,
-                                  spreadRadius: 3,
+                                      .withValues(
+                                        alpha: _isBrushLoading ? 0.15 : 0.4,
+                                      ),
+                                  blurRadius: _isBrushLoading ? 6 : 15,
+                                  spreadRadius: _isBrushLoading ? 1 : 3,
                                 ),
                               ],
                             ),
                             child: Center(
-                              child: Text(
-                                'I Just Brushed!',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: sw * 0.045,
-                                ),
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 250),
+                                transitionBuilder: (child, animation) {
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: ScaleTransition(
+                                      scale: animation,
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: _isBrushLoading
+                                    ? SizedBox(
+                                        key: const ValueKey('loading'),
+                                        height: 22,
+                                        width: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                            Colors.black.withValues(alpha: 0.7),
+                                          ),
+                                        ),
+                                      )
+                                    : Row(
+                                        key: const ValueKey('label'),
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.check_circle_outline,
+                                            color: Colors.black,
+                                            size: sw * 0.05,
+                                          ),
+                                          SizedBox(width: sw * 0.02),
+                                          Text(
+                                            localization.t('i_just_brushed'),
+                                            style: TextStyle(
+                                              color: Colors.black,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: sw * 0.045,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                               ),
                             ),
                           ),
                         ),
+
                         SizedBox(height: sh * 0.02),
+
+                        // Reschedule button
+                        GestureDetector(
+                          onTap:
+                              _isBrushLoading || _isRescheduleLoading
+                                  ? null
+                                  : _reschedule,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            width: double.infinity,
+                            padding: EdgeInsets.symmetric(
+                              vertical: sh * 0.02,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: _isRescheduleLoading
+                                    ? [
+                                        Colors.white.withValues(alpha: 0.1),
+                                        Colors.white.withValues(alpha: 0.05),
+                                      ]
+                                    : [
+                                        Colors.white.withValues(alpha: 0.2),
+                                        Colors.white.withValues(alpha: 0.1),
+                                      ],
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: _isRescheduleLoading
+                                    ? Colors.white.withValues(alpha: 0.1)
+                                    : Colors.white.withValues(alpha: 0.4),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Center(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 250),
+                                transitionBuilder: (child, animation) {
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: ScaleTransition(
+                                      scale: animation,
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: _isRescheduleLoading
+                                    ? SizedBox(
+                                        key: const ValueKey('loading'),
+                                        height: 22,
+                                        width: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                            Colors.white.withValues(alpha: 0.8),
+                                          ),
+                                        ),
+                                      )
+                                    : Row(
+                                        key: const ValueKey('label'),
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.schedule_outlined,
+                                            color: Colors.white,
+                                            size: sw * 0.05,
+                                          ),
+                                          SizedBox(width: sw * 0.02),
+                                          Text(
+                                            localization.t('reschedule'),
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: sw * 0.045,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        SizedBox(height: sh * 0.02),
+
+                        // Maybe Later button
                         GestureDetector(
                           onTap: () => Navigator.pop(context),
                           child: Container(
@@ -305,20 +518,16 @@ class _CatchUpScreenState extends State<CatchUpScreen>
                               vertical: sh * 0.02,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
+                              color: Colors.white.withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.3),
-                                width: 1.5,
-                              ),
                             ),
                             child: Center(
                               child: Text(
-                                'Maybe Later',
+                                localization.t('maybe_later'),
                                 style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: sw * 0.045,
+                                  color: Colors.white.withValues(alpha: 0.6),
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: sw * 0.04,
                                 ),
                               ),
                             ),
@@ -327,45 +536,42 @@ class _CatchUpScreenState extends State<CatchUpScreen>
                       ],
                     )
                   else
-                    Column(
-                      children: [
-                        Container(
-                          padding: EdgeInsets.all(sw * 0.06),
-                          decoration: BoxDecoration(
-                            color: Colors.green.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.green.withValues(alpha: 0.5),
-                              width: 2,
+                    // Success state
+                    Container(
+                      padding: EdgeInsets.all(sw * 0.06),
+                      decoration: BoxDecoration(
+                        color: Colors.green.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.green.withValues(alpha: 0.5),
+                          width: 2,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            '✨',
+                            style: TextStyle(fontSize: sw * 0.15),
+                          ),
+                          SizedBox(height: sw * 0.03),
+                          Text(
+                            localization.t('great_job_excl'),
+                            style: TextStyle(
+                              color: Colors.green,
+                              fontSize: sw * 0.06,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                          child: Column(
-                            children: [
-                              Text(
-                                '✨',
-                                style: TextStyle(fontSize: sw * 0.15),
-                              ),
-                              SizedBox(height: sw * 0.03),
-                              Text(
-                                'Great Job!',
-                                style: TextStyle(
-                                  color: Colors.green,
-                                  fontSize: sw * 0.06,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              SizedBox(height: sw * 0.02),
-                              Text(
-                                'Your streak is safe! 🔥',
-                                style: TextStyle(
-                                  color: kMainLoadingWhitContainerColor,
-                                  fontSize: sw * 0.04,
-                                ),
-                              ),
-                            ],
+                          SizedBox(height: sw * 0.02),
+                          Text(
+                            localization.t('streak_safe'),
+                            style: TextStyle(
+                              color: kMainLoadingWhitContainerColor,
+                              fontSize: sw * 0.04,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
 
                   SizedBox(height: sh * 0.03),
@@ -387,45 +593,6 @@ class _CatchUpScreenState extends State<CatchUpScreen>
           style: TextStyle(
             color: kMainLoadingIndicatorYellowdark,
             fontSize: sw * 0.05,
-          ),
-        ),
-        SizedBox(width: sw * 0.03),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: kMainLoadingWhitContainerColor,
-                  fontSize: sw * 0.04,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                description,
-                style: TextStyle(
-                  color: kMainLoadingWhitContainerColor.withValues(alpha: 0.7),
-                  fontSize: sw * 0.035,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTipItem(double sw, String title, String description) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '✓',
-          style: TextStyle(
-            color: Colors.green,
-            fontSize: sw * 0.05,
-            fontWeight: FontWeight.bold,
           ),
         ),
         SizedBox(width: sw * 0.03),

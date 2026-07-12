@@ -1,49 +1,143 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 
-class CustomButtonRegister extends StatelessWidget {
+class CustomButtonRegister extends StatefulWidget {
   final VoidCallback onPress;
-  const CustomButtonRegister({super.key, required this.onPress});
+  final String label;
+  final bool isLoading;
+
+  const CustomButtonRegister({
+    super.key,
+    required this.onPress,
+    this.label = 'Get Started',
+    this.isLoading = false,
+  });
+
+  @override
+  State<CustomButtonRegister> createState() => _CustomButtonRegisterState();
+}
+
+class _CustomButtonRegisterState extends State<CustomButtonRegister>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _pressController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _pressController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 120),
+      lowerBound: 0.0,
+      upperBound: 1.0,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
+      CurvedAnimation(parent: _pressController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pressController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
-    return Container(
-      height: screenHeight * 0.065,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            kMainLoadingIndicatorYellowdark,
-            kMianLoadingIndicatorYellowNormal,
-          ],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ),
-        borderRadius: BorderRadius.circular(16), // Match text field border radius
-        boxShadow: [
-          BoxShadow(
-            color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          )
-        ],
-      ),
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.transparent,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
+
+    return GestureDetector(
+      onTapDown: widget.isLoading ? null : (_) => _pressController.forward(),
+      onTapUp: widget.isLoading ? null : (_) => _pressController.reverse(),
+      onTapCancel: () => _pressController.reverse(),
+      onTap: widget.isLoading ? null : widget.onPress,
+      child: AnimatedBuilder(
+        animation: _scaleAnimation,
+        builder: (context, child) {
+          return Transform.scale(
+            scale: _scaleAnimation.value,
+            child: child,
+          );
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          height: screenHeight * 0.065,
+          decoration: BoxDecoration(
+            gradient: widget.isLoading
+                ? LinearGradient(
+                    colors: [
+                      kMainLoadingIndicatorYellowdark.withValues(alpha: 0.6),
+                      kMianLoadingIndicatorYellowNormal.withValues(alpha: 0.6),
+                    ],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  )
+                : LinearGradient(
+                    colors: [
+                      kMainLoadingIndicatorYellowdark,
+                      kMianLoadingIndicatorYellowNormal,
+                    ],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
             borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: kMainLoadingIndicatorYellowdark
+                    .withValues(alpha: widget.isLoading ? 0.15 : 0.3),
+                blurRadius: widget.isLoading ? 6 : 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ),
-        onPressed: onPress,
-        child: const Text(
-          "Get Started", // More active CTA than "Submit"
-          style: TextStyle(
-            fontSize: 18,
-            color: Color(0xFF0038A8), // Deep blue text for contrast and theme consistency
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              shadowColor: Colors.transparent,
+              disabledBackgroundColor: Colors.transparent,
+              disabledForegroundColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            onPressed: widget.isLoading ? null : widget.onPress,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.3),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: widget.isLoading
+                  ? SizedBox(
+                      key: const ValueKey('loading'),
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          const Color(0xFF0038A8).withValues(alpha: 0.8),
+                        ),
+                      ),
+                    )
+                  : Text(
+                      widget.label,
+                      key: const ValueKey('label'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        color: Color(0xFF0038A8),
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+            ),
           ),
         ),
       ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
@@ -7,6 +8,7 @@ import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/screens/calender_screen/schedule_details_screen.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 
 class BrushingTimerCard extends StatefulWidget {
   final ScheduleModel schedule;
@@ -28,6 +30,7 @@ class BrushingTimerCard extends StatefulWidget {
 
 class _BrushingTimerCardState extends State<BrushingTimerCard> {
   Timer? _timer;
+  Timer? _timeCheckTimer;
   late int _totalSeconds;
   late int _remainingSeconds;
   bool _isRunning = false;
@@ -94,6 +97,18 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
     super.initState();
     _totalSeconds = widget.schedule.durationMinutes * 60;
     _remainingSeconds = _isCompleted ? 0 : _totalSeconds;
+
+    // Check every 30 seconds if time has passed, to update button state
+    if (!_isCompleted && !widget.forcePastDay) {
+      _timeCheckTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (!mounted) return;
+        final wasMissed = _buttonState == _ButtonState.missed;
+        final isNowMissed = _isTimePassed;
+        if (wasMissed != isNowMissed) {
+          setState(() {});
+        }
+      });
+    }
   }
 
   void _resetTimer() {
@@ -105,20 +120,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
     // Block all interaction on past day cards
     if (_isCompleted || widget.forcePastDay) return;
     if (!_isRunning && _isTimePassed) {
-      AppUtils.playSound(AppConstants.soundMissed);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${widget.schedule.title} brushing time has passed for today!',
-          ),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      // Time passed — show missed state, do nothing
       return;
     }
     if (_isRunning) {
@@ -172,7 +174,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
               ),
               backgroundColor: kMainBackgroundBlueDark,
               title: Text(
-                '🎉 Great job!',
+                '🎉 ${localization.t('great_job_excl')}',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 20,
@@ -180,7 +182,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                 ),
               ),
               content: Text(
-                'You finished your ${widget.schedule.title.toLowerCase()} brushing!',
+                '${widget.schedule.title} ${localization.t('brushing_completed')}',
                 style: const TextStyle(
                   color: Colors.white70,
                   fontSize: 16,
@@ -190,7 +192,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: Text(
-                    'Done',
+                    localization.t('done'),
                     style: TextStyle(
                       color: _cardColor,
                       fontWeight: FontWeight.bold,
@@ -276,6 +278,19 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
     // ── Re-schedule BOTH reminders (1h + 30min) with await ──
     await Notifications.scheduleDailyReminders();
 
+    // Restart the time check timer for the new time
+    _timeCheckTimer?.cancel();
+    if (!_isCompleted && !widget.forcePastDay) {
+      _timeCheckTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (!mounted) return;
+        final wasMissed = _buttonState == _ButtonState.missed;
+        final isNowMissed = _isTimePassed;
+        if (wasMissed != isNowMissed) {
+          setState(() {});
+        }
+      });
+    }
+
     widget.onChanged?.call();
 
     // ── Show confirmation snackbar with exact reminder times ──
@@ -330,7 +345,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
               ),
               backgroundColor: kMainBackgroundBlueDark,
               title: Text(
-                'Delete Schedule?',
+                localization.t('delete'),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -348,7 +363,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: Text(
-                    'Cancel',
+                    localization.t('cancel'),
                     style: TextStyle(
                       color: _cardColor,
                       fontWeight: FontWeight.bold,
@@ -372,8 +387,8 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                       ),
                     );
                   },
-                  child: const Text(
-                    'Delete',
+                  child: Text(
+                    localization.t('delete'),
                     style: TextStyle(
                       color: Colors.redAccent,
                       fontWeight: FontWeight.bold,
@@ -397,6 +412,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
   @override
   void dispose() {
     _timer?.cancel();
+    _timeCheckTimer?.cancel();
     super.dispose();
   }
 
@@ -461,267 +477,336 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
       tag:
           widget.heroTag ??
           'brushing_card_${widget.schedule.dateKey}_${widget.schedule.title}',
-      child: Container(
-        margin: EdgeInsets.symmetric(
-          horizontal: sw * 0.038,
-          vertical: sh * 0.009,
-        ),
-        height: cardHeight,
-        decoration: BoxDecoration(
-          color: _isCompleted ? _cardColor.withValues(alpha: 0.75) : _cardColor,
-          borderRadius: BorderRadius.circular(sw * 0.058),
-          boxShadow: [
-            BoxShadow(
-              color:
-                  _isCompleted
-                      ? Colors.green.withValues(alpha: 0.3)
-                      : _isTimePassed && !_isRunning
-                      ? Colors.red.withValues(alpha: 0.3)
-                      : _shadowColor,
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // ── Icon pops out top-left ──
-            Positioned(
-              left: iconLeft,
-              top: iconTop,
-              child: Stack(
-                children: [
-                  if (_isMorning || _isNight)
-                    Image.asset(
-                      _isMorning
-                          ? 'assets/image/sun.png'
-                          : 'assets/image/moon.png',
-                      width: iconSize,
-                      height: iconSize,
-                    )
-                  else
-                    Container(
-                      width: iconSize,
-                      height: iconSize,
-                      decoration: BoxDecoration(
-                        color: _cardColor,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text('✨', style: TextStyle(fontSize: sw * 0.12)),
-                      ),
-                    ),
-                  if (_isCompleted)
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        width: tickSize,
-                        height: tickSize,
-                        decoration: const BoxDecoration(
-                          color: Colors.green,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.check,
-                          color: Colors.white,
-                          size: tickIconSize,
-                        ),
-                      ),
-                    ),
-                  if (_isTimePassed && !_isRunning && !_isCompleted)
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        width: tickSize,
-                        height: tickSize,
-                        decoration: const BoxDecoration(
-                          color: Colors.redAccent,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: tickIconSize,
-                        ),
-                      ),
-                    ),
-                ],
+      child: AnimateOnOpen(
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOutCubic,
+        child: Container(
+          margin: EdgeInsets.symmetric(
+            horizontal: sw * 0.038,
+            vertical: sh * 0.009,
+          ),
+          height: cardHeight,
+          decoration: BoxDecoration(
+            color: _isCompleted ? _cardColor.withValues(alpha: 0.75) : _cardColor,
+            borderRadius: BorderRadius.circular(sw * 0.058),
+            boxShadow: [
+              BoxShadow(
+                color:
+                    _isCompleted
+                        ? Colors.green.withValues(alpha: 0.3)
+                        : _isTimePassed && !_isRunning
+                        ? Colors.red.withValues(alpha: 0.3)
+                        : _shadowColor,
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
-            ),
-
-            // ── Card content ──
-            Padding(
-              padding: EdgeInsets.only(
-                left: contentPadLeft,
-                right: contentPadRight,
-                top: sh * 0.014,
-                bottom: sh * 0.014,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Row 1: Title + status badge
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        _isCustom ? widget.schedule.title : 'Brushing Timer',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: sw * 0.031,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: sw * 0.024,
-                          vertical: sh * 0.003,
-                        ),
+            ],
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // ── Icon pops out top-left ──
+              Positioned(
+                left: iconLeft,
+                top: iconTop,
+                child: Stack(
+                  children: [
+                    if (_isMorning || _isNight)
+                      Image.asset(
+                        _isMorning
+                            ? 'assets/image/sun.png'
+                            : 'assets/image/moon.png',
+                        width: iconSize,
+                        height: iconSize,
+                      )
+                    else
+                      Container(
+                        width: iconSize,
+                        height: iconSize,
                         decoration: BoxDecoration(
-                          color: switch (_buttonState) {
-                            _ButtonState.completed => Colors.green.withValues(
-                              alpha: 0.85,
-                            ),
-                            _ButtonState.missed => Colors.red.withValues(
-                              alpha: 0.85,
-                            ),
-                            _ButtonState.running => Colors.white.withValues(
-                              alpha: 0.45,
-                            ),
-                            _ButtonState.ready => Colors.white.withValues(
-                              alpha: 0.25,
-                            ),
-                          },
-                          borderRadius: BorderRadius.circular(20),
+                          color: _cardColor,
+                          shape: BoxShape.circle,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              switch (_buttonState) {
-                                _ButtonState.completed => Icons.check_circle,
-                                _ButtonState.missed => Icons.access_time_filled,
-                                _ButtonState.running => Icons.circle,
-                                _ButtonState.ready => null,
-                              },
-                              color:
-                                  _buttonState == _ButtonState.running
-                                      ? Colors.greenAccent
-                                      : Colors.white,
-                              size: badgeIconSize,
-                            ),
-                            if (_buttonState != _ButtonState.ready)
-                              SizedBox(width: sw * 0.007),
-                            Text(
-                              switch (_buttonState) {
-                                _ButtonState.completed => 'Done',
-                                _ButtonState.missed => 'Missed',
-                                _ButtonState.running => 'Running',
-                                _ButtonState.ready =>
-                                  _isCustom
-                                      ? 'Custom'
-                                      : (_isMorning ? 'Day' : 'Night'),
-                              },
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: sw * 0.026,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                        child: Center(
+                          child: Text('✨', style: TextStyle(fontSize: sw * 0.12)),
                         ),
                       ),
-                    ],
-                  ),
-
-                  // Row 2: Timer display
-                  Text(
-                    _isCompleted ? '00 : 00' : _timerDisplay,
-                    style: TextStyle(
-                      color:
-                          _isCompleted
-                              ? Colors.white.withValues(alpha: 0.6)
-                              : Colors.white,
-                      fontSize: timerFontSize,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2,
-                    ),
-                  ),
-
-                  // Row 3: Progress bar
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: LinearProgressIndicator(
-                      value: _progress,
-                      minHeight: sh * 0.007,
-                      backgroundColor: Colors.white.withValues(alpha: 0.3),
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        switch (_buttonState) {
-                          _ButtonState.completed => Colors.greenAccent.shade400,
-                          _ButtonState.missed => Colors.redAccent.withValues(
-                            alpha: 0.7,
+                    if (_isCompleted)
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          width: tickSize,
+                          height: tickSize,
+                          decoration: const BoxDecoration(
+                            color: Colors.green,
+                            shape: BoxShape.circle,
                           ),
-                          _ => const Color(0xFFE8D44D),
-                        },
+                          child: Icon(
+                            Icons.check,
+                            color: Colors.white,
+                            size: tickIconSize,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-
-                  // Row 4: Time label + action buttons
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      GestureDetector(
-                        onTap: _pickTime,
-                        child: Row(
-                          children: [
-                            Text(
-                              widget.schedule.time,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: timeFontSize,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1,
+                    if (_isTimePassed && !_isRunning && !_isCompleted)
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          width: tickSize,
+                          height: tickSize,
+                          decoration: const BoxDecoration(
+                            color: Colors.redAccent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.close,
+                            color: Colors.white,
+                            size: tickIconSize,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+        
+              // ── Card content ──
+              Padding(
+                padding: EdgeInsets.only(
+                  left: contentPadLeft,
+                  right: contentPadRight,
+                  top: sh * 0.014,
+                  bottom: sh * 0.014,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Row 1: Title + status badge
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _isCustom ? widget.schedule.title : localization.t('brushing_timer'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: sw * 0.031,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: sw * 0.024,
+                            vertical: sh * 0.003,
+                          ),
+                          decoration: BoxDecoration(
+                            color: switch (_buttonState) {
+                              _ButtonState.completed => Colors.green.withValues(
+                                alpha: 0.85,
                               ),
-                            ),
-                            // Only show edit icon on today's cards
-                            if (!_isCompleted &&
-                                !widget.forcePastDay) ...[ 
-                              SizedBox(width: sw * 0.010),
+                              _ButtonState.missed => Colors.red.withValues(
+                                alpha: 0.85,
+                              ),
+                              _ButtonState.running => Colors.white.withValues(
+                                alpha: 0.45,
+                              ),
+                              _ButtonState.ready => Colors.white.withValues(
+                                alpha: 0.25,
+                              ),
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               Icon(
-                                Icons.edit,
-                                color: Colors.white.withValues(
-                                  alpha: _isRunning ? 0.2 : 0.7,
+                                switch (_buttonState) {
+                                  _ButtonState.completed => Icons.check_circle,
+                                  _ButtonState.missed => Icons.access_time_filled,
+                                  _ButtonState.running => Icons.circle,
+                                  _ButtonState.ready => null,
+                                },
+                                color:
+                                    _buttonState == _ButtonState.running
+                                        ? Colors.greenAccent
+                                        : Colors.white,
+                                size: badgeIconSize,
+                              ),
+                              if (_buttonState != _ButtonState.ready)
+                                SizedBox(width: sw * 0.007),
+                              Text(
+                                switch (_buttonState) {
+                                  _ButtonState.completed => localization.t('done'),
+                                  _ButtonState.missed => localization.t('brushing_missed'),
+                                  _ButtonState.running => localization.t('running'),
+                                  _ButtonState.ready =>
+                                    _isCustom
+                                        ? localization.t('custom')
+                                        : (_isMorning ? localization.t('morning_routine').split(' ').first : localization.t('night_routine').split(' ').first),
+                                },
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: sw * 0.026,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                size: sw * 0.031,
                               ),
                             ],
-                          ],
+                          ),
+                        ),
+                      ],
+                    ),
+        
+                    // Row 2: Timer display
+                    Text(
+                      _isCompleted ? '00 : 00' : _timerDisplay,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color:
+                            _isCompleted
+                                ? Colors.white.withValues(alpha: 0.6)
+                                : Colors.white,
+                        fontSize: timerFontSize,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 2,
+                      ),
+                    ),
+        
+                    // Row 3: Progress bar
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: LinearProgressIndicator(
+                        value: _progress,
+                        minHeight: sh * 0.007,
+                        backgroundColor: Colors.white.withValues(alpha: 0.3),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          switch (_buttonState) {
+                            _ButtonState.completed => Colors.greenAccent.shade400,
+                            _ButtonState.missed => Colors.redAccent.withValues(
+                              alpha: 0.7,
+                            ),
+                            _ => const Color(0xFFE8D44D),
+                          },
                         ),
                       ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Delete button for custom schedules
-                          if (_isCustom && !widget.forcePastDay)
+                    ),
+        
+                    // Row 4: Time label + action buttons
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        GestureDetector(
+                          onTap: _pickTime,
+                          child: Row(
+                            children: [
+                              Text(
+                                widget.schedule.time,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: timeFontSize,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 1,
+                                ),
+                              ),
+                              // Only show edit icon on today's cards
+                              if (!_isCompleted &&
+                                  !widget.forcePastDay) ...[ 
+                                SizedBox(width: sw * 0.010),
+                                Icon(
+                                  Icons.edit,
+                                  color: Colors.white.withValues(
+                                    alpha: _isRunning ? 0.2 : 0.7,
+                                  ),
+                                  size: sw * 0.031,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Delete button for custom schedules
+                            if (_isCustom && !widget.forcePastDay)
+                              GestureDetector(
+                                onTap: _deleteSchedule,
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: sw * 0.020,
+                                    vertical: btnPadV,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.redAccent,
+                                    borderRadius: BorderRadius.circular(20),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.red.withValues(alpha: 0.4),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.delete,
+                                        color: Colors.white,
+                                        size: btnIconSize,
+                                      ),
+                                      SizedBox(width: sw * 0.008),
+                                      Text(
+                                        localization.t('delete'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: btnFontSize,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (_isCustom && !widget.forcePastDay)
+                              SizedBox(width: sw * 0.010),
+                            // Start/Stop button
                             GestureDetector(
-                              onTap: _deleteSchedule,
-                              child: Container(
+                              onTap: _startStop,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 300),
                                 padding: EdgeInsets.symmetric(
-                                  horizontal: sw * 0.020,
+                                  horizontal: btnPadH,
                                   vertical: btnPadV,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.redAccent,
+                                  color: switch (_buttonState) {
+                                    _ButtonState.completed =>
+                                    Colors.greenAccent.shade400,
+                                    _ButtonState.missed => Colors.redAccent
+                                        .withValues(alpha: 0.9),
+                                    _ => Colors.white,
+                                  },
                                   borderRadius: BorderRadius.circular(20),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.red.withValues(alpha: 0.4),
+                                      color: switch (_buttonState) {
+                                        _ButtonState.completed => Colors.green
+                                            .withValues(alpha: 0.4),
+                                        _ButtonState.missed => Colors.red.withValues(
+                                          alpha: 0.3,
+                                        ),
+                                        _ => Colors.transparent,
+                                      },
                                       blurRadius: 8,
                                       offset: const Offset(0, 2),
                                     ),
@@ -731,15 +816,36 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      Icons.delete,
-                                      color: Colors.white,
+                                      switch (_buttonState) {
+                                        _ButtonState.completed => Icons.check,
+                                        _ButtonState.missed =>
+                                          Icons.access_time_filled,
+                                        _ButtonState.running => Icons.stop,
+                                        _ButtonState.ready => Icons.play_arrow,
+                                      },
+                                      color: switch (_buttonState) {
+                                        _ButtonState.completed ||
+                                        _ButtonState.missed => Colors.white,
+                                        _ => _cardColor,
+                                      },
                                       size: btnIconSize,
                                     ),
-                                    SizedBox(width: sw * 0.008),
+                                    SizedBox(width: sw * 0.010),
                                     Text(
-                                      'Delete',
+                                      switch (_buttonState) {
+                                        _ButtonState.completed => localization.t('done'),
+                                        _ButtonState.missed => localization.t('brushing_missed'),
+                                        _ButtonState.running => localization.t('pause'),
+                                        _ButtonState.ready => localization.t('start_brushing'),
+                                      },
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: Colors.white,
+                                        color: switch (_buttonState) {
+                                          _ButtonState.completed ||
+                                          _ButtonState.missed => Colors.white,
+                                          _ => _cardColor,
+                                        },
                                         fontSize: btnFontSize,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -748,89 +854,15 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                                 ),
                               ),
                             ),
-                          if (_isCustom && !widget.forcePastDay)
-                            SizedBox(width: sw * 0.010),
-                          // Start/Stop button
-                          GestureDetector(
-                            onTap: _startStop,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: btnPadH,
-                                vertical: btnPadV,
-                              ),
-                              decoration: BoxDecoration(
-                                color: switch (_buttonState) {
-                                  _ButtonState.completed =>
-                                  Colors.greenAccent.shade400,
-                                  _ButtonState.missed => Colors.redAccent
-                                      .withValues(alpha: 0.9),
-                                  _ => Colors.white,
-                                },
-                                borderRadius: BorderRadius.circular(20),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: switch (_buttonState) {
-                                      _ButtonState.completed => Colors.green
-                                          .withValues(alpha: 0.4),
-                                      _ButtonState.missed => Colors.red.withValues(
-                                        alpha: 0.3,
-                                      ),
-                                      _ => Colors.transparent,
-                                    },
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    switch (_buttonState) {
-                                      _ButtonState.completed => Icons.check,
-                                      _ButtonState.missed =>
-                                        Icons.access_time_filled,
-                                      _ButtonState.running => Icons.stop,
-                                      _ButtonState.ready => Icons.play_arrow,
-                                    },
-                                    color: switch (_buttonState) {
-                                      _ButtonState.completed ||
-                                      _ButtonState.missed => Colors.white,
-                                      _ => _cardColor,
-                                    },
-                                    size: btnIconSize,
-                                  ),
-                                  SizedBox(width: sw * 0.010),
-                                  Text(
-                                    switch (_buttonState) {
-                                      _ButtonState.completed => 'Completed',
-                                      _ButtonState.missed => 'Missed',
-                                      _ButtonState.running => 'Stop',
-                                      _ButtonState.ready => 'Start',
-                                    },
-                                    style: TextStyle(
-                                      color: switch (_buttonState) {
-                                        _ButtonState.completed ||
-                                        _ButtonState.missed => Colors.white,
-                                        _ => _cardColor,
-                                      },
-                                      fontSize: btnFontSize,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

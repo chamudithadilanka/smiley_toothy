@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/screens/daily_strike_screen/daily_strike_screen.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/daily_strike_widget.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box.dart';
@@ -172,7 +172,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 onTap: () {
                                   setState(() => _notifCount = 0);
                                   HivService.markNotificationsSeen();
-                                  notificationDialog(context).then((_) => _refreshNotifCount());
+                                  notificationDialog(
+                                    context,
+                                  ).then((_) => _refreshNotifCount());
                                 },
                                 child: Stack(
                                   clipBehavior: Clip.none,
@@ -197,7 +199,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                             minHeight: 18,
                                           ),
                                           child: Text(
-                                            _notifCount > 99 ? '99+' : '$_notifCount',
+                                            _notifCount > 99
+                                                ? '99+'
+                                                : '$_notifCount',
                                             style: const TextStyle(
                                               color: Colors.white,
                                               fontSize: 10,
@@ -221,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Row(
                             children: [
                               Expanded(child: HomeScreenContainerBoxLeft()),
-                              SizedBox(width: sw * 0.04),
+                              SizedBox(width: sw * 0.02),
                               Expanded(child: HomeScreenContainerBoxRight()),
                             ],
                           ),
@@ -285,42 +289,128 @@ class _HomeScreenState extends State<HomeScreen> {
                                   );
                                 },
                                 child: Container(
+                                  width: sw * 0.36,
                                   padding: EdgeInsets.symmetric(
-                                    horizontal: sw * 0.06,
-                                    vertical: sh * 0.038,
+                                    horizontal: sw * 0.025,
+                                    vertical: sh * 0.014,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(25),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.3),
-                                      width: 1.8,
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        const Color.fromARGB(
+                                          255,
+                                          194,
+                                          206,
+                                          250,
+                                        ).withValues(alpha: 0.4),
+
+                                        Colors.white.withValues(alpha: 0.08),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
                                     ),
+                                    borderRadius: BorderRadius.circular(24),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.25,
+                                      ),
+                                      width: 1.5,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.purple.withValues(
+                                          alpha: 0.3,
+                                        ),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
                                   ),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(
-                                        Icons.bolt_sharp,
-                                        color: Colors.white,
-                                        size: sw * 0.07,
-                                      ),
-                                      SizedBox(height: sw * 0.01),
-                                      Text(
-                                        'Chat',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: sw * 0.035,
+                                      // Chat icon with glow
+                                      Container(
+                                        width: sw * 0.16,
+                                        height: sw * 0.16,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: RadialGradient(
+                                            colors: [
+                                              Colors.white.withValues(
+                                                alpha: 0.3,
+                                              ),
+                                              Colors.white.withValues(
+                                                alpha: 0.1,
+                                              ),
+                                            ],
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.blueAccent
+                                                  .withValues(alpha: 0.5),
+                                              blurRadius: 20,
+                                              spreadRadius: 10,
+                                            ),
+                                          ],
+                                        ),
+                                        child: ClipOval(
+                                          child: Padding(
+                                            padding: EdgeInsets.all(sw * 0.015),
+                                            child: Image.asset(
+                                              'assets/image/ai_chat_bot.png',
+                                              fit: BoxFit.contain,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                      SizedBox(height: sw * 0.005),
+                                      SizedBox(height: sh * 0.008),
+                                      // Chat label
                                       Text(
-                                        'Tooth',
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(alpha: 0.7),
-                                          fontSize: sw * 0.025,
+                                        localization.t('chat_tooth'),
+                                        style: localization.textStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: sw * 0.027,
+                                        ),
+                                      ),
+                                      SizedBox(height: sh * 0.006),
+                                      // AI badge
+                                      Container(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: sw * 0.02,
+                                          vertical: sh * 0.004,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.2,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.auto_awesome,
+                                              color: Colors.white.withValues(
+                                                alpha: 0.8,
+                                              ),
+                                              size: sw * 0.03,
+                                            ),
+                                            SizedBox(width: sw * 0.01),
+                                            Text(
+                                              'AI',
+                                              style: TextStyle(
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.8,
+                                                ),
+                                                fontSize: sw * 0.028,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ],

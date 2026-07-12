@@ -3,6 +3,9 @@ import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
+import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/l10n/translations.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -100,23 +103,23 @@ class ProfileScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // ── Section: Personal Information ──
-                      _SectionTitle(title: 'Personal Information'),
+                      _SectionTitle(title: localization.t('personal_information')),
                       const SizedBox(height: 10),
                       _InfoCard(
                         items: [
                           _InfoItem(
                             icon: Icons.person_rounded,
-                            label: 'Full Name',
+                            label: localization.t('first_name'),
                             value: user?.name ?? '—',
                           ),
                           _InfoItem(
-                            icon: Icons.email_rounded,
-                            label: 'Email Address',
-                            value: user?.email ?? '—',
+                            icon: Icons.person_outline_rounded,
+                            label: localization.t('last_name'),
+                            value: user?.lastName ?? '—',
                           ),
                           _InfoItem(
                             icon: Icons.cake_rounded,
-                            label: 'Age',
+                            label: localization.t('age'),
                             value: user != null ? '${user.age} years' : '—',
                             isLast: true,
                           ),
@@ -126,7 +129,7 @@ class ProfileScreen extends StatelessWidget {
                       const SizedBox(height: 20),
 
                       // ── Section: Account Details ──
-                      _SectionTitle(title: 'Account Details'),
+                      _SectionTitle(title: localization.t('account_details')),
                       const SizedBox(height: 10),
                       _InfoCard(
                         items: [
@@ -148,9 +151,99 @@ class ProfileScreen extends StatelessWidget {
                       const SizedBox(height: 20),
 
                       // ── Section: Dental Tracker ──
-                      _SectionTitle(title: 'Dental Tracker'),
+                      _SectionTitle(title: localization.t('dental_tracker')),
                       const SizedBox(height: 10),
                       _DentalStatsCard(),
+
+                      const SizedBox(height: 20),
+
+                      // ── Section: Health Analysis ──
+                      _SectionTitle(title: localization.t('health_analysis')),
+                      const SizedBox(height: 10),
+                      AnimateOnOpen(
+                        beginOffset: const Offset(0, 0.05),
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const HealthDashboardScreen(),
+                              ),
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Colors.green.withValues(alpha: 0.2),
+                                  Colors.teal.withValues(alpha: 0.15),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: Colors.green.withValues(alpha: 0.4),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: Colors.green.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: const Icon(
+                                    Icons.health_and_safety_rounded,
+                                    color: Colors.greenAccent,
+                                    size: 26,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        localization.t('dental_health_score'),
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        localization.t('ai_health_analysis'),
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(alpha: 0.6),
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  color: Colors.white.withValues(alpha: 0.5),
+                                  size: 18,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // ── Section: Language Settings ──
+                      _SectionTitle(title: localization.t('language')),
+                      const SizedBox(height: 10),
+                      _LanguageSelector(),
 
                       const SizedBox(height: 32),
 
@@ -194,7 +287,7 @@ class _ProfileHeader extends StatelessWidget {
             'My Profile',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.9),
-              fontSize: 16,
+              fontSize: 32,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.5,
             ),
@@ -207,8 +300,8 @@ class _ProfileHeader extends StatelessWidget {
         AnimateOnOpen(
           beginOffset: const Offset(-0.08, 0), // slide from left
           child: Container(
-            width: 100,
-            height: 100,
+            width: 140,
+            height: 140,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: Colors.white.withValues(alpha: 0.12),
@@ -250,9 +343,9 @@ class _ProfileHeader extends StatelessWidget {
 
         const SizedBox(height: 6),
 
-        // Email
+        // Full name
         Text(
-          user?.email ?? '',
+          user?.fullName ?? '',
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.7),
             fontSize: 13,
@@ -600,8 +693,8 @@ class _LogoutButton extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            const Text(
-              'Logout',
+            Text(
+              localization.t('logout'),
               style: TextStyle(
                 color: Colors.redAccent,
                 fontSize: 16,
@@ -612,6 +705,100 @@ class _LogoutButton extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ══════════════════════════════════════════════════
+// LANGUAGE SELECTOR
+// ══════════════════════════════════════════════════
+class _LanguageSelector extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: localization,
+      builder: (context, _) {
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.2),
+              width: 1,
+            ),
+          ),
+          child: Column(
+            children: AppTranslations.supportedLanguages.map((lang) {
+              final isSelected = localization.currentLanguage == lang;
+              final isLast = lang == AppTranslations.supportedLanguages.last;
+
+              return GestureDetector(
+                onTap: () => localization.setLanguage(lang),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? kMainLoadingIndicatorYellowdark.withValues(alpha: 0.2)
+                        : Colors.transparent,
+                    border: isLast
+                        ? null
+                        : Border(
+                            bottom: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.1),
+                              width: 1,
+                            ),
+                          ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? kMainLoadingIndicatorYellowdark.withValues(alpha: 0.2)
+                              : Colors.white.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.language_rounded,
+                          color: isSelected
+                              ? kMainLoadingIndicatorYellowdark
+                              : Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          AppTranslations.getLanguageName(lang),
+                          style: TextStyle(
+                            color: isSelected ? Colors.white : Colors.white70,
+                            fontSize: 15,
+                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (isSelected)
+                        Icon(
+                          Icons.check_circle,
+                          color: kMainLoadingIndicatorYellowdark,
+                          size: 22,
+                        )
+                      else
+                        Icon(
+                          Icons.radio_button_unchecked,
+                          color: Colors.white.withValues(alpha: 0.3),
+                          size: 22,
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      },
     );
   }
 }
