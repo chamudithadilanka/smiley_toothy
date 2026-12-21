@@ -221,12 +221,13 @@ void main() {
   });
 
   testWidgets(
-    'night and custom routines fit compact screens with larger text',
+    'routine headers and guides fit compact screens with larger text',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 568);
       addTearDown(tester.view.reset);
-      for (final title in ['Night', 'Afternoon']) {
+      const stepCounts = {'Morning': 8, 'Night': 9, 'Afternoon': 3};
+      for (final title in stepCounts.keys) {
         await open(
           tester,
           routine(title: title, minutes: 3),
@@ -235,10 +236,7 @@ void main() {
         );
         expect(find.text('03:00'), findsOneWidget);
         await start(tester);
-        expect(
-          find.text(title == 'Night' ? 'Step 1 of 9' : 'Step 1 of 3'),
-          findsOneWidget,
-        );
+        expect(find.text('Step 1 of ${stepCounts[title]}'), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       }
     },

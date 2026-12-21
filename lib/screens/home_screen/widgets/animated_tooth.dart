@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 // Eye positions are measured in the original PNGs, including transparent padding.
 enum ToothStatus {
@@ -27,11 +28,13 @@ class ToothFace extends StatelessWidget {
     required this.status,
     required this.clock,
     this.reaction = const AlwaysStoppedAnimation<double>(0),
+    this.heartBurst,
   });
 
   final ToothStatus status;
   final Animation<double> clock;
   final Animation<double> reaction;
+  final Animation<double>? heartBurst;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +47,7 @@ class ToothFace extends StatelessWidget {
         if (reducedMotion || child is! RawImage || child.image == null) {
           return child;
         }
-        return CustomPaint(
+        final face = CustomPaint(
           foregroundPainter: _FacePainter(
             status,
             child.image!,
@@ -52,7 +55,17 @@ class ToothFace extends StatelessWidget {
             reaction,
             Listenable.merge([clock, reaction]),
           ),
-          child: RepaintBoundary(child: child),
+          // The happy face has two hearts baked into the PNG. Its painter
+          // draws the base and both hearts separately to avoid static copies.
+          child:
+              status == ToothStatus.happy
+                  ? SizedBox.fromSize(size: status.size)
+                  : RepaintBoundary(child: child),
+        );
+        if (status != ToothStatus.happy || heartBurst == null) return face;
+        return CustomPaint(
+          foregroundPainter: _FloatingHearts(child.image!, clock, heartBurst!),
+          child: face,
         );
       },
     );
@@ -80,6 +93,16 @@ class _AnimatedToothState extends State<AnimatedTooth>
     duration: const Duration(milliseconds: 580),
   );
   late final _motion = Listenable.merge([_idle, _bounce]);
+  late final _hearts = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1550),
+  );
+
+  @override
+  void didUpdateWidget(AnimatedTooth oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.status != oldWidget.status) _hearts.reset();
+  }
 
   @override
   void didChangeDependencies() {
@@ -87,6 +110,7 @@ class _AnimatedToothState extends State<AnimatedTooth>
     if (MediaQuery.disableAnimationsOf(context)) {
       _idle.reset();
       _bounce.reset();
+      _hearts.reset();
     } else if (!_idle.isAnimating) {
       _idle.repeat();
     }
@@ -96,6 +120,7 @@ class _AnimatedToothState extends State<AnimatedTooth>
   void dispose() {
     _idle.dispose();
     _bounce.dispose();
+    _hearts.dispose();
     super.dispose();
   }
 
@@ -103,17 +128,25 @@ class _AnimatedToothState extends State<AnimatedTooth>
   Widget build(BuildContext context) {
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final status = widget.status;
+    final happy = status == ToothStatus.happy;
     final face = ToothFace(
       key: ValueKey(status),
       status: status,
       clock: _idle,
       reaction: _bounce,
+      heartBurst: happy ? _hearts : null,
     );
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        if (!reducedMotion && !_bounce.isAnimating) _bounce.forward(from: 0);
+        if (!reducedMotion && !_bounce.isAnimating) {
+          _bounce.forward(from: 0);
+          if (happy) {
+            _hearts.forward(from: 0);
+            HapticFeedback.lightImpact();
+          }
+        }
         widget.onTap();
       },
       child:
@@ -132,13 +165,25 @@ class _AnimatedToothState extends State<AnimatedTooth>
                   final breath = math.sin(2 * phase);
                   final tap = _bounce.value;
                   final bounce = math.sin(2 * math.pi * tap) * (1 - tap);
+                  final pulse = happy ? _heartbeat(_idle.value) : 0.0;
+                  final wiggle =
+                      happy
+                          ? math.sin(10 * math.pi * tap) *
+                              math.sin(math.pi * tap)
+                          : 0.0;
                   return FractionalTranslation(
-                    translation: Offset(0, -0.026 * breath - 0.09 * bounce),
+                    translation: Offset(
+                      0.012 * wiggle,
+                      -0.026 * breath - 0.09 * bounce,
+                    ),
                     child: Transform.rotate(
-                      angle: 0.035 * math.sin(phase) + 0.08 * bounce,
+                      angle:
+                          0.035 * math.sin(phase) +
+                          0.08 * bounce +
+                          0.032 * wiggle,
                       child: Transform.scale(
-                        scaleX: 1 + 0.009 * breath - 0.045 * bounce,
-                        scaleY: 1 + 0.022 * breath + 0.075 * bounce,
+                        scaleX: 1 + 0.009 * breath - 0.045 * bounce + pulse,
+                        scaleY: 1 + 0.022 * breath + 0.075 * bounce + pulse,
                         child: child,
                       ),
                     ),
@@ -147,6 +192,136 @@ class _AnimatedToothState extends State<AnimatedTooth>
               ),
     );
   }
+}
+
+// A soft double beat every two seconds. No device feedback during idle motion.
+double _heartbeat(double clock) {
+  final phase = (clock * 4) % 1;
+  double beat(double center) {
+    final distance = ((phase - center) / 0.085).clamp(-1.0, 1.0);
+    return (1 + math.cos(distance * math.pi)) / 2;
+  }
+
+  return 0.045 * beat(0.10) + 0.028 * beat(0.27);
+}
+
+// Original heart bounds in the 1080 x 1080 happy face.
+const _smallHeart = Rect.fromLTRB(806, 518, 927, 634);
+
+class _FloatingHearts extends CustomPainter {
+  _FloatingHearts(this.image, this.idle, this.burst)
+    : super(repaint: Listenable.merge([idle, burst]));
+
+  final ui.Image image;
+  final Animation<double> idle;
+  final Animation<double> burst;
+
+  static const _pink = ColorFilter.matrix([
+    0.9,
+    0,
+    0,
+    0,
+    26,
+    0,
+    0.75,
+    0,
+    0,
+    38,
+    0.42,
+    0,
+    0.48,
+    0,
+    34,
+    0,
+    0,
+    0,
+    1,
+    0,
+  ]);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = size.shortestSide;
+    if (side == 0) return;
+    canvas.save();
+    canvas.translate((size.width - side) / 2, (size.height - side) / 2);
+    canvas.scale(side);
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    void heart(
+      double x,
+      double y,
+      double width,
+      double angle,
+      double alpha,
+      bool pink,
+    ) {
+      paint
+        ..color = Colors.white.withValues(alpha: alpha)
+        ..colorFilter = pink ? _pink : null;
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(angle - 0.48);
+      canvas.drawImageRect(
+        image,
+        _smallHeart,
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: width,
+          height: width * _smallHeart.height / _smallHeart.width,
+        ),
+        paint,
+      );
+      canvas.restore();
+    }
+
+    // Stagger the trails along the cheeks, keeping the eyes and smile clear.
+    for (var i = 0; i < 4; i++) {
+      final t = (idle.value * 2 + i / 4) % 1;
+      final wave = math.sin(t * 2 * math.pi);
+      final left = i.isEven;
+      final visibility = math.sin(t * math.pi);
+      final x = left ? 0.15 - 0.06 * wave : 0.87 + 0.08 * wave;
+      final y = left ? 0.70 - 0.58 * t : 0.29 - 0.25 * t;
+      heart(
+        x,
+        y,
+        (left ? 0.096 : 0.075) * (0.5 + visibility * 0.5),
+        wave * 0.32,
+        visibility,
+        i == 0 || i == 3,
+      );
+    }
+
+    if (burst.value > 0 && burst.value < 1) {
+      for (var i = 0; i < 8; i++) {
+        final pair = i ~/ 2;
+        final t = (burst.value * 1.25 - pair * 0.08).clamp(0.0, 1.0);
+        if (t == 0 || t == 1) continue;
+        final direction = i.isEven ? -1.0 : 1.0;
+        final spread = Curves.easeOutCubic.transform(t);
+        final sway = math.sin(t * math.pi * 2 + i);
+        // Fan each pair around the face, then drift up as they fade.
+        final angle = (1.46 - pair * 0.46) * spread;
+        final radius = 0.24 + 0.28 * spread;
+        final x = 0.5 + direction * radius * math.cos(angle) + 0.018 * sway;
+        final y = 0.59 - radius * math.sin(angle) - 0.16 * t;
+        final fade = math.sin(math.pi * t);
+        heart(
+          x,
+          y,
+          (0.075 + 0.022 * (i % 3)) * math.sqrt(fade),
+          0.42 * sway,
+          math.min(1, fade * 2),
+          i % 3 != 0,
+        );
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_FloatingHearts old) =>
+      image != old.image || idle != old.idle || burst != old.burst;
 }
 
 class _FacePainter extends CustomPainter {
@@ -193,11 +368,101 @@ class _FacePainter extends CustomPainter {
       (size.height - status.size.height * scale) / 2,
     );
     canvas.scale(scale);
+    if (status == ToothStatus.happy) _paintHappy(canvas);
     _drawExpression(canvas, seconds, closed);
     if (closed > 0) {
       _drawEye(canvas, status.leftEye, closed);
       _drawEye(canvas, status.rightEye, closed);
     }
+    canvas.restore();
+  }
+
+  // The big heart overlaps the cheek. Follow the contact edge rather than
+  // lifting a rectangle of blue enamel with it.
+  static final _bigHeart =
+      Path()
+        ..moveTo(806, 336)
+        ..cubicTo(777, 352, 776, 388, 788, 425)
+        ..quadraticBezierTo(796, 453, 811, 486)
+        ..lineTo(958, 486)
+        ..lineTo(958, 356)
+        ..lineTo(880, 356)
+        ..lineTo(880, 325)
+        ..lineTo(806, 325)
+        ..close();
+
+  void _paintHappy(Canvas canvas) {
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    canvas.save();
+    canvas.clipRect(
+      const Rect.fromLTRB(794, 330, 960, 485),
+      clipOp: ui.ClipOp.difference,
+      doAntiAlias: false,
+    );
+    canvas.clipRect(
+      _smallHeart,
+      clipOp: ui.ClipOp.difference,
+      doAntiAlias: false,
+    );
+    canvas.drawImage(image, Offset.zero, paint);
+    canvas.restore();
+
+    // Continue the cheek shading just behind the moving heart.
+    canvas.drawPath(
+      Path()
+        ..moveTo(765, 329)
+        ..lineTo(801, 329)
+        ..quadraticBezierTo(821, 394, 808, 486)
+        ..lineTo(765, 486)
+        ..close(),
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0xffa1c6e6),
+            Color(0xff79ade0),
+            Color(0xff70aadb),
+            Color(0xff9ccff1),
+          ],
+          stops: [0, 0.56, 0.85, 1],
+        ).createShader(const Rect.fromLTRB(765, 329, 814, 486)),
+    );
+
+    final phase = idle.value * 8 * math.pi;
+    final tap = math.sin(bounce.value * math.pi);
+    final big =
+        1 + 0.045 * math.sin(phase) + 3.5 * _heartbeat(idle.value) + 0.12 * tap;
+    canvas.save();
+    canvas.translate(
+      873 + 12 * math.cos(phase),
+      400 - 14 * math.sin(phase) - 16 * tap,
+    );
+    canvas.rotate(0.12 * math.sin(phase));
+    canvas.scale(big);
+    canvas.translate(-863, -408);
+    canvas.clipPath(_bigHeart);
+    canvas.drawImage(image, Offset.zero, paint);
+    canvas.restore();
+
+    // Let the smaller heart answer the first beat a fraction later.
+    final following = phase - 0.85;
+    final small =
+        1 +
+        0.07 * math.sin(following) +
+        4 * _heartbeat(idle.value - 0.024) +
+        0.16 * tap;
+    canvas.save();
+    canvas.translate(
+      875 + 16 * math.sin(following),
+      587 - 17 * math.sin(following) + 15 * tap,
+    );
+    canvas.rotate(-0.16 * math.cos(following));
+    canvas.scale(small);
+    canvas.drawImageRect(
+      image,
+      _smallHeart,
+      _smallHeart.shift(-_smallHeart.center),
+      paint,
+    );
     canvas.restore();
   }
 

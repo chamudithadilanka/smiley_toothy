@@ -189,6 +189,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
         context,
         _night,
         title,
+        dayIcon: _morning ? Icons.wb_sunny_rounded : null,
         trailing:
             canEdit
                 ? IconButton(
@@ -343,35 +344,69 @@ AppBar _routineBar(
   BuildContext context,
   bool night,
   String title, {
+  IconData? dayIcon,
   Widget? trailing,
   VoidCallback? back,
 }) {
+  final titleIcon = night ? Icons.auto_awesome_rounded : dayIcon;
+  final buttonStyle = IconButton.styleFrom(
+    backgroundColor: Colors.white.withValues(alpha: 0.12),
+    foregroundColor: Colors.white,
+    side: BorderSide(
+      color: night ? const Color(0x52d8d6ff) : const Color(0x66e2f6ff),
+    ),
+  );
+  final label = Text(
+    title,
+    maxLines: 2,
+    textAlign: TextAlign.center,
+    overflow: TextOverflow.ellipsis,
+    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19),
+  );
   return AppBar(
     backgroundColor: skyColor(night),
+    flexibleSpace: DecoratedBox(
+      decoration: BoxDecoration(gradient: routineHeaderGradient(night)),
+      child: const SizedBox.expand(),
+    ),
     foregroundColor: Colors.white,
     scrolledUnderElevation: 0,
     elevation: 0,
     centerTitle: true,
     toolbarHeight: 64,
+    leadingWidth: 64,
     leading: Center(
       child: IconButton.filledTonal(
         tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        style: IconButton.styleFrom(
-          backgroundColor: Colors.white.withValues(alpha: 0.17),
-          foregroundColor: Colors.white,
-        ),
+        style: buttonStyle,
         onPressed: back ?? () => Navigator.maybePop(context),
         icon: const Icon(Icons.arrow_back_rounded),
       ),
     ),
-    title: Text(
-      title,
-      maxLines: 2,
-      textAlign: TextAlign.center,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19),
-    ),
-    actions: [if (trailing != null) trailing, const SizedBox(width: 8)],
+    title:
+        titleIcon != null
+            ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  titleIcon,
+                  size: 18,
+                  color: night ? const Color(0xffffe29a) : const Color(0xffffdf66),
+                ),
+                const SizedBox(width: 8),
+                Flexible(child: label),
+              ],
+            )
+            : label,
+    actions: [
+      if (trailing != null)
+        IconButtonTheme(
+          data: IconButtonThemeData(style: buttonStyle),
+          child: trailing,
+        ),
+      // Keep wrapped titles centered when the action is hidden.
+      SizedBox(width: trailing == null ? 64 : 8),
+    ],
   );
 }
 

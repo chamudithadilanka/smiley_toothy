@@ -12,7 +12,16 @@ const routineMuted = Color(0xff566988);
 Color routineBlue(bool night) =>
     night ? const Color(0xff5146cd) : const Color(0xff155ae2);
 Color skyColor(bool night) =>
-    night ? const Color(0xff292568) : const Color(0xff1264e7);
+    night ? const Color(0xff37327e) : const Color(0xff1972e6);
+
+LinearGradient routineHeaderGradient(bool night) => LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [
+    night ? const Color(0xff23275f) : const Color(0xff104ec5),
+    skyColor(night),
+  ],
+);
 
 /// A single clock drives the sky, character and tools. The ring reads the guide
 /// clock separately, so stopping decorative motion never stops the countdown.
@@ -97,7 +106,8 @@ class _BrushingSceneState extends State<BrushingScene>
             end: Alignment.bottomCenter,
             colors: [
               skyColor(night),
-              night ? const Color(0xff7565da) : const Color(0xff42bff8),
+              night ? const Color(0xff5146a8) : const Color(0xff309cf1),
+              night ? const Color(0xff8272df) : const Color(0xff63d3f8),
             ],
           ),
         ),
@@ -246,7 +256,8 @@ class _Sky extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     final glow = Rect.fromCircle(
       center: size.center(Offset.zero),
-      radius: h * 0.73,
+      // Fade to transparent where the scene meets the toolbar.
+      radius: h * 0.5,
     );
     canvas.drawOval(
       glow,

@@ -338,31 +338,18 @@ class _BreathingToothState extends State<BreathingTooth>
   }
 
 
-  List<String> _emojisFromStatus(
-      ToothStatus status,
-      ) {
-    switch (status) {
-      case ToothStatus.happy:
-        return ['❤️', '✨', '🎉'];
-
-      case ToothStatus.crash:
-        return ['😬', '💥', '⚡'];
-
-      case ToothStatus.sad:
-        return ['😢', '💧', '🥺'];
-
-      case ToothStatus.normal:
-        return ['😊', '✨', '🦷'];
-    }
-  }
-
-  void _playEmojiSpray(
-      ToothStatus status,
-      ) {
+  void _onToothTap(ToothStatus status) {
     _playSoundForStatus(status);
     if (MediaQuery.disableAnimationsOf(context)) return;
 
-    final emojis = _emojisFromStatus(status);
+    final emojis = switch (status) {
+      ToothStatus.happy => const <String>[],
+      ToothStatus.crash => ['😬', '💥', '⚡'],
+      ToothStatus.sad => ['😢', '💧', '🥺'],
+      ToothStatus.normal => ['😊', '✨', '🦷'],
+    };
+    // AnimatedTooth paints its own hearts for the happy face.
+    if (emojis.isEmpty) return;
 
     setState(() {
       particles = List.generate(
@@ -381,7 +368,7 @@ class _BreathingToothState extends State<BreathingTooth>
   void _playSoundForStatus(ToothStatus status) {
     switch (status) {
       case ToothStatus.happy:
-        AppUtils.playSound(AppConstants.soundHappy);
+        AppUtils.playSound(AppConstants.soundStepDone);
         break;
       case ToothStatus.sad:
         AppUtils.playSound(AppConstants.soundSad);
@@ -416,7 +403,7 @@ class _BreathingToothState extends State<BreathingTooth>
             child: RepaintBoundary(
               child: AnimatedTooth(
                 status: status,
-                onTap: () => _playEmojiSpray(status),
+                onTap: () => _onToothTap(status),
               ),
             ),
           ),

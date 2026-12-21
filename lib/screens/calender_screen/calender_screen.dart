@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
-import 'package:smiley_toothy/screens/calender_screen/widgets/add_custom_schedule_sheet.dart';
-import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
-import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
+import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
+import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
+import 'package:smiley_toothy/screens/calender_screen/widgets/add_custom_schedule_sheet.dart';
 
 class CalenderScreen extends StatefulWidget {
   const CalenderScreen({super.key});

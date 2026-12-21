@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
 
@@ -61,29 +62,66 @@ void main() {
     }
   });
 
+  // Render just the facial details in asset coordinates, excluding the
+  // floating transform. Neither sampled frame falls during a blink.
+  Future<List<int>> sample(WidgetTester tester, Rect area, Size size) async {
+    final paint = tester.widget<CustomPaint>(
+      find
+          .descendant(
+            of: find.byType(Image),
+            matching: find.byType(CustomPaint),
+          )
+          .last,
+    );
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..translate(-area.left, -area.top);
+    paint.foregroundPainter!.paint(canvas, size);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(area.width.ceil(), area.height.ceil());
+    final data = await tester.runAsync(() => image.toByteData());
+    image.dispose();
+    picture.dispose();
+    return data!.buffer.asUint8List();
+  }
+
+  testWidgets('both original happy hearts move without the floating trail', (
+    tester,
+  ) async {
+    const status = ToothStatus.happy;
+    const upper = Rect.fromLTRB(816, 320, 990, 490);
+    const lower = Rect.fromLTRB(816, 510, 990, 680);
+    Future<void> frame(double seconds) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(),
+          child: ToothFace(
+            status: status,
+            clock: AlwaysStoppedAnimation(seconds / 8),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => precacheImage(
+          AssetImage(status.asset),
+          tester.element(find.byType(ToothFace)),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await frame(0);
+    final top = await sample(tester, upper, status.size);
+    final bottom = await sample(tester, lower, status.size);
+    expect(top.any((value) => value != 0), isTrue);
+    expect(bottom.any((value) => value != 0), isTrue);
+    await frame(0.5);
+    expect(await sample(tester, upper, status.size), isNot(equals(top)));
+    expect(await sample(tester, lower, status.size), isNot(equals(bottom)));
+  });
+
   testWidgets('brows and mouth move independently of the floating tooth', (
     tester,
   ) async {
-    // Render just the facial details in asset coordinates, excluding the
-    // floating transform. Neither sampled frame falls during a blink.
-    Future<List<int>> sample(Rect area, Size size) async {
-      final paint = tester.widget<CustomPaint>(
-        find.descendant(
-          of: find.byType(Image),
-          matching: find.byType(CustomPaint),
-        ),
-      );
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder)..translate(-area.left, -area.top);
-      paint.foregroundPainter!.paint(canvas, size);
-      final picture = recorder.endRecording();
-      final image = picture.toImageSync(area.width.ceil(), area.height.ceil());
-      final data = await tester.runAsync(() => image.toByteData());
-      image.dispose();
-      picture.dispose();
-      return data!.buffer.asUint8List();
-    }
-
     for (final status in ToothStatus.values) {
       await tester.pumpWidget(tooth(status: status));
       await tester.runAsync(
@@ -106,21 +144,54 @@ void main() {
         width: r * 3,
         height: r * 1.6,
       );
-      final initialBrow = await sample(brow, status.size);
-      final initialMouth = await sample(mouth, status.size);
+      final initialBrow = await sample(tester, brow, status.size);
+      final initialMouth = await sample(tester, mouth, status.size);
       await tester.pump(const Duration(milliseconds: 1500));
       expect(
-        await sample(brow, status.size),
+        await sample(tester, brow, status.size),
         isNot(equals(initialBrow)),
         reason: status.name,
       );
       expect(
-        await sample(mouth, status.size),
+        await sample(tester, mouth, status.size),
         isNot(equals(initialMouth)),
         reason: status.name,
       );
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('happy taps give one light haptic per bounce, never on idle', (
+    tester,
+  ) async {
+    final haptics = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(tooth(status: ToothStatus.happy));
+    await tester.pump(const Duration(seconds: 4));
+    expect(haptics, isEmpty);
+    final target = find.byType(AnimatedTooth);
+    await tester.tap(target);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.tap(target);
+    await tester.pump(const Duration(milliseconds: 620));
+    expect(haptics, ['HapticFeedbackType.lightImpact']);
+    await tester.pumpWidget(
+      tooth(status: ToothStatus.happy, reducedMotion: true),
+    );
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(tooth());
+    await tester.tap(target);
+    await tester.pump();
+    expect(haptics, hasLength(1));
   });
 
   testWidgets('reduced motion stops animation and keeps taps working', (
