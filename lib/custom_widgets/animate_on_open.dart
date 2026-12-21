@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 class AnimateOnOpen extends StatefulWidget {
@@ -25,6 +27,7 @@ class _AnimateOnOpenState extends State<AnimateOnOpen>
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
+  Timer? _startTimer;
 
   @override
   void initState() {
@@ -46,16 +49,13 @@ class _AnimateOnOpenState extends State<AnimateOnOpen>
     if (widget.delay == Duration.zero) {
       _controller.forward();
     } else {
-      Future.delayed(widget.delay, () {
-        if (mounted) {
-          _controller.forward();
-        }
-      });
+      _startTimer = Timer(widget.delay, _controller.forward);
     }
   }
 
   @override
   void dispose() {
+    _startTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }

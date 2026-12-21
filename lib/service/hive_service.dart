@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show Listenable;
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/schedule_model.dart';
 import '../models/user_model.dart';
@@ -39,9 +40,15 @@ class HivService {
 
   static Box<UserModel> get userBox => Hive.box<UserModel>(_userbox);
 
-  static void saveUser(UserModel user) {
-    userBox.put('currentUser', user);
-  }
+  static Listenable get profileChanges => Listenable.merge([
+    userBox.listenable(keys: ['currentUser']),
+    _settings.listenable(keys: [_avatarIndexKey, _brushDateKey]),
+  ]);
+
+  static Future<void> saveUser(UserModel user) =>
+      userBox.put('currentUser', user);
+
+  static Future<void> logout() => userBox.delete('currentUser');
 
   static UserModel? getUser() {
     return userBox.get('currentUser');
@@ -51,12 +58,12 @@ class HivService {
     return userBox.containsKey('currentUser');
   }
 
-  static void saveAvatarIndex(int index) {
-    _settings.put(_avatarIndexKey, index);
-  }
+  static Future<void> saveAvatarIndex(int index) =>
+      _settings.put(_avatarIndexKey, index);
 
   static int getAvatarIndex() {
-    return (_settings.get(_avatarIndexKey) as int?) ?? 0;
+    final index = _settings.get(_avatarIndexKey);
+    return index is int ? index : 0;
   }
 
   //──────────────────────────────────────────────
@@ -152,16 +159,13 @@ class HivService {
   // BRUSH TRACKER
   //──────────────────────────────────────────────
 
-  static void startNewBrush() {
-    _settings.put(_brushDateKey, DateTime.now().toIso8601String());
-  }
+  static Future<void> startNewBrush() =>
+      _settings.put(_brushDateKey, DateTime.now().toIso8601String());
 
   static DateTime? getBrushStartDate() {
     final val = _settings.get(_brushDateKey);
 
-    if (val == null) return null;
-
-    return DateTime.tryParse(val as String);
+    return val is String ? DateTime.tryParse(val) : null;
   }
 
   static bool isBrushExpired() {

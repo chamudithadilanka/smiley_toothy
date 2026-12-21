@@ -1,0 +1,273 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/models/dental_health_model.dart';
+import 'package:smiley_toothy/models/schedule_model.dart';
+import 'package:smiley_toothy/models/user_model.dart';
+import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
+import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
+import 'package:smiley_toothy/screens/profile_screen/profile_screen.dart';
+import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
+import 'package:smiley_toothy/service/hive_service.dart';
+
+Future<void> openProfile(
+  WidgetTester tester, {
+  bool compact = false,
+  bool reduce = false,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize =
+      compact ? const Size(320, 568) : const Size(390, 844);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      builder:
+          (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(compact ? 1.4 : 1),
+              disableAnimations: reduce,
+            ),
+            child: child!,
+          ),
+      home: const ProfileScreen(),
+    ),
+  );
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> tap(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pump();
+  await tester.tap(target);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump();
+}
+
+void main() {
+  late Box settings;
+  setUpAll(() async {
+    Hive.registerAdapter(UserModelAdapter());
+    Hive.registerAdapter(ScheduleModelAdapter());
+    Hive.registerAdapter(DentalHealthRecordAdapter());
+    Hive.registerAdapter(DentalHealthProfileAdapter());
+    await Hive.openBox<UserModel>('userBox', bytes: Uint8List(0));
+    await Hive.openBox<ScheduleModel>('scheduleBox', bytes: Uint8List(0));
+    await Hive.openBox<DentalHealthRecord>(
+      'dentalHealthBox',
+      bytes: Uint8List(0),
+    );
+    await Hive.openBox<DentalHealthProfile>(
+      'dentalHealthProfileBox',
+      bytes: Uint8List(0),
+    );
+    settings = await Hive.openBox('settingsBox', bytes: Uint8List(0));
+  });
+  tearDownAll(Hive.close);
+  setUp(() async {
+    await settings.clear();
+    localization.init();
+    await HivService.saveUser(
+      UserModel(name: 'Amal', lastName: 'Fernando', age: 26, gender: 'Male'),
+    );
+  });
+
+  testWidgets('edit validates input, saves once and updates the visible name', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    await tap(tester, find.byTooltip('Edit profile'));
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, '  ');
+    await tester.enterText(fields.at(2), '0');
+    await tap(tester, find.text('Save'));
+    expect(find.text(localization.t('name_required')), findsOneWidget);
+    expect(find.text(localization.t('valid_age')), findsOneWidget);
+    expect(HivService.getUser()!.age, 26);
+    await tester.enterText(fields.first, '  Sara ');
+    await tester.enterText(fields.at(1), 'Perera');
+    await tester.enterText(fields.at(2), '28');
+    await tap(tester, find.byType(DropdownButtonFormField<String>));
+    await tap(tester, find.text('Female').last);
+    await tap(tester, find.text('Save'));
+    expect(find.text('Sara Perera'), findsOneWidget);
+    final user = HivService.getUser()!;
+    expect(user.fullName, 'Sara Perera');
+    expect(user.gender, 'Female');
+    expect(user.age, 28);
+    await tap(tester, find.byTooltip('Edit profile'));
+    await tester.enterText(fields.first, 'Unsaved');
+    await tap(tester, find.byTooltip('Cancel'));
+    expect(HivService.getUser()!.name, 'Sara');
+  });
+
+  testWidgets(
+    'avatar choices persist and external user changes refresh the header',
+    (tester) async {
+      await openProfile(tester);
+      await tap(tester, find.bySemanticsLabel('Choose Your Avatar'));
+      await tap(tester, find.byKey(const ValueKey('avatar-1')));
+      expect(HivService.getAvatarIndex(), 1);
+      expect(find.image(AssetImage(avatarAssetForIndex(1))), findsOneWidget);
+      await HivService.saveUser(
+        UserModel(name: 'Sara', lastName: 'Silva', age: 26, gender: 'Female'),
+      );
+      await tester.pump();
+      expect(find.text('Sara Silva'), findsOneWidget);
+    },
+  );
+
+  testWidgets('unstarted, expired, cancelled and renewed brush states', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tap(tester, find.text('Start tracking'));
+    expect(find.text('90 days left'), findsOneWidget);
+    await settings.put(
+      'brushStartDate',
+      DateTime.now().subtract(const Duration(days: 89)).toIso8601String(),
+    );
+    await tester.pump();
+    expect(find.text('1 day left'), findsOneWidget);
+    final old =
+        DateTime.now().subtract(const Duration(days: 91)).toIso8601String();
+    await settings.put('brushStartDate', old);
+    await tester.pump();
+    expect(find.text(localization.t('brush_due')), findsOneWidget);
+    await tap(tester, find.text('New toothbrush'));
+    await tap(tester, find.text('Cancel'));
+    expect(settings.get('brushStartDate'), old);
+    await tap(tester, find.text('New toothbrush'));
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(HivService.brushDaysRemaining(), 90);
+    expect(find.text('90 days left'), findsOneWidget);
+  });
+
+  testWidgets(
+    'compact layout supports all languages, reduced motion and large text',
+    (tester) async {
+      await openProfile(tester, compact: true, reduce: true);
+      await tester.pumpAndSettle();
+      for (final lang in ['සිංහල', 'தமிழ்', 'English']) {
+        await tap(tester, find.text(lang));
+        expect(
+          settings.get('app_language'),
+          {'සිංහල': 'si', 'தமிழ்': 'ta', 'English': 'en'}[lang],
+        );
+        expect(find.text(localization.t('my_profile')), findsOneWidget);
+        expect(find.text(localization.t('gender')), findsOneWidget);
+        await tap(tester, find.byTooltip(localization.t('edit_profile')));
+        await tap(tester, find.byTooltip(localization.t('cancel')));
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets('health panel opens dashboard and returns to profile', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    await tap(tester, find.text('Dental Health Score'));
+    expect(find.byType(HealthDashboardScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ProfileScreen), findsOneWidget);
+  });
+
+  testWidgets(
+    'standalone profile goes back and survives invalid stored settings',
+    (tester) async {
+      await settings.put('brushStartDate', 42);
+      await settings.put('avatarIndex', 'invalid');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder:
+                (context) => TextButton(
+                  onPressed:
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ProfileScreen(),
+                        ),
+                      ),
+                  child: const Text('Open profile'),
+                ),
+          ),
+        ),
+      );
+      await tap(tester, find.text('Open profile'));
+      expect(find.image(AssetImage(avatarAssetForIndex(0))), findsOneWidget);
+      expect(find.text('Start tracking'), findsOneWidget);
+      await tap(tester, find.byType(BackButton));
+      expect(find.text('Open profile'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'logout only removes user after confirmation and clears navigation',
+    (tester) async {
+      await openProfile(tester);
+      await tap(tester, find.text('Logout'));
+      await tap(tester, find.text('Cancel'));
+      expect(HivService.isRegistered(), isTrue);
+      await tap(tester, find.text('Logout'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Logout'));
+      expect(HivService.isRegistered(), isFalse);
+      expect(find.byType(RegisterScreen), findsOneWidget);
+      expect(
+        Navigator.canPop(tester.element(find.byType(RegisterScreen))),
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets('changes made in the profile tab appear on Home', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = const FakeViewPadding(top: 32);
+    addTearDown(tester.view.reset);
+    final now = DateTime.now();
+    final today = now.toIso8601String().split('T').first;
+    await settings.put('lastCheckInDate', now.toIso8601String());
+    for (final title in ['Morning', 'Night']) {
+      await settings.put('missed_shown_${title}_$today', true);
+    }
+    await tester.pumpWidget(const MaterialApp(home: MainScreenWithNavBar()));
+    await tester.pump(const Duration(seconds: 2));
+    await tap(tester, find.byIcon(Icons.person_outline_rounded));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BackButton), findsNothing);
+    expect(tester.getTopLeft(find.byType(ProfileScreen)).dy, 0);
+    expect(tester.getTopLeft(find.text('My Profile')).dy, greaterThan(32));
+    await tap(tester, find.byTooltip('Edit profile'));
+    await tester.enterText(find.byType(TextFormField).first, 'Dinu');
+    await tap(tester, find.text('Save'));
+    await tester.pump(const Duration(seconds: 5));
+    await tap(tester, find.byIcon(Icons.home_rounded));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Dinu'), findsOneWidget);
+  });
+
+  testWidgets('no saved user does not show fictitious active status', (
+    tester,
+  ) async {
+    await HivService.logout();
+    await openProfile(tester);
+    expect(find.text('No profile saved'), findsOneWidget);
+    expect(find.text(localization.t('active')), findsNothing);
+    await tap(tester, find.text('Create Account'));
+    expect(find.byType(RegisterScreen), findsOneWidget);
+  });
+}

@@ -22,6 +22,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  late final _profileChanges = HivService.profileChanges;
   int _notifCount = 0;
   bool _isSidebarOpen = false;
 
@@ -40,7 +41,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _profileChanges,
+    builder: (context, _) => _buildHome(context),
+  );
+
+  Widget _buildHome(BuildContext context) {
     final user = HivService.getUser();
 
     final size = MediaQuery.of(context).size;

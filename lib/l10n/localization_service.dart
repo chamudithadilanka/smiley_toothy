@@ -18,10 +18,20 @@ class LocalizationService extends ChangeNotifier {
     _currentLanguage = _settings.get(_languageKey, defaultValue: 'en') as String;
   }
 
-  void setLanguage(String languageCode) {
+  Future<void> setLanguage(String languageCode) async {
+    if (languageCode == _currentLanguage) return;
+    final previous = _currentLanguage;
     _currentLanguage = languageCode;
-    _settings.put(_languageKey, languageCode);
     notifyListeners();
+    try {
+      await _settings.put(_languageKey, languageCode);
+    } catch (_) {
+      if (_currentLanguage == languageCode) {
+        _currentLanguage = previous;
+        notifyListeners();
+      }
+      rethrow;
+    }
   }
 
   String t(String key) {

@@ -115,9 +115,10 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar> {
   @override
   Widget build(BuildContext context) {
     SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
+      SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness:
+            _selectedIndex == 2 ? Brightness.light : Brightness.dark,
       ),
     );
 
@@ -126,6 +127,8 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar> {
       extendBody: true,
       backgroundColor: Colors.white,
       body: SafeArea(
+        // The profile header paints its gradient behind the status bar.
+        top: _selectedIndex != 2,
         bottom: false,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 350),
@@ -150,7 +153,13 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar> {
           },
           child: KeyedSubtree(
             key: ValueKey<int>(_selectedIndex),
-            child: IndexedStack(index: _selectedIndex, children: _pages),
+            child: IndexedStack(
+              index: _selectedIndex,
+              children: [
+                for (var i = 0; i < _pages.length; i++)
+                  TickerMode(enabled: i == _selectedIndex, child: _pages[i]),
+              ],
+            ),
           ),
         ),
       ),

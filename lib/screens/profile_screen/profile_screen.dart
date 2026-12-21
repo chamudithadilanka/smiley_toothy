@@ -1,804 +1,665 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/models/user_model.dart';
-import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
-import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
-import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:flutter/services.dart';
 import 'package:smiley_toothy/l10n/translations.dart';
+import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
+import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+
+part 'profile_header.dart';
+part 'profile_editor.dart';
+
+const _blue = Color(0xff155ee2);
+const _ink = Color(0xff122e55);
+const _muted = Color(0xff516985);
+const _danger = Color(0xffbc2846);
+const _teal = Color(0xff007a70);
+
+Duration _motion(BuildContext context, int milliseconds) =>
+    MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Duration(milliseconds: milliseconds);
+
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
-  // ── Logout: clear user data and navigate to register ──
-  void _logout(BuildContext context) {
-    showDialog(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            backgroundColor: kMainLoadingIndicatorYellowdark,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: const Text(
-              'Logout',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            content: const Text('Are you sure you want to logout?'),
-            actions: [
-              // Cancel
-              Container(
-                width: 100,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: Text('Cancel', style: TextStyle(color: Colors.white)),
-                ),
-              ),
-              // Confirm logout
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () {
-                  // Clear user from Hive
-                  HivService.userBox.delete('currentUser');
-                  // Navigate to register, remove all previous routes
-                  Navigator.of(ctx).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                    (_) => false,
-                  );
-                },
-                child: const Text('Logout'),
-              ),
-            ],
-          ),
-    );
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen>
+    with WidgetsBindingObserver {
+  late final _changes = Listenable.merge([
+    localization,
+    HivService.profileChanges,
+  ]);
+  bool _busy = false;
+  Timer? _nextDay;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _changes.addListener(_refresh);
+    _scheduleRefresh();
+  }
+
+  void _scheduleRefresh() {
+    _nextDay?.cancel();
+    final start = HivService.getBrushStartDate();
+    if (start == null || HivService.isBrushExpired()) return;
+    // The shared tracker counts full 24-hour periods from the start time.
+    final now = DateTime.now();
+    final next = start.add(Duration(days: now.difference(start).inDays + 1));
+    _nextDay = Timer(next.difference(now), _refresh);
+  }
+
+  void _refresh() {
+    _scheduleRefresh();
+    setState(() {});
   }
 
   @override
-  Widget build(BuildContext context) {
-    // Get current user from Hive
-    final UserModel? user = HivService.getUser();
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
 
-    return Scaffold(
-      // ── App-wide blue RadialGradient background ──
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            colors: [
-              kMainBackgroundBlueNormal,
-              kMainBackgroundBlueDark,
-              kMainBackgroundBlueDark,
-            ],
-            radius: 1.2,
-          ),
-        ),
-        child: SafeArea(
+  @override
+  void dispose() {
+    _nextDay?.cancel();
+    _changes.removeListener(_refresh);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _message(String key) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(localization.t(key))));
+  }
+
+  Future<void> _save(
+    Future<void> Function() write, {
+    bool logout = false,
+  }) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await write();
+    } catch (_) {
+      if (mounted) _message('save_failed');
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted && logout) _register();
+  }
+
+  void _register() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const RegisterScreen()),
+      (_) => false,
+    );
+  }
+
+  Future<bool> _confirm({required bool logout}) async {
+    final action = localization.t(logout ? 'logout' : 'new_brush');
+    return await showDialog<bool>(
+          context: context,
+          builder:
+              (ctx) => AlertDialog(
+                scrollable: true,
+                backgroundColor: Colors.white,
+                title: Text(action),
+                content: Text(
+                  logout
+                      ? "${localization.t('logout_confirm')}\n\n${localization.t('profile_logout_note')}"
+                      : localization.t('new_brush_confirm'),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(localization.t('cancel')),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: logout ? _danger : _blue,
+                    ),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(action),
+                  ),
+                ],
+              ),
+        ) ??
+        false;
+  }
+
+  Future<void> _logout() async {
+    if (await _confirm(logout: true) && mounted) {
+      await _save(HivService.logout, logout: true);
+    }
+  }
+
+  Future<void> _startBrush() async {
+    if (HivService.getBrushStartDate() != null &&
+        !await _confirm(logout: false)) {
+      return;
+    }
+    if (mounted) await _save(HivService.startNewBrush);
+  }
+
+  Future<void> _chooseAvatar() async {
+    final index = await _sheet<int>(const _AvatarPicker());
+    if (mounted && index != null && index != HivService.getAvatarIndex()) {
+      await _save(() => HivService.saveAvatarIndex(index));
+    }
+  }
+
+  Future<void> _edit(UserModel user) async {
+    final saved = await _sheet<bool>(_ProfileEditor(user: user));
+    if (mounted && saved == true) _message('profile_saved');
+  }
+
+  Future<T?> _sheet<T>(Widget child) => showModalBottomSheet<T>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    constraints: const BoxConstraints(maxWidth: 580),
+    builder:
+        (ctx) => SafeArea(
+          top: false,
           child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              children: [
-                // ── Header: avatar + name + email ──
-                _ProfileHeader(user: user),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              MediaQuery.viewInsetsOf(ctx).bottom + 24,
+            ),
+            child: child,
+          ),
+        ),
+  );
 
-                // ── Content: cards + logout ──
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 8,
+  @override
+  Widget build(BuildContext context) {
+    final user = HivService.getUser();
+    final t = localization.t;
+    final panels = [
+      if (user != null) _Details(user: user, edit: () => _edit(user)),
+      if (user != null) _Tracker(onPressed: _startBrush),
+      if (user != null)
+        _Panel(
+          child: InkWell(
+            onTap:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const HealthDashboardScreen(),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ── Section: Personal Information ──
-                      _SectionTitle(title: localization.t('personal_information')),
-                      const SizedBox(height: 10),
-                      _InfoCard(
-                        items: [
-                          _InfoItem(
-                            icon: Icons.person_rounded,
-                            label: localization.t('first_name'),
-                            value: user?.name ?? '—',
-                          ),
-                          _InfoItem(
-                            icon: Icons.person_outline_rounded,
-                            label: localization.t('last_name'),
-                            value: user?.lastName ?? '—',
-                          ),
-                          _InfoItem(
-                            icon: Icons.cake_rounded,
-                            label: localization.t('age'),
-                            value: user != null ? '${user.age} years' : '—',
-                            isLast: true,
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // ── Section: Account Details ──
-                      _SectionTitle(title: localization.t('account_details')),
-                      const SizedBox(height: 10),
-                      _InfoCard(
-                        items: [
-                          _InfoItem(
-                            icon: Icons.wc_rounded,
-                            label: 'Gender',
-                            value: user?.gender ?? '—',
-                          ),
-                          _InfoItem(
-                            icon: Icons.verified_user_rounded,
-                            label: 'Account Status',
-                            value: 'Active ✓',
-                            valueColor: const Color(0xFF69FF47),
-                            isLast: true,
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // ── Section: Dental Tracker ──
-                      _SectionTitle(title: localization.t('dental_tracker')),
-                      const SizedBox(height: 10),
-                      _DentalStatsCard(),
-
-                      const SizedBox(height: 20),
-
-                      // ── Section: Health Analysis ──
-                      _SectionTitle(title: localization.t('health_analysis')),
-                      const SizedBox(height: 10),
-                      AnimateOnOpen(
-                        beginOffset: const Offset(0, 0.05),
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const HealthDashboardScreen(),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.green.withValues(alpha: 0.2),
-                                  Colors.teal.withValues(alpha: 0.15),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: Colors.green.withValues(alpha: 0.4),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: Colors.green.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Icon(
-                                    Icons.health_and_safety_rounded,
-                                    color: Colors.greenAccent,
-                                    size: 26,
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        localization.t('dental_health_score'),
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        localization.t('ai_health_analysis'),
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(alpha: 0.6),
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.arrow_forward_ios_rounded,
-                                  color: Colors.white.withValues(alpha: 0.5),
-                                  size: 18,
-                                ),
-                              ],
-                            ),
-                          ),
+                ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const _Badge(Icons.monitor_heart_rounded, _teal),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _Heading(t('dental_health_score')),
+                        const SizedBox(height: 4),
+                        Text(
+                          t('ai_health_analysis'),
+                          style: const TextStyle(fontSize: 12, color: _muted),
                         ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // ── Section: Language Settings ──
-                      _SectionTitle(title: localization.t('language')),
-                      const SizedBox(height: 10),
-                      _LanguageSelector(),
-
-                      const SizedBox(height: 32),
-
-                      // ── Logout Button ──
-                      AnimateOnOpen(
-                        beginOffset: const Offset(0, 0.08), // slide from bottom
-                        child: _LogoutButton(onTap: () => _logout(context)),
-                      ),
-
-                      const SizedBox(height: 30),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════
-// HEADER — avatar, name, email on blue background
-// ══════════════════════════════════════════════════
-class _ProfileHeader extends StatelessWidget {
-  final UserModel? user;
-  const _ProfileHeader({required this.user});
-
-  @override
-  Widget build(BuildContext context) {
-    final firstName = user?.name.split(' ').first ?? 'User';
-
-    return Column(
-      children: [
-        const SizedBox(height: 22),
-        // Screen title
-        AnimateOnOpen(
-          beginOffset: const Offset(0, -0.08), // slide from top
-          child: Text(
-            'My Profile',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.9),
-              fontSize: 32,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 22),
-
-        // Avatar circle with yellow border
-        AnimateOnOpen(
-          beginOffset: const Offset(-0.08, 0), // slide from left
-          child: Container(
-            width: 140,
-            height: 140,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.12),
-              border: Border.all(
-                color: kMainLoadingIndicatorYellowdark,
-                width: 3,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: ClipOval(
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Image.asset(
-                  avatarAssetForIndex(HivService.getAvatarIndex()),
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Greeting name
-        Text(
-          'Hello, $firstName! 👋',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-
-        const SizedBox(height: 6),
-
-        // Full name
-        Text(
-          user?.fullName ?? '',
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.7),
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
-
-        const SizedBox(height: 20),
-
-        // Quick stat chips row
-        AnimateOnOpen(
-          beginOffset: const Offset(0.08, 0), // slide from right
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _StatChip(label: '${user?.age ?? 0}', sublabel: 'Age'),
-              const SizedBox(width: 12),
-              _StatChip(label: user?.gender ?? '—', sublabel: 'Gender'),
-              const SizedBox(width: 12),
-              _StatChip(
-                label: '${HivService.brushDaysRemaining()}',
-                sublabel: 'Days left',
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Small stat chip in header ──
-class _StatChip extends StatelessWidget {
-  final String label;
-  final String sublabel;
-  const _StatChip({required this.label, required this.sublabel});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.2),
-          width: 1,
-        ),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            sublabel,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.65),
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════
-// SECTION TITLE — white text with yellow left bar
-// ══════════════════════════════════════════════════
-class _SectionTitle extends StatelessWidget {
-  final String title;
-  const _SectionTitle({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 18,
-          decoration: BoxDecoration(
-            color: kMainLoadingIndicatorYellowdark,
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.9),
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.3,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════
-// INFO CARD — white card on blue background
-// ══════════════════════════════════════════════════
-class _InfoCard extends StatelessWidget {
-  final List<_InfoItem> items;
-  const _InfoCard({required this.items});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.2),
-          width: 1,
-        ),
-      ),
-      child: Column(children: items),
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════
-// INFO ITEM — row inside the info card
-// ══════════════════════════════════════════════════
-class _InfoItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final bool isLast;
-  final Color? valueColor;
-
-  const _InfoItem({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.isLast = false,
-    this.valueColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              // Icon bubble
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: Colors.white, size: 20),
-              ),
-              const SizedBox(width: 14),
-              // Label + Value
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.55),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      value,
-                      style: TextStyle(
-                        color: valueColor ?? Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        // Divider (not on last item)
-        if (!isLast)
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: Colors.white.withValues(alpha: 0.1),
-            indent: 70,
-          ),
-      ],
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════
-// DENTAL STATS CARD — yellow progress bar on white card
-// ══════════════════════════════════════════════════
-class _DentalStatsCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final daysRemaining = HivService.brushDaysRemaining();
-    final progress = HivService.brushProgress();
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: kMainLoadingWhitContainerColor,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Title row
-          Row(
-            children: [
-              const Text(
-                '🦷  Toothbrush Tracker',
-                style: TextStyle(
-                  color: Color(0xFF0048F5),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              // Days-left badge
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: kMainBackgroundBlueNormal.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '$daysRemaining days left',
-                  style: TextStyle(
-                    color: kMainBackgroundBlueDark,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
                   ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
-
-          // Sub-label
-          Text(
-            'Replace brush every 90 days',
-            style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-          ),
-
-          const SizedBox(height: 10),
-
-          // Yellow progress bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 10,
-              backgroundColor: Colors.grey.shade200,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                kMainLoadingIndicatorYellowdark,
+                  const Icon(Icons.chevron_right_rounded, color: _muted),
+                ],
               ),
             ),
           ),
-
-          const SizedBox(height: 8),
-
-          // Percentage
-          Text(
-            '${(progress * 100).toStringAsFixed(0)}% used',
-            style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════
-// LOGOUT BUTTON
-// ══════════════════════════════════════════════════
-class _LogoutButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _LogoutButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.redAccent.withValues(alpha: 0.2),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Icon bubble
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.redAccent.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.logout_rounded,
-                color: Colors.redAccent,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              localization.t('logout'),
-              style: TextStyle(
-                color: Colors.redAccent,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.3,
-              ),
-            ),
-          ],
-        ),
+      _Languages(
+        onChanged: (lang) => _save(() => localization.setLanguage(lang)),
       ),
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════
-// LANGUAGE SELECTOR
-// ══════════════════════════════════════════════════
-class _LanguageSelector extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: localization,
-      builder: (context, _) {
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.2),
-              width: 1,
+      if (user != null)
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: _danger,
+            backgroundColor: const Color(0xffffebf0),
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
             ),
           ),
+          onPressed: _logout,
+          icon: const Icon(Icons.logout_rounded),
+          label: Text(
+            t('logout'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        )
+      else
+        FilledButton(onPressed: _register, child: Text(t('create_account'))),
+    ];
+    return Scaffold(
+      backgroundColor: kProfileBackground,
+      body: AbsorbPointer(
+        absorbing: _busy,
+        child: SingleChildScrollView(
           child: Column(
-            children: AppTranslations.supportedLanguages.map((lang) {
-              final isSelected = localization.currentLanguage == lang;
-              final isLast = lang == AppTranslations.supportedLanguages.last;
-
-              return GestureDetector(
-                onTap: () => localization.setLanguage(lang),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? kMainLoadingIndicatorYellowdark.withValues(alpha: 0.2)
-                        : Colors.transparent,
-                    border: isLast
-                        ? null
-                        : Border(
-                            bottom: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.1),
-                              width: 1,
-                            ),
+            children: [
+              _Header(user: user, onAvatar: _chooseAvatar),
+              SafeArea(
+                top: false,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < panels.length; i++)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: _Reveal(index: i, child: panels[i]),
                           ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? kMainLoadingIndicatorYellowdark.withValues(alpha: 0.2)
-                              : Colors.white.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          Icons.language_rounded,
-                          color: isSelected
-                              ? kMainLoadingIndicatorYellowdark
-                              : Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          AppTranslations.getLanguageName(lang),
-                          style: TextStyle(
-                            color: isSelected ? Colors.white : Colors.white70,
-                            fontSize: 15,
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                      if (isSelected)
-                        Icon(
-                          Icons.check_circle,
-                          color: kMainLoadingIndicatorYellowdark,
-                          size: 22,
-                        )
-                      else
-                        Icon(
-                          Icons.radio_button_unchecked,
-                          color: Colors.white.withValues(alpha: 0.3),
-                          size: 22,
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              );
-            }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Reveal extends StatelessWidget {
+  const _Reveal({required this.index, required this.child});
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 700),
+      child: child,
+      builder: (context, value, child) {
+        final t = Interval(
+          index * 0.10,
+          0.60 + index * 0.10,
+          curve: Curves.easeOutCubic,
+        ).transform(value);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 22 * (1 - t)),
+            child: child,
           ),
         );
       },
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shadowColor: const Color(0x25153a8a),
+    elevation: 2,
+    clipBehavior: Clip.antiAlias,
+    borderRadius: BorderRadius.circular(22),
+    child: child,
+  );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: const TextStyle(
+        color: _ink,
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.icon, this.color);
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(9),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(13),
+    ),
+    child: Icon(icon, size: 21, color: color),
+  );
+}
+
+String _genderLabel(String value) => switch (value.toLowerCase()) {
+  'male' || 'female' => localization.t(value.toLowerCase()),
+  _ => value,
+};
+
+class _Details extends StatelessWidget {
+  const _Details({required this.user, required this.edit});
+  final UserModel user;
+  final VoidCallback edit;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = localization.t;
+    return _Panel(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 12, 18),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: _Heading(t('personal_information'))),
+                IconButton(
+                  tooltip: t('edit_profile'),
+                  icon: const Icon(Icons.edit_outlined, color: _blue, size: 21),
+                  onPressed: edit,
+                ),
+              ],
+            ),
+            const Divider(height: 1, color: Color(0xffe7effb)),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final wide =
+                    constraints.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(276);
+                final width =
+                    wide
+                        ? (constraints.maxWidth - 12) / 2
+                        : constraints.maxWidth;
+                Widget field(
+                  IconData icon,
+                  Color color,
+                  String key,
+                  String value,
+                ) => SizedBox(
+                  width: width,
+                  child: Row(
+                    children: [
+                      _Badge(icon, color),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t(key),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: _muted,
+                              ),
+                            ),
+                            Text(
+                              value,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: _ink,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 16,
+                  children: [
+                    field(Icons.person_rounded, _blue, 'first_name', user.name),
+                    field(
+                      Icons.person_outline_rounded,
+                      const Color(0xff7754c8),
+                      'last_name',
+                      user.lastName,
+                    ),
+                    field(
+                      Icons.cake_rounded,
+                      const Color(0xffcc487e),
+                      'age',
+                      '${user.age}',
+                    ),
+                    field(
+                      Icons.wc_rounded,
+                      _teal,
+                      'gender',
+                      _genderLabel(user.gender),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Tracker extends StatelessWidget {
+  const _Tracker({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = localization.t;
+    final started = HivService.getBrushStartDate() != null;
+    final left = HivService.brushDaysRemaining();
+    final expired = started && left == 0;
+    final color = expired ? _danger : _blue;
+    final progress = HivService.brushProgress();
+    return _Panel(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: _Heading(t('toothbrush_tracker'))),
+                if (started) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    '${(progress * 100).round()}%',
+                    style: TextStyle(color: color, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (started) ...[
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: progress),
+                duration: _motion(context, 850),
+                curve: Curves.easeOutCubic,
+                builder:
+                    (context, value, _) => LinearProgressIndicator(
+                      semanticsLabel: t('toothbrush_tracker'),
+                      value: value,
+                      color: color,
+                      backgroundColor: kProfileBackground,
+                      borderRadius: BorderRadius.circular(12),
+                      minHeight: 9,
+                    ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Row(
+              children: [
+                Image.asset(
+                  'assets/image/brush.png',
+                  fit: BoxFit.contain,
+                  width: 54,
+                  height: 58,
+                  excludeFromSemantics: true,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (started)
+                        Text(
+                          switch (left) {
+                            0 => t('brush_due'),
+                            1 => t('brush_one_day'),
+                            _ => t('brush_days').replaceAll('{days}', '$left'),
+                          },
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: color,
+                            fontSize: 16,
+                          ),
+                        ),
+                      Text(
+                        t('replace_brush'),
+                        style: const TextStyle(color: _muted, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                foregroundColor: _blue,
+                backgroundColor: const Color(0xffeaf2ff),
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: onPressed,
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+              label: Text(
+                t(started ? 'new_brush' : 'start_tracker'),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Languages extends StatelessWidget {
+  const _Languages({required this.onChanged});
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Panel(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+              child: Row(
+                children: [
+                  const Icon(Icons.translate_rounded, color: _blue),
+                  const SizedBox(width: 10),
+                  Expanded(child: _Heading(localization.t('language'))),
+                ],
+              ),
+            ),
+            for (final lang in AppTranslations.supportedLanguages)
+              _option(context, lang),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _option(BuildContext context, String lang) {
+    final selected = localization.currentLanguage == lang;
+    return Semantics(
+      selected: selected,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      child: AnimatedContainer(
+        duration: _motion(context, 220),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: selected ? const Color(0xffeaf2ff) : Colors.white,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => onChanged(lang),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      AppTranslations.getLanguageName(lang),
+                      style: TextStyle(
+                        color: selected ? _blue : _ink,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  AnimatedSwitcher(
+                    duration: _motion(context, 240),
+                    transitionBuilder:
+                        (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                    child: Icon(
+                      selected
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      key: ValueKey(selected),
+                      color: selected ? _blue : _muted,
+                      size: 22,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
