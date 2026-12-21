@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
@@ -56,6 +58,68 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 1760));
       await tester.pump(const Duration(milliseconds: 5790));
+    }
+  });
+
+  testWidgets('brows and mouth move independently of the floating tooth', (
+    tester,
+  ) async {
+    // Render just the facial details in asset coordinates, excluding the
+    // floating transform. Neither sampled frame falls during a blink.
+    Future<List<int>> sample(Rect area, Size size) async {
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(Image),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder)..translate(-area.left, -area.top);
+      paint.foregroundPainter!.paint(canvas, size);
+      final picture = recorder.endRecording();
+      final image = picture.toImageSync(area.width.ceil(), area.height.ceil());
+      final data = await tester.runAsync(() => image.toByteData());
+      image.dispose();
+      picture.dispose();
+      return data!.buffer.asUint8List();
+    }
+
+    for (final status in ToothStatus.values) {
+      await tester.pumpWidget(tooth(status: status));
+      await tester.runAsync(
+        () => precacheImage(
+          AssetImage(status.asset),
+          tester.element(find.byType(AnimatedTooth)),
+        ),
+      );
+      await tester.pump();
+      final r = status.radius;
+      final brow = Rect.fromCenter(
+        center: status.leftEye - Offset(0, r * 1.6),
+        width: r * 2,
+        height: r * 1.2,
+      );
+      final mouth = Rect.fromCenter(
+        center:
+            Offset.lerp(status.leftEye, status.rightEye, 0.5)! +
+            Offset(0, r * 2),
+        width: r * 3,
+        height: r * 1.6,
+      );
+      final initialBrow = await sample(brow, status.size);
+      final initialMouth = await sample(mouth, status.size);
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(
+        await sample(brow, status.size),
+        isNot(equals(initialBrow)),
+        reason: status.name,
+      );
+      expect(
+        await sample(mouth, status.size),
+        isNot(equals(initialMouth)),
+        reason: status.name,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
     }
   });
 

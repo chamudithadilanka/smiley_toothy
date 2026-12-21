@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:smiley_toothy/l10n/localization_service.dart';
-import 'package:smiley_toothy/screens/loading_screen/bloc_loading_screen/loading_bloc.dart';
-import 'package:smiley_toothy/screens/splash_screen/dart/splash_screen.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
+import 'package:smiley_toothy/screens/splash_screen/dart/splash_screen.dart';
+import 'package:smiley_toothy/screens/loading_screen/bloc_loading_screen/loading_bloc.dart';
 
 
 void main() async {

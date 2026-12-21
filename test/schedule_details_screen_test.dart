@@ -1,76 +1,246 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/models/dental_health_model.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/screens/calender_screen/schedule_details_screen.dart';
+import 'package:smiley_toothy/screens/calender_screen/brushing_routine.dart';
+
+ScheduleModel routine({
+  String title = 'Morning',
+  int minutes = 2,
+  int day = 0,
+  bool done = false,
+}) => ScheduleModel(
+  title: title,
+  time: '11:59 PM',
+  durationMinutes: minutes,
+  isEnabled: true,
+  dateKey: AppUtils.dateKey(DateTime.now().add(Duration(days: day))),
+  isCompleted: done,
+);
+
+Future<void> open(
+  WidgetTester tester,
+  ScheduleModel schedule, {
+  VoidCallback? onChanged,
+  double scale = 1,
+  bool reduced = false,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      builder:
+          (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              disableAnimations: reduced,
+            ),
+            child: child!,
+          ),
+      home: ScheduleDetailsScreen(schedule: schedule, onChanged: onChanged),
+    ),
+  );
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> tap(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pump();
+  await tester.tap(target);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 550));
+  await tester.pump();
+}
+
+Future<void> start(WidgetTester tester) =>
+    tap(tester, find.text('Start Brushing'));
 
 void main() {
-  testWidgets('starting brushing opens a full-screen step guide', (tester) async {
-    final now = DateTime.now();
-    final futureHour = now.hour == 23 ? 12 : now.hour + 1;
-    final period = futureHour >= 12 ? 'PM' : 'AM';
-    final displayHour = futureHour % 12 == 0 ? 12 : futureHour % 12;
-    final displayMinute = now.minute.toString().padLeft(2, '0');
-
-    final schedule = ScheduleModel(
-      title: 'Morning',
-      time: '$displayHour:$displayMinute $period',
-      durationMinutes: 2,
-      isEnabled: true,
-      dateKey: AppUtils.dateKey(now),
+  setUpAll(() async {
+    Hive.registerAdapter(ScheduleModelAdapter());
+    Hive.registerAdapter(DentalHealthRecordAdapter());
+    Hive.registerAdapter(DentalHealthProfileAdapter());
+    await Hive.openBox('settingsBox', bytes: Uint8List(0));
+    await Hive.openBox<ScheduleModel>('scheduleBox', bytes: Uint8List(0));
+    await Hive.openBox<DentalHealthRecord>(
+      'dentalHealthBox',
+      bytes: Uint8List(0),
     );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ScheduleDetailsScreen(schedule: schedule),
-      ),
+    await Hive.openBox<DentalHealthProfile>(
+      'dentalHealthProfileBox',
+      bytes: Uint8List(0),
     );
+  });
+  tearDownAll(Hive.close);
 
-    await tester.ensureVisible(find.text('▶  Start Brushing'));
-    await tester.pump();
-    await tester.tap(find.text('▶  Start Brushing'), warnIfMissed: false);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+  test('routines match the scheduled duration with contiguous steps', () {
+    for (final title in ['Morning', 'Night', 'Custom']) {
+      for (final minutes in [1, 2, 3, 30]) {
+        final steps = brushingRoutine(routine(title: title, minutes: minutes));
+        var end = 0;
+        for (final step in steps) {
+          expect(step.start, end);
+          expect(step.seconds, isPositive);
+          end = step.end;
+        }
+        expect(end, minutes * 60);
+      }
+    }
+  });
 
+  testWidgets('starting brushing opens a full-screen step guide', (
+    tester,
+  ) async {
+    await open(tester, routine());
+    await start(tester);
     expect(find.text('Step 1 of 8'), findsOneWidget);
-    expect(find.text('Brush Guide'), findsOneWidget);
+    expect(
+      find.widgetWithText(AppBar, 'Brush Guide').hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('10'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('Step 2 of 8'), findsOneWidget);
+    expect(find.textContaining('01:50'), findsOneWidget);
   });
 
-  testWidgets('app pause and resume keeps brushing countdown stable', (tester) async {
-    final now = DateTime.now();
-    final futureHour = now.hour == 23 ? 12 : now.hour + 1;
-    final period = futureHour >= 12 ? 'PM' : 'AM';
-    final displayHour = futureHour % 12 == 0 ? 12 : futureHour % 12;
-    final displayMinute = now.minute.toString().padLeft(2, '0');
-
-    final schedule = ScheduleModel(
-      title: 'Morning',
-      time: '$displayHour:$displayMinute $period',
-      durationMinutes: 2,
-      isEnabled: true,
-      dateKey: AppUtils.dateKey(now),
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ScheduleDetailsScreen(schedule: schedule),
-      ),
-    );
-
-    await tester.tap(find.text('▶  Start Brushing'), warnIfMissed: false);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-
-    expect(find.text('10'), findsOneWidget);
-
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+  testWidgets('lifecycle and manual pause preserve the same countdown', (
+    tester,
+  ) async {
+    await open(tester, routine());
+    await start(tester);
+    for (final manual in [false, true]) {
+      if (manual) await tap(tester, find.text('Pause'));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('10'), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('10'), findsOneWidget);
+    }
     await tester.pump(const Duration(seconds: 2));
-
     expect(find.text('10'), findsOneWidget);
-
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump(const Duration(milliseconds: 200));
-
-    expect(find.text('10'), findsOneWidget);
+    await tap(tester, find.text('Resume'));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('10'), findsNothing);
   });
+
+  testWidgets('system back suspends the timer and early exit allows restart', (
+    tester,
+  ) async {
+    final schedule = routine();
+    await open(tester, schedule);
+    await start(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 15));
+    expect(find.text('Exit Brushing?'), findsOneWidget);
+    expect(find.text('10'), findsOneWidget);
+    await tap(tester, find.text('Exit'));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(schedule.isCompleted, isFalse);
+    await start(tester);
+    expect(find.text('Step 1 of 8'), findsOneWidget);
+  });
+
+  testWidgets('step jumps recalculate remaining time and respect pause', (
+    tester,
+  ) async {
+    await open(tester, routine());
+    await start(tester);
+    await tap(tester, find.text('Pause'));
+    await tap(tester, find.byTooltip('Next'));
+    expect(find.textContaining('01:50'), findsOneWidget);
+    await tap(tester, find.byTooltip('Back').last);
+    expect(find.textContaining('02:00'), findsOneWidget);
+    await tap(tester, find.text('All steps'));
+    await tap(tester, find.text('Brush inner surfaces'));
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Step 5 of 8'), findsOneWidget);
+    expect(find.text('Resume'), findsOneWidget);
+    expect(find.textContaining('01:00'), findsOneWidget);
+  });
+
+  testWidgets('completion is saved once and cannot restart', (tester) async {
+    final schedule = routine();
+    final schedules = Hive.box<ScheduleModel>('scheduleBox');
+    await schedules.put('morning', schedule);
+    var changes = 0;
+    await open(tester, schedule, onChanged: () => changes++);
+    await start(tester);
+    await tester.pump(const Duration(seconds: 120));
+    await tester.pump();
+    expect(find.text('All Done!'), findsOneWidget);
+    expect(schedule.isCompleted, isTrue);
+    expect(schedules.get('morning')!.isCompleted, isTrue);
+    expect(
+      Hive.box<DentalHealthRecord>(
+        'dentalHealthBox',
+      ).values.single.brushingDuration,
+      120,
+    );
+    await tap(tester, find.text('Back to routine'));
+    expect(find.text('Brushing Completed!'), findsOneWidget);
+    expect(find.text('Start Brushing'), findsNothing);
+    expect(changes, 1);
+  });
+
+  testWidgets('step details and guide use the selected language', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 740);
+    addTearDown(tester.view.reset);
+    addTearDown(() => localization.setLanguage('en'));
+    for (final language in ['si', 'ta']) {
+      localization.setLanguage(language);
+      await open(tester, routine(), scale: 1.2);
+      final rinse = localization.t('step_rinse');
+      final tip = localization.t('tip_rinse');
+      await tap(tester, find.text(rinse));
+      expect(find.text(tip), findsOneWidget);
+      await tap(tester, find.text(localization.t('start_brushing')));
+      expect(find.text(tip), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('past and future dates do not start a session for today', (
+    tester,
+  ) async {
+    await open(tester, routine(day: -1));
+    expect(find.text('Missed'), findsOneWidget);
+    expect(find.text('Start Brushing'), findsNothing);
+    await open(tester, routine(day: 1));
+    expect(find.text('Missed'), findsNothing);
+    expect(find.text('Reschedule'), findsOneWidget);
+  });
+
+  testWidgets(
+    'night and custom routines fit compact screens with larger text',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.reset);
+      for (final title in ['Night', 'Afternoon']) {
+        await open(
+          tester,
+          routine(title: title, minutes: 3),
+          scale: 1.4,
+          reduced: true,
+        );
+        expect(find.text('03:00'), findsOneWidget);
+        await start(tester);
+        expect(
+          find.text(title == 'Night' ? 'Step 1 of 9' : 'Step 1 of 3'),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
 }

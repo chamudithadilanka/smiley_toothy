@@ -1,18 +1,18 @@
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/l10n/localization_service.dart';
-import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
-import 'package:smiley_toothy/screens/home_screen/widgets/daily_strike_widget.dart';
-import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box.dart';
-import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box_left.dart';
-import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
-import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
-import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
-import 'package:smiley_toothy/screens/notification_screen/notification_screen.dart';
-import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
+import 'package:flutter/material.dart';
 import '../../service/hive_service.dart';
 import '../ai_agent/tooth_chat_screen.dart';
+import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
+import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
+import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/daily_strike_widget.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
+import 'package:smiley_toothy/screens/notification_screen/notification_screen.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box_left.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -230,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                         ),
-                        SizedBox(height: sh * 0.07),
+                        SizedBox(height: sh * 0.03),
 
                         // ================= TOOTH =================
                         AnimateOnOpen(
@@ -269,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
-                        SizedBox(height: sh * 0.0),
+                        SizedBox(height: sh * 0.03),
 
                         // ================= STRIKE + CHAT BOX =================
                         Row(

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -17,6 +18,45 @@ enum ToothStatus {
   final double radius;
 
   String get asset => 'assets/image/$name.png';
+}
+
+/// A face driven by its parent's clock, so it can pause with a guided step.
+class ToothFace extends StatelessWidget {
+  const ToothFace({
+    super.key,
+    required this.status,
+    required this.clock,
+    this.reaction = const AlwaysStoppedAnimation<double>(0),
+  });
+
+  final ToothStatus status;
+  final Animation<double> clock;
+  final Animation<double> reaction;
+
+  @override
+  Widget build(BuildContext context) {
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    return Image.asset(
+      status.asset,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+      frameBuilder: (context, child, frame, synchronous) {
+        if (reducedMotion || child is! RawImage || child.image == null) {
+          return child;
+        }
+        return CustomPaint(
+          foregroundPainter: _FacePainter(
+            status,
+            child.image!,
+            clock,
+            reaction,
+            Listenable.merge([clock, reaction]),
+          ),
+          child: RepaintBoundary(child: child),
+        );
+      },
+    );
+  }
 }
 
 class AnimatedTooth extends StatefulWidget {
@@ -63,12 +103,11 @@ class _AnimatedToothState extends State<AnimatedTooth>
   Widget build(BuildContext context) {
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final status = widget.status;
-    final face = CustomPaint(
+    final face = ToothFace(
       key: ValueKey(status),
-      foregroundPainter: reducedMotion ? null : _Eyelids(status, _idle),
-      child: RepaintBoundary(
-        child: Image.asset(status.asset, fit: BoxFit.contain),
-      ),
+      status: status,
+      clock: _idle,
+      reaction: _bounce,
     );
 
     return GestureDetector(
@@ -110,18 +149,35 @@ class _AnimatedToothState extends State<AnimatedTooth>
   }
 }
 
-class _Eyelids extends CustomPainter {
-  _Eyelids(this.status, this.idle) : super(repaint: idle);
+class _FacePainter extends CustomPainter {
+  _FacePainter(
+    this.status,
+    this.image,
+    this.idle,
+    this.bounce,
+    Listenable motion,
+  ) : super(repaint: motion);
 
   final ToothStatus status;
+  final ui.Image image;
   final Animation<double> idle;
+  final Animation<double> bounce;
+
+  late final _texture =
+      Paint()
+        ..shader = ui.ImageShader(
+          image,
+          TileMode.clamp,
+          TileMode.clamp,
+          Matrix4.identity().storage,
+          filterQuality: FilterQuality.low,
+        );
 
   @override
   void paint(Canvas canvas, Size size) {
     // Two staggered blinks per loop. Close quickly and open more slowly.
     final seconds = idle.value * 8;
     final elapsed = seconds - (seconds < 5.6 ? 2.1 : 5.6);
-    if (elapsed <= 0 || elapsed >= 0.26) return;
     final closed = Curves.easeInOut.transform(
       (elapsed < 0.1 ? elapsed / 0.1 : (0.26 - elapsed) / 0.13).clamp(0.0, 1.0),
     );
@@ -137,10 +193,208 @@ class _Eyelids extends CustomPainter {
       (size.height - status.size.height * scale) / 2,
     );
     canvas.scale(scale);
-    _drawEye(canvas, status.leftEye, closed);
-    _drawEye(canvas, status.rightEye, closed);
+    _drawExpression(canvas, seconds, closed);
+    if (closed > 0) {
+      _drawEye(canvas, status.leftEye, closed);
+      _drawEye(canvas, status.rightEye, closed);
+    }
     canvas.restore();
   }
+
+  void _drawExpression(Canvas canvas, double seconds, double closed) {
+    // Brows lead the smile slightly. A tap exaggerates the same expression.
+    final phase = seconds * math.pi / 2;
+    final reaction = math.pow(math.sin(math.pi * bounce.value), 2).toDouble();
+    final lift = 0.5 - 0.5 * math.cos(phase * 2);
+    final smile = 0.5 - 0.5 * math.cos(phase - 0.28);
+    final amount = smile + (1 - smile) * reaction;
+    final grin = math.max(
+      reaction,
+      Curves.easeInOut.transform(((smile - 0.52) / 0.48).clamp(0.0, 1.0)),
+    );
+    final arch = 0.72 * lift + 0.28 * smile + 0.58 * reaction - 0.22 * closed;
+    final tilt = 0.22 * math.sin(phase);
+
+    switch (status) {
+      case ToothStatus.normal:
+        _brow(canvas, const Rect.fromLTRB(215, 115, 292, 151), arch + tilt);
+        _brow(canvas, const Rect.fromLTRB(425, 115, 504, 151), arch - tilt);
+        _mouth(
+          canvas,
+          const Rect.fromLTRB(299, 303, 421, 340),
+          amount,
+          7,
+          -9,
+          6,
+        );
+        _grin(canvas, Offset(360, 333 + 10 * amount), 43, grin);
+      case ToothStatus.happy:
+        _brow(canvas, const Rect.fromLTRB(315, 326, 410, 377), arch - tilt);
+        _brow(canvas, const Rect.fromLTRB(584, 326, 679, 377), arch + tilt);
+        _mouth(
+          canvas,
+          const Rect.fromLTRB(406, 558, 593, 620),
+          amount,
+          11,
+          -13,
+          14,
+        );
+        _grin(canvas, Offset(499, 607 + 17 * amount), 66, grin);
+      case ToothStatus.sad:
+        _brow(canvas, const Rect.fromLTRB(212, 132, 307, 176), arch + tilt);
+        _brow(canvas, const Rect.fromLTRB(400, 132, 498, 176), arch - tilt);
+        final quiver = 2.8 * math.sin(phase * 10) * amount;
+        _mouth(
+          canvas,
+          const Rect.fromLTRB(265, 304, 442, 375),
+          amount,
+          -7,
+          7,
+          -5,
+          shift: quiver,
+        );
+      case ToothStatus.crash:
+        _brow(
+          canvas,
+          const Rect.fromLTRB(197, 250, 282, 306),
+          arch - tilt,
+          slant: 1,
+        );
+        _brow(
+          canvas,
+          const Rect.fromLTRB(402, 250, 490, 306),
+          arch + tilt,
+          slant: -1,
+        );
+        // Keep the lower right edge anchored where the brush meets the lip.
+        _mouth(
+          canvas,
+          const Rect.fromLTRB(229, 413, 453, 530),
+          amount,
+          7,
+          4,
+          13,
+          anchorRight: true,
+        );
+    }
+  }
+
+  void _brow(Canvas canvas, Rect brow, double lift, {int slant = 0}) {
+    final height = (brow.height * lift * 0.34).clamp(-1.0, 25.0);
+    _patch(canvas, brow, const EdgeInsets.fromLTRB(14, 36, 14, 2), (x, y) {
+      final weight = slant == 0 ? 1 - 0.32 * x.abs() : 0.56 + 0.44 * x * slant;
+      return Offset(0, -height * weight);
+    }, slant: slant);
+  }
+
+  void _grin(Canvas canvas, Offset center, double width, double open) {
+    if (open <= 0) return;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(width);
+    final edge = -0.48 * open * open;
+    final mouth =
+        Path()
+          ..moveTo(-open, edge)
+          ..quadraticBezierTo(0, -edge - 0.38 * open, open, edge)
+          ..cubicTo(
+            0.64 * open,
+            0.77 * open,
+            -0.64 * open,
+            0.77 * open,
+            -open,
+            edge,
+          )
+          ..close();
+    canvas.drawPath(mouth, Paint()..color = const Color(0xFF380922));
+    canvas.clipPath(mouth);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(0, 0.55),
+        width: 1.32 * open,
+        height: 0.7 * open,
+      ),
+      Paint()..color = const Color(0xFFFF627D),
+    );
+    canvas.restore();
+  }
+
+  void _mouth(
+    Canvas canvas,
+    Rect mouth,
+    double amount,
+    double width,
+    double corners,
+    double middle, {
+    double shift = 0,
+    bool anchorRight = false,
+  }) {
+    _patch(canvas, mouth, const EdgeInsets.fromLTRB(26, 19, 26, 35), (x, y) {
+      final curve = x * x;
+      final dy = corners * curve + middle * (1 - curve);
+      final weight = anchorRight ? (1 - x).clamp(0.0, 1.0) : 1.0;
+      return Offset(
+            x * width * amount + shift,
+            (dy + (y - 0.5) * 12 * (1 - curve)) * amount,
+          ) *
+          weight;
+    });
+  }
+
+  // Bend only the feature's own pixels, retaining the PNG's highlights and
+  // shading. A stationary outer row on each side joins it to the untouched face.
+  void _patch(
+    Canvas canvas,
+    Rect feature,
+    EdgeInsets padding,
+    Offset Function(double x, double y) move, {
+    int slant = 0,
+  }) {
+    final bounds = padding.inflateRect(feature);
+    final rows = [bounds.top, feature.top, feature.bottom, bounds.bottom];
+    final source = <Offset>[];
+    final target = <Offset>[];
+    for (var row = 0; row < 4; row++) {
+      for (var col = 0; col < 7; col++) {
+        final x = (col - 3) / 2;
+        final px = switch (col) {
+          0 => bounds.left,
+          6 => bounds.right,
+          _ => feature.center.dx + x * feature.width / 2,
+        };
+        // Follow the diagonal brows on the cracked tooth without pulling
+        // the top of the eye upwards with the brow.
+        final inset =
+            slant != 0 && row >= 2
+                ? 33.0 * math.pow(((x * slant + 1) / 2).clamp(0.0, 1.0), 2.5)
+                : 0.0;
+        final point = Offset(px, rows[row] - inset);
+        final fixed = row == 0 || row == 3 || col == 0 || col == 6;
+        source.add(point);
+        target.add(fixed ? point : point + move(x, row - 1.0));
+      }
+    }
+    final mesh = ui.Vertices(
+      ui.VertexMode.triangles,
+      target,
+      textureCoordinates: source,
+      indices: _indices,
+    );
+    canvas.drawVertices(mesh, BlendMode.srcOver, _texture);
+    mesh.dispose();
+  }
+
+  static final _indices = [
+    for (final start in [0, 7, 14])
+      for (var i = start; i < start + 6; i++) ...[
+        i,
+        i + 1,
+        i + 7,
+        i + 7,
+        i + 1,
+        i + 8,
+      ],
+  ];
 
   void _drawEye(Canvas canvas, Offset center, double closed) {
     canvas.save();
@@ -183,6 +437,9 @@ class _Eyelids extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Eyelids oldDelegate) =>
-      oldDelegate.status != status || oldDelegate.idle != idle;
+  bool shouldRepaint(_FacePainter oldDelegate) =>
+      oldDelegate.status != status ||
+      oldDelegate.image != image ||
+      oldDelegate.idle != idle ||
+      oldDelegate.bounce != bounce;
 }

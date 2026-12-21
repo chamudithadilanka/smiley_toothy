@@ -1,13 +1,13 @@
-import 'dart:async';
 import 'dart:math';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:smiley_toothy/service/hive_service.dart';
-import 'package:smiley_toothy/core/constants/app_constants.dart';
-import 'package:smiley_toothy/core/utils/app_utils.dart';
-
-import '../../../models/schedule_model.dart';
+import 'dart:async';
 import 'animated_tooth.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter/material.dart';
+import '../../../models/schedule_model.dart';
+import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/core/utils/app_utils.dart';
+import 'package:smiley_toothy/core/constants/app_constants.dart';
+
 
 class BreathingTooth extends StatefulWidget {
   const BreathingTooth({super.key});
