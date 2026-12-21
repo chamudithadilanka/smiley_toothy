@@ -7,6 +7,7 @@ import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 
 import '../../../models/schedule_model.dart';
+import 'animated_tooth.dart';
 
 class BreathingTooth extends StatefulWidget {
   const BreathingTooth({super.key});
@@ -17,11 +18,6 @@ class BreathingTooth extends StatefulWidget {
 
 class _BreathingToothState extends State<BreathingTooth>
     with TickerProviderStateMixin {
-  // ── Breathing animation ──
-  late final AnimationController _breathController;
-  late final Animation<double> _scale;
-  late final Animation<double> _opacity;
-
   // ── Bubble entrance animation ──
   late final AnimationController _bubbleController;
   late final Animation<double> _bubbleScale;
@@ -34,10 +30,9 @@ class _BreathingToothState extends State<BreathingTooth>
 
   Timer? _refreshTimer;
   Timer? _messageCycleTimer;
-  Timer? _bubbleHideTimer;  // New timer to hide bubble
+  Timer? _bubbleHideTimer;
 
-  bool showEmojis = false;
-  bool showBubble = true;  // Track bubble visibility
+  bool showBubble = true;
   int _messageIndex = 0;
 
   final Random random = Random();
@@ -47,32 +42,6 @@ class _BreathingToothState extends State<BreathingTooth>
   @override
   void initState() {
     super.initState();
-
-    // ── Breath ──
-    _breathController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
-
-    _scale = Tween<double>(
-      begin: 0.88,
-      end: 1.0,
-    ).animate(
-      CurvedAnimation(
-        parent: _breathController,
-        curve: Curves.easeInOut,
-      ),
-    );
-
-    _opacity = Tween<double>(
-      begin: 0.65,
-      end: 1.0,
-    ).animate(
-      CurvedAnimation(
-        parent: _breathController,
-        curve: Curves.easeInOut,
-      ),
-    );
 
     // ── Bubble animation ──
     _bubbleController = AnimationController(
@@ -109,7 +78,7 @@ class _BreathingToothState extends State<BreathingTooth>
     _shimmerController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3000),
-    )..repeat();
+    );
 
     _shimmer = Tween<double>(
       begin: -1.5,
@@ -121,9 +90,6 @@ class _BreathingToothState extends State<BreathingTooth>
       ),
     );
 
-    // Start the bubble show/hide cycle
-    _showBubbleWithMessage();
-
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 30),
           (_) {
@@ -132,7 +98,20 @@ class _BreathingToothState extends State<BreathingTooth>
     );
   }
 
-  // New method to handle bubble showing and hiding
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (_messageCycleTimer == null) {
+      _showBubbleWithMessage();
+    } else if (reducedMotion) {
+      _shimmerController.reset();
+      particles = [];
+    } else if (showBubble && !_shimmerController.isAnimating) {
+      _shimmerController.repeat();
+    }
+  }
+
   void _showBubbleWithMessage() {
     if (!mounted) return;
 
@@ -146,8 +125,12 @@ class _BreathingToothState extends State<BreathingTooth>
     });
 
     // Animate bubble in
-    _bubbleController.reset();
-    _bubbleController.forward();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _bubbleController.value = 1;
+    } else {
+      _shimmerController.repeat();
+      _bubbleController.forward(from: 0);
+    }
 
     // Hide bubble after 5 seconds
     _bubbleHideTimer?.cancel();
@@ -156,6 +139,7 @@ class _BreathingToothState extends State<BreathingTooth>
         // Animate bubble out
         _bubbleController.reverse().then((_) {
           if (mounted) {
+            _shimmerController.reset();
             setState(() {
               showBubble = false;
             });
@@ -175,7 +159,6 @@ class _BreathingToothState extends State<BreathingTooth>
 
   @override
   void dispose() {
-    _breathController.dispose();
     _bubbleController.dispose();
     _shimmerController.dispose();
 
@@ -246,11 +229,11 @@ class _BreathingToothState extends State<BreathingTooth>
     }
   }
 
-  _ToothStatus _getStatus(
+  ToothStatus _getStatus(
       List<ScheduleModel> schedules,
       ) {
     if (schedules.isEmpty) {
-      return _ToothStatus.normal;
+      return ToothStatus.normal;
     }
 
     final morning = schedules.firstWhere(
@@ -273,25 +256,25 @@ class _BreathingToothState extends State<BreathingTooth>
         !nDone && _isTimePassed(night);
 
     if (mDone && nDone) {
-      return _ToothStatus.happy;
+      return ToothStatus.happy;
     }
 
     if (mMissed && nMissed) {
-      return _ToothStatus.crash;
+      return ToothStatus.crash;
     }
 
     if (mMissed || nMissed) {
-      return _ToothStatus.sad;
+      return ToothStatus.sad;
     }
 
-    return _ToothStatus.normal;
+    return ToothStatus.normal;
   }
 
   _MoodConfig _getMoodConfig(
-      _ToothStatus status,
+      ToothStatus status,
       ) {
     switch (status) {
-      case _ToothStatus.happy:
+      case ToothStatus.happy:
         return _MoodConfig(
           messages: [
             "🎉 Both sessions done!",
@@ -307,7 +290,7 @@ class _BreathingToothState extends State<BreathingTooth>
           icon: '🏆',
         );
 
-      case _ToothStatus.crash:
+      case ToothStatus.crash:
         return _MoodConfig(
           messages: [
             "😤 You missed all brushing!",
@@ -322,7 +305,7 @@ class _BreathingToothState extends State<BreathingTooth>
           icon: '🚨',
         );
 
-      case _ToothStatus.sad:
+      case ToothStatus.sad:
         return _MoodConfig(
           messages: [
             "😢 One session missed",
@@ -337,7 +320,7 @@ class _BreathingToothState extends State<BreathingTooth>
           icon: '💙',
         );
 
-      case _ToothStatus.normal:
+      case ToothStatus.normal:
         return _MoodConfig(
           messages: [
             "😊 Ready to brush?",
@@ -354,85 +337,59 @@ class _BreathingToothState extends State<BreathingTooth>
     }
   }
 
-  String _imageFromStatus(
-      _ToothStatus status,
-      ) {
-    switch (status) {
-      case _ToothStatus.happy:
-        return 'assets/image/happy.png';
-
-      case _ToothStatus.crash:
-        return 'assets/image/crash.png';
-
-      case _ToothStatus.sad:
-        return 'assets/image/sad.png';
-
-      case _ToothStatus.normal:
-        return 'assets/image/normal.png';
-    }
-  }
 
   List<String> _emojisFromStatus(
-      _ToothStatus status,
+      ToothStatus status,
       ) {
     switch (status) {
-      case _ToothStatus.happy:
+      case ToothStatus.happy:
         return ['❤️', '✨', '🎉'];
 
-      case _ToothStatus.crash:
+      case ToothStatus.crash:
         return ['😬', '💥', '⚡'];
 
-      case _ToothStatus.sad:
+      case ToothStatus.sad:
         return ['😢', '💧', '🥺'];
 
-      case _ToothStatus.normal:
+      case ToothStatus.normal:
         return ['😊', '✨', '🦷'];
     }
   }
 
   void _playEmojiSpray(
-      _ToothStatus status,
+      ToothStatus status,
       ) {
     _playSoundForStatus(status);
-    
+    if (MediaQuery.disableAnimationsOf(context)) return;
+
     final emojis = _emojisFromStatus(status);
 
-    particles = List.generate(
-      20,
-          (_) => _EmojiParticle(
-        emoji:
-        emojis[random.nextInt(emojis.length)],
-        endX: random.nextDouble() * 280 - 140,
-        endY: random.nextDouble() * 280 - 140,
-        size: random.nextDouble() * 16 + 18,
-        rotation: random.nextDouble() * 2 - 1,
-      ),
-    );
-
-    setState(() => showEmojis = true);
-
-    Future.delayed(
-      const Duration(milliseconds: 2500),
-          () {
-        if (mounted) {
-          setState(() => showEmojis = false);
-        }
-      },
-    );
+    setState(() {
+      particles = List.generate(
+        20,
+        (_) => _EmojiParticle(
+          emoji: emojis[random.nextInt(emojis.length)],
+          endX: random.nextDouble() * 280 - 140,
+          endY: random.nextDouble() * 280 - 140,
+          size: random.nextDouble() * 16 + 18,
+          rotation: random.nextDouble() * 2 - 1,
+        ),
+      );
+    });
   }
 
-  void _playSoundForStatus(_ToothStatus status) {
+  void _playSoundForStatus(ToothStatus status) {
     switch (status) {
-      case _ToothStatus.happy:
+      case ToothStatus.happy:
         AppUtils.playSound(AppConstants.soundHappy);
         break;
-      case _ToothStatus.sad:
+      case ToothStatus.sad:
         AppUtils.playSound(AppConstants.soundSad);
         break;
-      case _ToothStatus.crash:
+      case ToothStatus.crash:
         AppUtils.playSound(AppConstants.soundCrash);
         break;
-      case _ToothStatus.normal:
+      case ToothStatus.normal:
         AppUtils.playSound(AppConstants.soundLovely);
         break;
     }
@@ -446,101 +403,79 @@ class _BreathingToothState extends State<BreathingTooth>
 
     final config = _getMoodConfig(status);
 
-    final imagePath = _imageFromStatus(status);
+    final message = config.messages[_messageIndex % config.messages.length];
 
-    final message =
-    config.messages[
-    _messageIndex % config.messages.length];
+    return SizedBox(
+      width: 260,
+      height: 260,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: AnimatedTooth(
+                status: status,
+                onTap: () => _playEmojiSpray(status),
+              ),
+            ),
+          ),
 
-    return GestureDetector(
-      onTap: () => _playEmojiSpray(status),
-      child: SizedBox(
-        width: 260,
-        height: 260,
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            AnimatedBuilder(
-              animation: _breathController,
-              builder: (_, child) {
-                return Opacity(
-                  opacity: _opacity.value,
-                  child: Transform.scale(
-                    scale: _scale.value,
-                    child: child,
+          if (showBubble)
+            Positioned(
+              top: -90,
+              right: -70,
+              child: SlideTransition(
+                position: _bubbleSlide,
+                child: FadeTransition(
+                  opacity: _bubbleOpacity,
+                  child: ScaleTransition(
+                    scale: _bubbleScale,
+                    child: _PremiumBubble(
+                      message: message,
+                      gradient: config.gradient,
+                      glowColor: config.glowColor,
+                      icon: config.icon,
+                      shimmer: _shimmer,
+                      shimmerCtrl: _shimmerController,
+                    ),
                   ),
-                );
-              },
-              child: AnimatedSwitcher(
-                duration:
-                const Duration(milliseconds: 600),
-                child: Image.asset(
-                  imagePath,
-                  key: ValueKey(imagePath),
-                  fit: BoxFit.contain,
                 ),
               ),
             ),
-
-            // Only show bubble if showBubble is true
-            if (showBubble)
-              Positioned(
-                top: -90,
-                right: -70,
-                child: AnimatedBuilder(
-                  animation: _bubbleController,
-                  builder: (_, child) {
-                    return SlideTransition(
-                      position: _bubbleSlide,
-                      child: FadeTransition(
-                        opacity: _bubbleOpacity,
-                        child: ScaleTransition(
-                          scale: _bubbleScale,
-                          child: child,
-                        ),
-                      ),
-                    );
-                  },
-                  child: _PremiumBubble(
-                    message: message,
-                    gradient: config.gradient,
-                    glowColor: config.glowColor,
-                    icon: config.icon,
-                    shimmer: _shimmer,
-                    shimmerCtrl: _shimmerController,
-                  ),
-                ),
-              ),
-
-            if (showEmojis)
-              ...particles.map(
-                    (p) => TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration:
-                  const Duration(milliseconds: 2000),
-                  builder: (_, value, __) {
-                    return Positioned(
-                      left: 115 + p.endX * value,
-                      top: 115 + p.endY * value,
-                      child: Opacity(
-                        opacity: 1 - value,
-                        child: Transform.rotate(
-                          angle: p.rotation * value,
-                          child: Text(
-                            p.emoji,
-                            style: TextStyle(
-                              fontSize: p.size,
+          if (particles.isNotEmpty)
+            IgnorePointer(
+              child: TweenAnimationBuilder<double>(
+                key: ObjectKey(particles),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 1400),
+                onEnd: () => setState(() => particles = []),
+                builder: (_, value, child) {
+                  final distance = Curves.easeOutCubic.transform(value);
+                  return Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final p in particles)
+                        Transform.translate(
+                          offset: Offset(p.endX, p.endY) * distance,
+                          child: Transform.rotate(
+                            angle: p.rotation * distance,
+                            child: Opacity(
+                              opacity: 1 - value,
+                              child: Text(
+                                p.emoji,
+                                style: TextStyle(fontSize: p.size),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
+                    ],
+                  );
+                },
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -740,12 +675,6 @@ class _MoodConfig {
   });
 }
 
-enum _ToothStatus {
-  normal,
-  happy,
-  sad,
-  crash,
-}
 
 class _EmojiParticle {
   final String emoji;

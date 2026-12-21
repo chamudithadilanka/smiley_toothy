@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 
@@ -23,9 +25,18 @@ class _ToothChatScreenState extends State<ToothChatScreen>
   final List<_ChatMessage> _messages = [];
   bool _isLoading = false;
 
+  // ── Voice Agent ──
+  final SpeechToText _speechToText = SpeechToText();
+  final FlutterTts _flutterTts = FlutterTts();
+  bool _isListening = false;
+  bool _isSpeaking = false;
+  String _lastWords = '';
+  bool _speechEnabled = false;
+  bool _isVoiceMode = false; // Voice-to-voice mode toggle
+
   // ── API CONFIG ──
   static const _apiKey = String.fromEnvironment('OPENROUTER_API_KEY');
-  static const String _model = 'gpt-3.5-turbo';
+  static const String _model = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free';
 
   // ── Animation Controllers ──
   late AnimationController _toothBobController;
@@ -285,6 +296,9 @@ class _ToothChatScreenState extends State<ToothChatScreen>
     );
     _confettiParticles = _generateConfetti();
 
+    // Initialize voice agent
+    _initVoice();
+
     _headerSlideController.forward();
 
     Future.delayed(const Duration(milliseconds: 500), () {
@@ -356,6 +370,8 @@ class _ToothChatScreenState extends State<ToothChatScreen>
 
   @override
   void dispose() {
+    _speechToText.stop();
+    _flutterTts.stop();
     _toothBobController.dispose();
     _pulseController.dispose();
     _glowController.dispose();
@@ -386,9 +402,137 @@ class _ToothChatScreenState extends State<ToothChatScreen>
     });
   }
 
+  // ── Voice Agent Methods ──
+  Future<void> _initVoice() async {
+    try {
+      _speechEnabled = await _speechToText.initialize(
+        onError: (error) {
+          print('Speech error: $error');
+          if (_isVoiceMode && mounted) {
+            setState(() => _isListening = false);
+          }
+        },
+        onStatus: (status) {
+          print('Speech status: $status');
+          if (status == 'notListening' && _isVoiceMode && !_isSpeaking && mounted) {
+            // Auto-restart listening in voice mode
+            Future.delayed(const Duration(milliseconds: 500), () {
+              if (_isVoiceMode && mounted && !_isSpeaking && !_isLoading) {
+                _startListening();
+              }
+            });
+          }
+        },
+      );
+      
+      if (!_speechEnabled && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Microphone permission required for voice features'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      
+      // Configure TTS
+      await _flutterTts.setLanguage('en-US');
+      await _flutterTts.setSpeechRate(0.5);
+      await _flutterTts.setVolume(1.0);
+      await _flutterTts.setPitch(1.0);
+      
+      _flutterTts.setCompletionHandler(() {
+        if (mounted) {
+          setState(() => _isSpeaking = false);
+          // In voice mode, auto-start listening after AI finishes speaking
+          if (_isVoiceMode && !_isLoading) {
+            Future.delayed(const Duration(milliseconds: 300), () {
+              if (_isVoiceMode && mounted && !_isSpeaking) {
+                _startListening();
+              }
+            });
+          }
+        }
+      });
+    } catch (e) {
+      print('Voice init error: $e');
+    }
+  }
+
+  Future<void> _startListening() async {
+    if (!_speechEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Speech recognition not available'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    await _speechToText.listen(
+      onResult: (result) {
+        if (mounted) {
+          setState(() {
+            _lastWords = result.recognizedWords;
+          });
+          if (result.finalResult && _lastWords.trim().isNotEmpty) {
+            _inputController.text = _lastWords;
+            if (_isVoiceMode) {
+              // In voice mode, auto-send after speech recognition
+              _sendMessage(_lastWords);
+            }
+          }
+        }
+      },
+      listenFor: const Duration(seconds: 30),
+      pauseFor: const Duration(seconds: 3),
+      localeId: 'en_US',
+    );
+
+    setState(() => _isListening = true);
+  }
+
+  Future<void> _stopListening() async {
+    await _speechToText.stop();
+    setState(() => _isListening = false);
+  }
+
+  Future<void> _speakText(String text) async {
+    try {
+      await _flutterTts.stop();
+      setState(() => _isSpeaking = true);
+      await _flutterTts.speak(text);
+    } catch (e) {
+      print('TTS error: $e');
+      setState(() => _isSpeaking = false);
+    }
+  }
+
+  Future<void> _stopSpeaking() async {
+    await _flutterTts.stop();
+    setState(() => _isSpeaking = false);
+  }
+
+  void _toggleVoiceMode() {
+    setState(() {
+      _isVoiceMode = !_isVoiceMode;
+      if (_isVoiceMode) {
+        _startListening();
+      } else {
+        _stopListening();
+      }
+    });
+  }
+
   Future<void> _sendMessage(String userText) async {
     final text = userText.trim();
     if (text.isEmpty || _isLoading) return;
+    if (_apiKey.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('AI chat is not configured on this device.')),
+      );
+      return;
+    }
 
     setState(() {
       _messages.add(_ChatMessage(text: text, isUser: true));
@@ -453,6 +597,8 @@ class _ToothChatScreenState extends State<ToothChatScreen>
           if (_mood == ToothMood.happy) {
             _confettiController.forward(from: 0);
           }
+          // Speak the AI response
+          _speakText(replyText);
         }
         
         _tryCreateScheduleFromMessage(text);
@@ -1062,6 +1208,151 @@ class _ToothChatScreenState extends State<ToothChatScreen>
 
   // ── Input Bar ──
   Widget _buildInputBar(_MoodConfig config) {
+    final sw = MediaQuery.of(context).size.width;
+    final sh = MediaQuery.of(context).size.height;
+    
+    // Voice-to-voice mode - big microphone button
+    if (_isVoiceMode) {
+      return Container(
+        margin: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 20,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Voice mode status
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: sw * 0.04, vertical: 8),
+              decoration: BoxDecoration(
+                color: _isListening
+                    ? Colors.red.withValues(alpha: 0.1)
+                    : _isSpeaking
+                        ? config.accentColor.withValues(alpha: 0.1)
+                        : Colors.grey.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedBuilder(
+                    animation: _isListening
+                        ? AlwaysStoppedAnimation(1.0)
+                        : const AlwaysStoppedAnimation(0.0),
+                    builder: (context, child) {
+                      return Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: _isListening
+                              ? Colors.red
+                              : _isSpeaking
+                                  ? config.accentColor
+                                  : Colors.grey,
+                          shape: BoxShape.circle,
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _isListening
+                        ? 'Listening...'
+                        : _isSpeaking
+                            ? '${config.name} is speaking...'
+                            : 'Tap to start voice chat',
+                    style: TextStyle(
+                      color: Colors.grey.shade600,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: 16),
+            // Big microphone button
+            GestureDetector(
+              onTap: _isListening ? _stopListening : _startListening,
+              child: AnimatedBuilder(
+                animation: _isListening
+                    ? AlwaysStoppedAnimation(1.0)
+                    : const AlwaysStoppedAnimation(0.0),
+                builder: (context, child) {
+                  return Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: _isListening
+                            ? [Colors.red, Colors.red.shade700]
+                            : [config.color, config.accentColor],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (_isListening ? Colors.red : config.accentColor)
+                              .withValues(alpha: _isListening ? 0.6 : 0.4),
+                          blurRadius: _isListening ? 25 : 15,
+                          spreadRadius: _isListening ? 5 : 3,
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      _isListening ? Icons.mic : Icons.mic_none,
+                      color: Colors.white,
+                      size: 36,
+                    ),
+                  );
+                },
+              ),
+            ),
+            SizedBox(height: 12),
+            // Toggle voice mode button
+            GestureDetector(
+              onTap: _toggleVoiceMode,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.keyboard,
+                      color: Colors.grey.shade600,
+                      size: 18,
+                    ),
+                    SizedBox(width: 6),
+                    Text(
+                      'Switch to typing',
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Text input mode
     return TweenAnimationBuilder(
       tween: Tween<double>(begin: 0, end: 1),
       duration: const Duration(milliseconds: 500),
@@ -1098,79 +1389,153 @@ class _ToothChatScreenState extends State<ToothChatScreen>
                   width: 1.2,
                 ),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _inputController,
-                      decoration: InputDecoration(
-                        hintText: 'Ask ${config.name} anything...',
-                        hintStyle: TextStyle(
-                          color: Colors.grey.shade400,
-                          fontSize: 14,
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 8,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _inputController,
+                          decoration: InputDecoration(
+                            hintText: 'Ask ${config.name} anything...',
+                            hintStyle: TextStyle(
+                              color: Colors.grey.shade400,
+                              fontSize: 14,
+                            ),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                            ),
+                          ),
+                          textCapitalization: TextCapitalization.sentences,
+                          onSubmitted: _sendMessage,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Colors.black87,
+                          ),
                         ),
                       ),
-                      textCapitalization: TextCapitalization.sentences,
-                      onSubmitted: _sendMessage,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.black87,
+                      const SizedBox(width: 6),
+                      // Voice button
+                      GestureDetector(
+                        onTap: _isListening ? _stopListening : _startListening,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: _isListening
+                                ? Colors.red.withValues(alpha: 0.8)
+                                : Colors.grey.withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                            boxShadow: _isListening
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.red.withValues(alpha: 0.5),
+                                      blurRadius: 10,
+                                      spreadRadius: 2,
+                                    ),
+                                  ]
+                                : [],
+                          ),
+                          child: AnimatedBuilder(
+                            animation: _isListening
+                                ? AlwaysStoppedAnimation(1.0)
+                                : const AlwaysStoppedAnimation(0.0),
+                            builder: (context, child) {
+                              return Icon(
+                                _isListening ? Icons.mic : Icons.mic_none,
+                                color: _isListening ? Colors.white : Colors.grey.shade600,
+                                size: 20,
+                              );
+                            },
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  GestureDetector(
-                    onTap: _isLoading ? null : () => _sendMessage(_inputController.text),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        gradient: _isLoading
-                            ? null
-                            : LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [config.color, config.accentColor],
-                              ),
-                        color: _isLoading ? Colors.grey.shade300 : null,
-                        shape: BoxShape.circle,
-                        boxShadow: _isLoading
-                            ? []
-                            : [
-                                BoxShadow(
-                                  color: config.accentColor.withValues(
-                                    alpha: 0.4,
+                      const SizedBox(width: 6),
+                      // Send button
+                      GestureDetector(
+                        onTap: _isLoading ? null : () => _sendMessage(_inputController.text),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            gradient: _isLoading
+                                ? null
+                                : LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [config.color, config.accentColor],
                                   ),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                      ),
-                      child: AnimatedBuilder(
-                        animation: _rotateController,
-                        builder: (_, __) {
-                          if (_isLoading) {
-                            return Transform.rotate(
-                              angle: _rotateAngle.value,
-                              child: const Icon(
-                                Icons.hourglass_top_rounded,
+                            color: _isLoading ? Colors.grey.shade300 : null,
+                            shape: BoxShape.circle,
+                            boxShadow: _isLoading
+                                ? []
+                                : [
+                                    BoxShadow(
+                                      color: config.accentColor.withValues(
+                                        alpha: 0.4,
+                                      ),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                          ),
+                          child: AnimatedBuilder(
+                            animation: _rotateController,
+                            builder: (_, __) {
+                              if (_isLoading) {
+                                return Transform.rotate(
+                                  angle: _rotateAngle.value,
+                                  child: const Icon(
+                                    Icons.hourglass_top_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                );
+                              }
+                              return const Icon(
+                                Icons.send_rounded,
                                 color: Colors.white,
                                 size: 20,
-                              ),
-                            );
-                          }
-                          return const Icon(
-                            Icons.send_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          );
-                        },
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 8),
+                  // Voice mode toggle
+                  GestureDetector(
+                    onTap: _toggleVoiceMode,
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.mic,
+                            color: Colors.grey.shade600,
+                            size: 16,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'Voice mode',
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
