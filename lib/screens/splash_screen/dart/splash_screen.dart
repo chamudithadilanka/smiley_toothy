@@ -1,9 +1,13 @@
-import 'dart:math';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../service/hive_service.dart';
+import '../../../color_theme/color_theme.dart';
+import '../../../l10n/localization_service.dart';
 import '../../register_screen/register_screen.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
+import '../../nav_bar_with_main_screen/main_screen.dart';
+
+
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -13,486 +17,335 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with TickerProviderStateMixin {
-  // Main animations
-  late AnimationController _scaleController;
-  late AnimationController _slideController;
-  late Animation<double> _scaleAnimation;
-  late Animation<Offset> _slideAnimation;
+    with SingleTickerProviderStateMixin {
+  late final _intro = AnimationController(
+    vsync: this,
+    animationBehavior: AnimationBehavior.preserve,
+  );
 
-  // Second image animations
-  bool showSecondImage = false;
-  late AnimationController _secImageSlideController;
-  late Animation<Offset> _secImageSlideAnimation;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_intro.status != AnimationStatus.dismissed) return;
+    _intro.duration =
+        MediaQuery.disableAnimationsOf(context)
+            ? const Duration(milliseconds: 450)
+            : const Duration(milliseconds: 2400);
+    _intro.forward().then((_) {
+      if (!mounted) return;
+      final next =
+          HivService.isRegistered()
+              ? const MainScreenWithNavBar()
+              : const RegisterScreen();
 
-  // Final slide animation
-  late AnimationController _finalSlideController;
-  late Animation<Offset> _finalSlideAnimation;
-
-  // New animations for enhanced effects
-  late AnimationController _glowController;
-  late Animation<double> _glowAnimation;
-  late AnimationController _rotationController;
-  late Animation<double> _rotationAnimation;
-  late AnimationController _pulseController;
-  late Animation<double> _pulseAnimation;
-  late AnimationController _textController;
-  late Animation<double> _textOpacity;
-
-  List<_Particle> particles = [];
-  final Random random = Random();
-
-  Route _createSlideRoute(Widget page) {
-    return PageRouteBuilder(
-      transitionDuration: const Duration(milliseconds: 900),
-      pageBuilder: (context, animation, secondaryAnimation) => page,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final scaleAnimation = Tween<double>(begin: 0.7, end: 1.0).animate(
-          CurvedAnimation(
-            parent: animation,
-            curve: Curves.elasticOut,
-          ),
-        );
-
-        final fadeAnimation = Tween<double>(
-          begin: 0.0,
-          end: 1.0,
-        ).animate(CurvedAnimation(parent: animation, curve: Curves.easeIn));
-
-        return FadeTransition(
-          opacity: fadeAnimation,
-          child: ScaleTransition(scale: scaleAnimation, child: child),
-        );
-      },
-    );
-  }
-
-  void _generateParticles() {
-    particles = List.generate(15, (_) {
-      return _Particle(
-        x: random.nextDouble() * 200 - 100,
-        y: random.nextDouble() * 200 - 100,
-        size: random.nextDouble() * 8 + 4,
-        duration: Duration(milliseconds: random.nextInt(2000) + 1500),
-        delay: Duration(milliseconds: random.nextInt(500)),
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder<void>(
+          transitionDuration:
+              MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 350),
+          pageBuilder: (_, _, _) => next,
+          transitionsBuilder:
+              (_, animation, _, child) =>
+                  FadeTransition(opacity: animation, child: child),
+        ),
       );
     });
   }
 
   @override
-  void initState() {
-    super.initState();
-    _generateParticles();
-
-    // Scale animation for first image
-    _scaleController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    );
-
-    _scaleAnimation = Tween<double>(begin: 1.5, end: 2.5).animate(
-      CurvedAnimation(parent: _scaleController, curve: Curves.bounceOut),
-    );
-
-    // Slide animation
-    _slideController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-
-    _slideAnimation = Tween<Offset>(
-      begin: Offset.zero,
-      end: const Offset(0.6, 0.0),
-    ).animate(CurvedAnimation(parent: _slideController, curve: Curves.linear));
-
-    // Second image slide
-    _secImageSlideController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    );
-
-    _secImageSlideAnimation = Tween<Offset>(
-      begin: const Offset(1.0, 0.0),
-      end: const Offset(0.5, 0.0),
-    ).animate(
-      CurvedAnimation(
-        parent: _secImageSlideController,
-        curve: Curves.easeInOut,
-      ),
-    );
-
-    // Final slide
-    _finalSlideController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    );
-
-    _finalSlideAnimation = Tween<Offset>(
-      begin: Offset.zero,
-      end: const Offset(-1.0, 0.0),
-    ).animate(
-      CurvedAnimation(parent: _finalSlideController, curve: Curves.easeInOut),
-    );
-
-    // Glow animation
-    _glowController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-
-    _glowAnimation = Tween<double>(begin: 0.3, end: 0.8).animate(
-      CurvedAnimation(parent: _glowController, curve: Curves.easeInOut),
-    );
-
-    // Rotation animation
-    _rotationController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 4),
-    )..repeat();
-
-    _rotationAnimation = Tween<double>(begin: 0, end: 2 * pi).animate(
-      CurvedAnimation(parent: _rotationController, curve: Curves.linear),
-    );
-
-    // Pulse animation
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    )..repeat(reverse: true);
-
-    _pulseAnimation = Tween<double>(begin: 0.95, end: 1.05).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-
-    // Text animation
-    _textController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 3),
-    )..repeat(reverse: true);
-
-    _textOpacity = Tween<double>(begin: 0.5, end: 1.0).animate(
-      CurvedAnimation(parent: _textController, curve: Curves.easeInOut),
-    );
-
-    // Start sequence
-    _scaleController.forward().then((_) {
-      setState(() => showSecondImage = true);
-
-      _secImageSlideController.forward().then((_) {
-        Future.delayed(const Duration(milliseconds: 500), () {
-          if (mounted) {
-            Navigator.pushReplacement(
-              context,
-              _createSlideRoute(
-                HivService.isRegistered()
-                    ? const MainScreenWithNavBar()
-                    : const RegisterScreen(),
-              ),
-            );
-          }
-        });
-      });
-    });
-  }
-
-  @override
   void dispose() {
-    _scaleController.dispose();
-    _slideController.dispose();
-    _secImageSlideController.dispose();
-    _finalSlideController.dispose();
-    _glowController.dispose();
-    _rotationController.dispose();
-    _pulseController.dispose();
-    _textController.dispose();
+    _intro.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
+    final Animation<double> clock =
+        MediaQuery.disableAnimationsOf(context)
+            ? kAlwaysCompleteAnimation
+            : _intro;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Container(
-        height: screenHeight,
-        width: screenWidth,
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            colors: [
-              kMainBackgroundBlueNormal.withOpacity(1.0),
-              kMainBackgroundBlueDark,
-              kMainBackgroundBlueDark,
-            ],
-            center: Alignment.center,
-            radius: 0.90,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: kMainBackgroundBlueDark,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF17AAFF),
+                kMainBackgroundBlueNormal,
+                Color(0xFF1841DB),
+              ],
+              stops: [0, .5, 1],
+            ),
           ),
-        ),
-        child: Stack(
-          children: [
-            // Animated particles background
-            ..._buildParticles(),
-
-            // Main content
-            Center(
-              child: SlideTransition(
-                position: _finalSlideAnimation,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // First image with glow and rotation
-                    _buildFirstImage(screenWidth),
-
-                    // Second image with animations
-                    if (showSecondImage)
-                      _buildSecondImage(screenWidth),
-                  ],
-                ),
+          child: CustomPaint(
+            painter: _Backdrop(clock),
+            child: SafeArea(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  FractionallySizedBox(
+                    alignment: const Alignment(0, -.16),
+                    heightFactor: .76,
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: 480,
+                        child: FittedBox(
+                          child: SizedBox.square(
+                            dimension: 360,
+                            child: _Brand(clock),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: const Alignment(0, .84),
+                    child: Semantics(
+                      label: context.tr('loading'),
+                      child: CustomPaint(
+                        size: const Size(48, 20),
+                        painter: _LoadingDots(clock),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-
-            // Loading text at bottom
-            Positioned(
-              bottom: screenHeight * 0.1,
-              left: 0,
-              right: 0,
-              child: _buildLoadingText(),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildFirstImage(double screenWidth) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // Glow effect
-        AnimatedBuilder(
-          animation: _glowAnimation,
-          builder: (context, child) {
-            return Container(
-              width: screenWidth * 0.35,
-              height: screenWidth * 0.35,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: kMainLoadingIndicatorYellowdark
-                        .withOpacity(_glowAnimation.value),
-                    blurRadius: 30,
-                    spreadRadius: 10,
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+const _gold = Color(0xFFFFE575);
 
-        // Rotating ring
-        AnimatedBuilder(
-          animation: _rotationAnimation,
-          builder: (context, child) {
-            return Transform.rotate(
-              angle: _rotationAnimation.value,
-              child: Container(
-                width: screenWidth * 0.32,
-                height: screenWidth * 0.32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: kMainLoadingIndicatorYellowdark.withOpacity(0.3),
-                    width: 2,
-                  ),
+class _Brand extends StatelessWidget {
+  const _Brand(this.clock);
+
+  final Animation<double> clock;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _Shine(clock),
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          AnimatedBuilder(
+            animation: clock,
+            child: Image.asset(
+              'assets/image/splash_screen_teeth.png',
+              width: 250,
+              excludeFromSemantics: true,
+            ),
+            builder: (_, child) {
+              final t = clock.value;
+              final pop = const Interval(
+                0,
+                .32,
+                curve: Curves.easeOutBack,
+              ).transform(t);
+              final bob = math.sin(t * 3 * math.pi);
+              // Centre the visible tooth, accounting for transparent PNG margins.
+              return Transform.translate(
+                offset: Offset(0, -64 + 42 * (1 - pop) - 6 * bob),
+                child: Transform.rotate(
+                  angle: -.17 * (1 - pop) + .048 * bob,
+                  child: Transform.scale(scale: .35 + .65 * pop, child: child),
                 ),
-              ),
-            );
-          },
-        ),
-
-        // Main image with scale and pulse
-        ScaleTransition(
-          scale: _scaleAnimation,
-          child: AnimatedBuilder(
-            animation: _pulseAnimation,
-            builder: (context, child) {
-              return Transform.scale(
-                scale: _pulseAnimation.value,
-                child: child,
               );
             },
-            child: Image.asset(
-              'assets/image/splash_screen_image.png',
-              width: screenWidth * 0.3,
-            ),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSecondImage(double screenWidth) {
-    return SlideTransition(
-      position: _secImageSlideAnimation,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Glow for second image
-          AnimatedBuilder(
-            animation: _glowAnimation,
-            builder: (context, child) {
-              return Container(
-                width: screenWidth * 0.25,
-                height: screenWidth * 0.25,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.greenAccent
-                          .withOpacity(_glowAnimation.value * 0.6),
-                      blurRadius: 25,
-                      spreadRadius: 8,
+          Positioned(
+            top: 251,
+            child: AnimatedBuilder(
+              animation: clock,
+              child: const Text.rich(
+                TextSpan(
+                  text: 'Smiley\u2009',
+                  children: [
+                    TextSpan(text: 'Toothy', style: TextStyle(color: _gold)),
+                  ],
+                ),
+                semanticsLabel: 'Smiley Toothy',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 41,
+                  height: 1.2,
+                  letterSpacing: -1.3,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  shadows: [
+                    Shadow(
+                      color: Color(0x330938B2),
+                      offset: Offset(0, 4),
+                      blurRadius: 10,
                     ),
                   ],
                 ),
-              );
-            },
-          ),
-
-          // Second image
-          Padding(
-            padding: const EdgeInsets.only(left: 10.0),
-            child: AnimatedBuilder(
-              animation: _pulseAnimation,
-              builder: (context, child) {
-                return Transform.scale(
-                  scale: _pulseAnimation.value,
-                  child: child,
+              ),
+              builder: (_, child) {
+                final reveal = const Interval(
+                  .15,
+                  .43,
+                  curve: Curves.easeOutCubic,
+                ).transform(clock.value);
+                return Opacity(
+                  opacity: reveal,
+                  child: Transform.translate(
+                    offset: Offset(0, 22 * (1 - reveal)),
+                    child: child,
+                  ),
                 );
               },
-              child: Image.asset(
-                'assets/image/splash_screen_teeth.png',
-                width: screenWidth * 0.2,
-              ),
             ),
           ),
         ],
       ),
     );
   }
-
-  Widget _buildLoadingText() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AnimatedBuilder(
-          animation: _textOpacity,
-          builder: (context, child) {
-            return Opacity(
-              opacity: _textOpacity.value,
-              child: child,
-            );
-          },
-          child: Text(
-            'Loading Your Smile...',
-            style: TextStyle(
-              color: kMainLoadingIndicatorYellowdark,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.2,
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _buildAnimatedDots(),
-      ],
-    );
-  }
-
-  Widget _buildAnimatedDots() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(
-        3,
-        (index) => AnimatedBuilder(
-          animation: _textController,
-          builder: (context, child) {
-            final delay = index * 0.3;
-            final progress = (_textController.value - delay) % 1.0;
-            final opacity = (progress < 0.5 ? progress * 2 : (1 - progress) * 2)
-                .clamp(0.0, 1.0);
-
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Opacity(
-                opacity: opacity,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: kMainLoadingIndicatorYellowdark,
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _buildParticles() {
-    return particles.asMap().entries.map((entry) {
-      int index = entry.key;
-      _Particle particle = entry.value;
-
-      return Positioned(
-        left: MediaQuery.of(context).size.width / 2 + particle.x,
-        top: MediaQuery.of(context).size.height / 2 + particle.y,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: particle.duration,
-          builder: (context, value, child) {
-            return Opacity(
-              opacity: 1 - value,
-              child: Transform.translate(
-                offset: Offset(
-                  particle.x * value,
-                  particle.y * value,
-                ),
-                child: child,
-              ),
-            );
-          },
-          child: Container(
-            width: particle.size,
-            height: particle.size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: kMainLoadingIndicatorYellowdark.withOpacity(0.6),
-            ),
-          ),
-        ),
-      );
-    }).toList();
-  }
 }
 
-class _Particle {
-  final double x;
-  final double y;
-  final double size;
-  final Duration duration;
-  final Duration delay;
+class _Backdrop extends CustomPainter {
+  _Backdrop(this.clock) : super(repaint: clock);
+  final Animation<double> clock;
 
-  _Particle({
-    required this.x,
-    required this.y,
-    required this.size,
-    required this.duration,
-    required this.delay,
-  });
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final unit = size.shortestSide;
+    final t = clock.value;
+    final paint = Paint();
+    for (final (x, y, radius) in const [
+      (.09, .21, .05),
+      (.17, .13, .014),
+      (.92, .09, .10),
+      (.95, .52, .022),
+      (.05, .76, .082),
+      (.80, .82, .04),
+    ]) {
+      final center = Offset(x * w, y * h - t * unit * .07);
+      final r = radius * unit;
+      canvas.drawCircle(center, r, paint..color = const Color(0x15FFFFFF));
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: r * .78),
+        3.6,
+        .75,
+        false,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = r * .09
+          ..color = const Color(0x73FFFFFF),
+      );
+      paint.style = PaintingStyle.fill;
+    }
+
+    for (final direction in [-1, 1]) {
+      final wave = direction * (.07 + .025 * math.sin(t * math.pi * 2)) * h;
+      final y = h * (direction == 1 ? .95 : .935);
+      final path =
+          Path()
+            ..moveTo(0, y + wave / 2)
+            ..cubicTo(w * .38, y - wave, w * .7, y + wave, w, y - wave / 2)
+            ..lineTo(w, h)
+            ..lineTo(0, h)
+            ..close();
+      canvas.drawPath(path, paint..color = const Color(0x1FC0F7FF));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Backdrop oldDelegate) => oldDelegate.clock != clock;
+}
+
+class _Shine extends CustomPainter {
+  _Shine(this.clock) : super(repaint: clock);
+  final Animation<double> clock;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = clock.value;
+    const center = Offset(180, 124);
+    final paint = Paint();
+    const halo = RadialGradient(colors: [Color(0xB56DF7FF), Color(0x006DF7FF)]);
+    final bounds = Rect.fromCircle(center: center, radius: 177);
+    canvas.drawOval(bounds, paint..shader = halo.createShader(bounds));
+    paint.shader = null;
+
+    final reveal = const Interval(.08, .36, curve: Curves.easeOut).transform(t);
+    for (final (x, y, radius, color) in const [
+      (73.0, 94.0, 15.0, _gold),
+      (90.0, 62.0, 6.0, Colors.white),
+      (291.0, 70.0, 18.0, Colors.white),
+      (310.0, 90.0, 6.0, _gold),
+      (276.0, 198.0, 12.0, _gold),
+      (66.0, 179.0, 7.0, Colors.white),
+    ]) {
+      final pulse = math.sin(4 * math.pi * t + x);
+      final r = radius * reveal * (.88 + .23 * pulse);
+      canvas.save();
+      canvas.translate(x, y - 4 * pulse);
+      canvas.rotate(.16 * pulse);
+      final star =
+          Path()
+            ..moveTo(0, -r)
+            ..quadraticBezierTo(r * .12, -r * .12, r * .82, 0)
+            ..quadraticBezierTo(r * .12, r * .12, 0, r)
+            ..quadraticBezierTo(-r * .12, r * .12, -r * .82, 0)
+            ..quadraticBezierTo(-r * .12, -r * .12, 0, -r);
+      canvas.drawPath(star, paint..color = color);
+      canvas.restore();
+    }
+
+    final smile = const Interval(
+      .36,
+      .65,
+      curve: Curves.easeInOutCubic,
+    ).transform(t);
+    final path =
+        Path()
+          ..moveTo(122, 311)
+          ..quadraticBezierTo(180, 340, 238, 311)
+          ..quadraticBezierTo(184, 355, 122, 311);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(122, 310, 116 * smile, 35));
+    canvas.drawPath(path, paint..color = _gold);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Shine oldDelegate) => oldDelegate.clock != clock;
+}
+
+class _LoadingDots extends CustomPainter {
+  _LoadingDots(this.clock) : super(repaint: clock);
+  final Animation<double> clock;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var i = 0; i < 3; i++) {
+      final t = clock.value;
+      final lift =
+          math.max(0.0, math.sin((t * 6 - i * .28) * math.pi)) *
+          (1 - const Interval(.9, 1).transform(t));
+      canvas.drawCircle(
+        Offset(8.0 + 16 * i, 13 - 6 * lift),
+        3.5 + lift,
+        Paint()..color = Color.lerp(Colors.white70, _gold, lift)!,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LoadingDots oldDelegate) => oldDelegate.clock != clock;
 }

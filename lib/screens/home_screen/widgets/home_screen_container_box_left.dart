@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
@@ -8,15 +9,28 @@ import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 
 class HomeScreenContainerBoxLeft extends StatefulWidget {
-  const HomeScreenContainerBoxLeft({super.key});
+  const HomeScreenContainerBoxLeft({super.key, this.onToothTap = _playLovely});
+
+  final VoidCallback onToothTap;
+
+  static void _playLovely() => AppUtils.playSound(AppConstants.soundLovely);
 
   @override
   State<HomeScreenContainerBoxLeft> createState() =>
       _HomeScreenContainerBoxLeftState();
 }
 
-class _HomeScreenContainerBoxLeftState
-    extends State<HomeScreenContainerBoxLeft> {
+class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
+    with TickerProviderStateMixin {
+  late final _float = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3400),
+  );
+  late final _bounce = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+  );
+  late final _motion = Listenable.merge([_float, _bounce]);
   Timer? _timer;
   Duration _remaining = Duration.zero;
   String _label = '';
@@ -32,8 +46,22 @@ class _HomeScreenContainerBoxLeftState
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      _float.reset();
+      _bounce.reset();
+    } else if (!_float.isAnimating) {
+      _float.repeat();
+    }
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
+    _float.dispose();
+    _bounce.dispose();
     super.dispose();
   }
 
@@ -129,11 +157,72 @@ class _HomeScreenContainerBoxLeftState
     return kMainLoadingWhitContainerColor;
   }
 
+  Widget _tooth(double width, double height) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        if (_float.isAnimating && !_bounce.isAnimating) {
+          _bounce.forward(from: 0);
+        }
+        widget.onToothTap();
+      },
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _motion,
+            child: Image.asset(
+              'assets/image/smile_teeth_with_brush.png',
+              fit: BoxFit.contain,
+            ),
+            builder: (context, child) {
+              final phase = _float.value * 2 * math.pi;
+              final wave = math.sin(phase);
+              final tap = _bounce.value;
+              final hop = math.sin(math.pi * tap) * (1 - tap);
+              return Stack(
+                fit: StackFit.expand,
+                clipBehavior: Clip.none,
+                children: [
+                  FractionalTranslation(
+                    translation: Offset(0, -0.04 * wave - 0.10 * hop),
+                    child: Transform.rotate(
+                      angle: 0.045 * wave + 0.12 * hop,
+                      child: Transform.scale(
+                        scale: 1 + 0.12 * hop,
+                        child: child,
+                      ),
+                    ),
+                  ),
+                  for (final side in [-1, 1])
+                    Align(
+                      alignment: Alignment(side * 0.96, side * 0.50),
+                      child: Transform.scale(
+                        scale: 0.75 + side * 0.35 * math.sin(phase * 2) + hop,
+                        child: Icon(
+                          Icons.auto_awesome_rounded,
+                          color:
+                              side < 0 ? const Color(0xffffe576) : Colors.white,
+                          size: math.min(width, height) * 0.21,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final sw = size.width;
     final sh = size.height;
+    final countdown = _formatCountdown(_remaining);
 
     return Container(
       width: sw * 0.430,
@@ -185,15 +274,7 @@ class _HomeScreenContainerBoxLeftState
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // ── Tooth image ──
-                GestureDetector(
-                  onTap: () => AppUtils.playSound(AppConstants.soundLovely),
-                  child: Image.asset(
-                    "assets/image/smile_teeth_with_brush.png",
-                    width: sw * 0.17,
-                    height: sh * 0.060,
-                    fit: BoxFit.contain,
-                  ),
-                ),
+                _tooth(sw * 0.17, sh * 0.060),
 
                 // ── Countdown info ──
                 Expanded(
@@ -224,12 +305,22 @@ class _HomeScreenContainerBoxLeftState
                           ),
 
                           // Countdown timer
-                          Text(
-                            _formatCountdown(_remaining),
-                            style: TextStyle(
-                              color: _countdownColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: sw * 0.040,
+                          AnimatedSwitcher(
+                            duration:
+                                MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 200),
+                            child: Text(
+                              countdown,
+                              key: ValueKey(countdown),
+                              style: TextStyle(
+                                color: _countdownColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: sw * 0.040,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ),
 
