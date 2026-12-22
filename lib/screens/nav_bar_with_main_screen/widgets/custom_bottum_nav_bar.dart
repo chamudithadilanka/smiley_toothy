@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/nav_item.dart';
 import '../../../color_theme/color_theme.dart';
 
+const tabTransitionDuration = Duration(milliseconds: 260);
+const tabTransitionCurve = Curves.easeInOut;
+
 class CustomBottomNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onItemTapped;
@@ -13,51 +16,60 @@ class CustomBottomNavBar extends StatelessWidget {
   });
 
   static const _primaryBlue = Color(0xFF2563EB);
-  static const _lightBlue   = Color(0xFF60A5FA);
-  static final  Color _backgroundColor = kMainBackgroundBlueDark;
+  static const _lightBlue = Color(0xFF60A5FA);
 
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final sw = mq.size.width;
-    final sh = mq.size.height;
+    final side = mq.size.shortestSide;
+    final navBarHeight = (side * 0.17).clamp(64.0, 76.0);
+    final floatingBtnSize = (side * 0.17).clamp(56.0, 72.0);
+    final overlapAmount = floatingBtnSize * 0.30;
+    final calIconSize = floatingBtnSize * (selectedIndex == 1 ? 0.48 : 0.42);
+    final height = navBarHeight + overlapAmount + mq.padding.bottom;
+    final backdrop =
+        selectedIndex == 2 ? kProfileBackground : kMainBackgroundBlueDark;
+    final duration =
+        MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : tabTransitionDuration;
 
-    // ✅ All sizes scale with screen — no hardcoded values
-    final isTablet       = mq.size.shortestSide >= 600;
-    final navBarHeight   = isTablet ? sh * 0.110 : sh * 0.095;
-    final floatingBtnSize = isTablet ? sw * 0.140 : sw * 0.175;
-    final overlapAmount  = floatingBtnSize * 0.28;
-    final iconSize       = isTablet ? sw * 0.040 : sw * 0.055;
-    final calIconSize    = selectedIndex == 1
-        ? iconSize * 1.20
-        : iconSize;
-
-    return ColoredBox(
-      color: _backgroundColor,
+    // Blend with the page at the top edge throughout the tab transition.
+    return AnimatedContainer(
+      duration: duration,
+      curve: tabTransitionCurve,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [backdrop.withValues(alpha: 0), backdrop],
+          stops: [0, overlapAmount / height],
+        ),
+      ),
       child: SizedBox(
-        height: navBarHeight + overlapAmount,
+        height: height,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-
             // ── White bar ──
             Positioned(
               bottom: 0,
-              left:   0,
-              right:  0,
-              height: navBarHeight,
+              left: 0,
+              right: 0,
+              top: overlapAmount,
               child: Container(
+                padding: EdgeInsets.only(bottom: mq.padding.bottom),
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.only(
-                    topLeft:  Radius.circular(28),
+                    topLeft: Radius.circular(28),
                     topRight: Radius.circular(28),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color:      Color(0x14000000),
+                      color: Color(0x14000000),
                       blurRadius: 20,
-                      offset:     Offset(0, -4),
+                      offset: Offset(0, -4),
                     ),
                   ],
                 ),
@@ -65,20 +77,20 @@ class CustomBottomNavBar extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     NavItem(
-                      icon:          Icons.home_rounded,
-                      index:         0,
+                      icon: Icons.home_rounded,
+                      index: 0,
                       selectedIndex: selectedIndex,
-                      onTap:         onItemTapped,
-                      primaryColor:  _primaryBlue,
+                      onTap: onItemTapped,
+                      primaryColor: _primaryBlue,
                     ),
                     // ✅ Gap scales with floating button size
-                    SizedBox(width: floatingBtnSize + sw * 0.04),
+                    SizedBox(width: floatingBtnSize + 12),
                     NavItem(
-                      icon:          Icons.person_outline_rounded,
-                      index:         2,
+                      icon: Icons.person_outline_rounded,
+                      index: 2,
                       selectedIndex: selectedIndex,
-                      onTap:         onItemTapped,
-                      primaryColor:  _primaryBlue,
+                      onTap: onItemTapped,
+                      primaryColor: _primaryBlue,
                     ),
                   ],
                 ),
@@ -87,15 +99,15 @@ class CustomBottomNavBar extends StatelessWidget {
 
             // ── Floating center button ──
             Positioned(
-              top:   0,
-              left:  0,
+              top: 0,
+              left: 0,
               right: 0,
               child: Center(
                 child: GestureDetector(
                   onTap: () => onItemTapped(1),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    width:  floatingBtnSize,
+                    width: floatingBtnSize,
                     height: floatingBtnSize,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
@@ -104,30 +116,30 @@ class CustomBottomNavBar extends StatelessWidget {
                         center: Alignment.topLeft,
                         radius: 1.4,
                       ),
-                      boxShadow: [
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: const [
                         BoxShadow(
-                          color:        _primaryBlue.withValues(alpha: 0.4),
-                          blurRadius:   20,
-                          spreadRadius: 4,
-                          offset:       const Offset(0, 4),
-                        ),
-                        BoxShadow(
-                          color:        _lightBlue.withValues(alpha: 0.3),
-                          blurRadius:   40,
-                          spreadRadius: 10,
+                          color: Color(0x402563eb),
+                          blurRadius: 14,
+                          offset: Offset(0, 5),
                         ),
                       ],
                     ),
-                    child: Icon(
-                      Icons.calendar_month_rounded,
-                      color: Colors.white,
-                      size:  calIconSize,
+                    child: TweenAnimationBuilder<double>(
+                      duration: duration,
+                      curve: tabTransitionCurve,
+                      tween: Tween(end: calIconSize),
+                      builder:
+                          (_, size, _) => Icon(
+                            Icons.calendar_month_rounded,
+                            color: Colors.white,
+                            size: size,
+                          ),
                     ),
                   ),
                 ),
               ),
             ),
-
           ],
         ),
       ),

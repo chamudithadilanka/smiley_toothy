@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
@@ -18,6 +20,10 @@ class _CalenderScreenState extends State<CalenderScreen> {
   final DateTime _today = DateTime.now();
   DateTime _selectedDay = DateTime.now();
   late final ScrollController _scrollController;
+  // The compact layout moves these subtrees into a shared scroll view.
+  // Keep the horizontal position and any running card timers intact.
+  final _headerKey = GlobalKey();
+  final _cardsKey = GlobalKey();
   bool _isSidebarOpen = false;
 
   late final DateTime _appStartDate;
@@ -32,6 +38,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
     _allDays = _buildAllDays();
     _visibleMonthLabel = '${_getMonthName(_today)} ${_today.year}';
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _scrollToTodayCenter();
       _setupScrollListener();
     });
@@ -53,10 +60,20 @@ class _CalenderScreenState extends State<CalenderScreen> {
     return days;
   }
 
+  double _dayFontSize(double width) => (width * 0.030).clamp(11.0, 16.0);
+
+  double _dayWidth(MediaQueryData mq) {
+    final width = mq.size.width;
+    // Allow room for the four-letter weekday label and both borders.
+    return math.max(
+      width * 0.148,
+      mq.textScaler.scale(_dayFontSize(width)) * 4 + 6,
+    );
+  }
+
   void _setupScrollListener() {
     _scrollController.addListener(() {
-      final sw = MediaQuery.of(context).size.width;
-      final itemWidth = sw * 0.148 + 8.0;
+      final itemWidth = _dayWidth(MediaQuery.of(context)) + 8.0;
       final index = (_scrollController.offset / itemWidth).floor().clamp(
         0,
         _allDays.length - 1,
@@ -74,9 +91,9 @@ class _CalenderScreenState extends State<CalenderScreen> {
       (d) => _dateKey(d) == _dateKey(_today),
     );
     if (todayIndex < 0) return;
-    final sw = MediaQuery.of(context).size.width;
-    final itemWidth = sw * 0.148 + 8.0;
-    final target = (todayIndex * itemWidth) - (sw / 2) + (sw * 0.148 / 2);
+    final mq = MediaQuery.of(context);
+    final width = _dayWidth(mq);
+    final target = todayIndex * (width + 8) - (mq.size.width - width) / 2;
     final maxScroll = _scrollController.position.maxScrollExtent;
     _scrollController.jumpTo(target.clamp(0.0, maxScroll));
   }
@@ -155,26 +172,36 @@ class _CalenderScreenState extends State<CalenderScreen> {
     final schedules = HivService.getSchedulesForDate(_dateKey(_selectedDay));
 
     final stripTopPad = topPad + sh * 0.012;
-    final stripHeight = sh * 0.260;
-    final dayCardWidth = sw * 0.148;
-    final dayCardHeight = sh * 0.092;
-    final dayStripHeight = sh * 0.100;
-    final dayFontSize = sw * 0.030;
-    final dayNumFontSize = sw * 0.048;
-    final monthFontSize = isTablet ? sw * 0.036 : sw * 0.058;
+    final dayCardWidth = _dayWidth(mq);
+    final dayFontSize = _dayFontSize(sw);
+    final dayNumFontSize = (sw * 0.048).clamp(16.0, 24.0);
+    final dayTextHeight =
+        mq.textScaler.scale(dayFontSize) + mq.textScaler.scale(dayNumFontSize);
+    final dayCardHeight = math.max(
+      sh * 0.092,
+      dayTextHeight * 1.3 + sh * 0.006 + 16,
+    );
+    final dayStripHeight = dayCardHeight + sw * 0.028;
+    final monthFontSize = math.min(28.0, isTablet ? sw * 0.036 : sw * 0.058);
     final badgeSize = sw * 0.048;
 
     return Scaffold(
       body: Stack(
         children: [
-          Column(
-            children: [
-              // ── Top calendar strip ──
-              AnimateOnOpen(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep the date picker pinned only when the schedule still has
+              // room to scroll below it, including when the keyboard is up.
+              final available = constraints.maxHeight - mq.padding.vertical;
+              final compact =
+                  available < math.max(420, mq.textScaler.scale(340));
+              final header = AnimateOnOpen(
+                key: _headerKey,
                 delay: Duration.zero,
                 child: Container(
                   width: double.infinity,
-                  height: stripHeight,
+                  // The status bar and scaled text can exceed the usual height.
+                  constraints: BoxConstraints(minHeight: sh * 0.26),
                   padding: EdgeInsets.only(
                     top: stripTopPad,
                     left: sw * 0.040,
@@ -183,6 +210,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                   ),
                   color: kMainLoadingWhitContainerColor,
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // ── Month label + Add button ──
@@ -299,60 +327,71 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                   child: Stack(
                                     clipBehavior: Clip.none,
                                     children: [
-                                      AnimatedContainer(
-                                        duration: const Duration(
-                                          milliseconds: 200,
-                                        ),
+                                      SizedBox(
                                         width: dayCardWidth,
                                         height: dayCardHeight,
-                                        decoration: BoxDecoration(
-                                          color:
-                                              selected
-                                                  ? kMainBackgroundBlueDark
-                                                  : kMainBackgroundBlueNormal
-                                                      .withValues(alpha: 0.4),
-                                          borderRadius: BorderRadius.circular(
-                                            sw * 0.044,
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 200,
                                           ),
-                                          border: Border.all(
+                                          decoration: BoxDecoration(
                                             color:
                                                 selected
-                                                    ? kMainBackgroundBlueNormal
-                                                    : today
                                                     ? kMainBackgroundBlueDark
-                                                        .withValues(alpha: 0.8)
                                                     : kMainBackgroundBlueNormal
                                                         .withValues(alpha: 0.4),
-                                            width:
-                                                today && !selected ? 2.0 : 1.5,
+                                            borderRadius: BorderRadius.circular(
+                                              sw * 0.044,
+                                            ),
+                                            border: Border.all(
+                                              color:
+                                                  selected
+                                                      ? kMainBackgroundBlueNormal
+                                                      : today
+                                                      ? kMainBackgroundBlueDark
+                                                          .withValues(
+                                                            alpha: 0.8,
+                                                          )
+                                                      : kMainBackgroundBlueNormal
+                                                          .withValues(
+                                                            alpha: 0.4,
+                                                          ),
+                                              width:
+                                                  today && !selected
+                                                      ? 2.0
+                                                      : 1.5,
+                                            ),
                                           ),
-                                        ),
-                                        child: Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Text(
-                                              _getDayName(date),
-                                              style: TextStyle(
-                                                color: Colors.white.withValues(
-                                                  alpha: 0.85,
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                _getDayName(date),
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  height: 1.3,
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.85),
+                                                  fontSize: dayFontSize,
                                                 ),
-                                                fontSize: dayFontSize,
                                               ),
-                                            ),
-                                            SizedBox(height: sh * 0.006),
-                                            Text(
-                                              '${date.day}',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: dayNumFontSize,
-                                                fontWeight:
-                                                    selected || today
-                                                        ? FontWeight.bold
-                                                        : FontWeight.w400,
+                                              SizedBox(height: sh * 0.006),
+                                              Text(
+                                                '${date.day}',
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  height: 1.3,
+                                                  color: Colors.white,
+                                                  fontSize: dayNumFontSize,
+                                                  fontWeight:
+                                                      selected || today
+                                                          ? FontWeight.bold
+                                                          : FontWeight.w400,
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
                                       ),
 
@@ -397,12 +436,15 @@ class _CalenderScreenState extends State<CalenderScreen> {
                     ],
                   ),
                 ),
-              ),
+              );
 
-              // ── Bottom schedule area with fixed height ──
-              Container(
+              final cards = Padding(
+                key: _cardsKey,
+                padding: EdgeInsets.only(bottom: mq.padding.bottom + 16),
+                child: _buildScheduleContent(schedules, sw, sh),
+              );
+              final schedule = Container(
                 width: double.infinity,
-                height: sh * 0.65,
                 decoration: BoxDecoration(
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(40),
@@ -417,13 +459,15 @@ class _CalenderScreenState extends State<CalenderScreen> {
                   ),
                 ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     SizedBox(height: sh * 0.014),
                     Text(
                       localization.t('Schedule for today'),
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         color: kMainLoadingWhitContainerColor,
-                        fontSize: sw * 0.072,
+                        fontSize: math.min(32.0, sw * 0.072),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -431,23 +475,29 @@ class _CalenderScreenState extends State<CalenderScreen> {
                       '${_selectedDay.day} ${_getMonthName(_selectedDay)} ${_selectedDay.year}',
                       style: TextStyle(
                         color: Colors.white70,
-                        fontSize: sw * 0.038,
+                        fontSize: math.min(20.0, sw * 0.038),
                       ),
                     ),
                     SizedBox(height: sh * 0.010),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        child: Padding(
-                          padding: EdgeInsets.only(bottom: sh * 0.05),
-                          child: _buildScheduleContent(schedules, sw, sh),
+                    if (compact)
+                      cards
+                    else
+                      Expanded(
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          child: cards,
                         ),
                       ),
-                    ),
                   ],
                 ),
-              ),
-            ],
+              );
+              if (compact) {
+                return SingleChildScrollView(
+                  child: Column(children: [header, schedule]),
+                );
+              }
+              return Column(children: [header, Expanded(child: schedule)]);
+            },
           ),
           // ================= SIDEBAR OVERLAY =================
           if (_isSidebarOpen)

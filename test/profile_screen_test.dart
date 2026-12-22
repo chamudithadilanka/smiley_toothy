@@ -7,8 +7,10 @@ import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/dental_health_model.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/models/user_model.dart';
+import 'package:smiley_toothy/screens/calender_screen/calender_screen.dart';
 import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
+import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/custom_bottum_nav_bar.dart';
 import 'package:smiley_toothy/screens/profile_screen/profile_screen.dart';
 import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
@@ -233,10 +235,11 @@ void main() {
     },
   );
 
-  testWidgets('changes made in the profile tab appear on Home', (tester) async {
+  Future<void> openProfileTab(WidgetTester tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.padding = const FakeViewPadding(top: 32);
+    tester.view.physicalSize = const Size(390, 835);
+    tester.view.padding = const FakeViewPadding(top: 40, bottom: 28);
+    tester.view.viewPadding = const FakeViewPadding(top: 40, bottom: 28);
     addTearDown(tester.view.reset);
     final now = DateTime.now();
     final today = now.toIso8601String().split('T').first;
@@ -248,13 +251,79 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tap(tester, find.byIcon(Icons.person_outline_rounded));
     await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('Profile to Calendar keeps the header still and fades the bar', (
+    tester,
+  ) async {
+    await openProfileTab(tester);
+    final profile = find.byType(ProfileScreen);
+    final calendar = find.byType(CalenderScreen, skipOffstage: false);
+    final calendarState = tester.state(calendar);
+    final profileState = tester.state(profile);
+    final nav = find.byType(CustomBottomNavBar);
+    Finder tab(IconData icon) =>
+        find.descendant(of: nav, matching: find.byIcon(icon));
+    Color backdrop() {
+      final surface =
+          find.descendant(of: nav, matching: find.byType(DecoratedBox)).first;
+      final decoration =
+          tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
+      return decoration.gradient!.colors.last;
+    }
+
+    final initial = backdrop();
+    await tap(tester, find.text('සිංහල'));
+    final language = find.text('සිංහල');
+    final before = tester.getTopLeft(language).dy;
+    await tester.tap(tab(Icons.calendar_month_rounded));
+    await tester.pump();
+    expect(tester.getTopLeft(profile).dy, 0);
+    expect(backdrop(), initial);
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(tester.getTopLeft(profile).dy, 0);
+    final middle = backdrop();
+    expect(middle, isNot(initial));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(backdrop(), isNot(middle));
+    expect(tester.state(calendar), same(calendarState));
+    expect(find.text(localization.t('Schedule for today')), findsOneWidget);
+    expect(profile, findsNothing);
+    await tap(tester, tab(Icons.person_outline_rounded));
+    expect(tester.state(profile), same(profileState));
+    expect(backdrop(), initial);
+    expect(tester.getTopLeft(language).dy, closeTo(before, 0.1));
+  });
+
+  testWidgets('changes made in the profile tab appear on Home', (tester) async {
+    await openProfileTab(tester);
     expect(find.byType(BackButton), findsNothing);
     expect(tester.getTopLeft(find.byType(ProfileScreen)).dy, 0);
-    expect(tester.getTopLeft(find.text('My Profile')).dy, greaterThan(32));
+    expect(tester.getTopLeft(find.text('My Profile')).dy, greaterThan(40));
     await tap(tester, find.byTooltip('Edit profile'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
     await tester.enterText(find.byType(TextFormField).first, 'Dinu');
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
     await tap(tester, find.text('Save'));
     await tester.pump(const Duration(seconds: 5));
+    final nav = find.byType(CustomBottomNavBar);
+    final calendar = find.descendant(
+      of: nav,
+      matching: find.byIcon(Icons.calendar_month_rounded),
+    );
+    expect(tester.getCenter(calendar).dx, closeTo(195, 1));
+    final home = find.byIcon(Icons.home_rounded);
+    expect(tester.getBottomLeft(home).dy, lessThan(835 - 28));
+    await tester.ensureVisible(find.text('Logout'));
+    await tester.pump();
+    expect(
+      tester.getBottomLeft(find.text('Logout')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(nav).dy),
+    );
     await tap(tester, find.byIcon(Icons.home_rounded));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Dinu'), findsOneWidget);

@@ -17,17 +17,78 @@ class MainScreenWithNavBar extends StatefulWidget {
   State<MainScreenWithNavBar> createState() => _MainScreenWithNavBarState();
 }
 
-class _MainScreenWithNavBarState extends State<MainScreenWithNavBar> {
+class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
+    with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+  int? _previousIndex;
+  late final _transition = AnimationController(
+    vsync: this,
+    duration: tabTransitionDuration,
+    value: 1,
+  );
+  late final _opacity = _transition.drive(CurveTween(curve: tabTransitionCurve));
 
-  late final List<Widget> _pages = [
-    const HomeScreen(),
-    const CalenderScreen(),
-    const ProfileScreen(),
-  ];
+  late final _pages = List<Widget>.generate(3, _pageFor);
+
+  Widget _pageFor(int index) {
+    // Refresh data and translations on entry, keeping state within the day.
+    final day = ValueKey(DateUtils.dateOnly(DateTime.now()));
+    return switch (index) {
+      0 => HomeScreen(key: day),
+      1 => CalenderScreen(key: day),
+      _ => const ProfileScreen(),
+    };
+  }
 
   void _onItemTapped(int index) {
-    setState(() => _selectedIndex = index);
+    if (index == _selectedIndex) return;
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    final start = index == _previousIndex ? 1.0 - _transition.value : 0.0;
+    setState(() {
+      _previousIndex = animate ? _selectedIndex : null;
+      _selectedIndex = index;
+      _pages[index] = _pageFor(index);
+    });
+    if (animate) {
+      _transition.forward(from: start).whenComplete(() {
+        if (mounted) setState(() => _previousIndex = null);
+      });
+    } else {
+      _transition.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _transition.dispose();
+    super.dispose();
+  }
+
+  Widget _tab(int index) {
+    final selected = index == _selectedIndex;
+    final visible = selected || index == _previousIndex;
+    // Each tab keeps its own safe area, even while the next tab fades in.
+    return Offstage(
+      key: ValueKey(index),
+      offstage: !visible,
+      child: TickerMode(
+        enabled: visible,
+        child: IgnorePointer(
+          ignoring: !selected,
+          child: FadeTransition(
+            opacity: selected ? _opacity : kAlwaysCompleteAnimation,
+            child: ColoredBox(
+              color: Colors.white,
+              child: SafeArea(
+                top: index != 2,
+                bottom: false,
+                child: _pages[index],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -126,42 +187,13 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar> {
       // extendBody lets the body go behind the nav bar — no gap
       extendBody: true,
       backgroundColor: Colors.white,
-      body: SafeArea(
-        // The profile header paints its gradient behind the status bar.
-        top: _selectedIndex != 2,
-        bottom: false,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 350),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (Widget child, Animation<double> animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0.0, 0.03),
-                  end: Offset.zero,
-                ).animate(
-                  CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOutCubic,
-                  ),
-                ),
-                child: child,
-              ),
-            );
-          },
-          child: KeyedSubtree(
-            key: ValueKey<int>(_selectedIndex),
-            child: IndexedStack(
-              index: _selectedIndex,
-              children: [
-                for (var i = 0; i < _pages.length; i++)
-                  TickerMode(enabled: i == _selectedIndex, child: _pages[i]),
-              ],
-            ),
-          ),
-        ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (var i = 0; i < _pages.length; i++)
+            if (i != _selectedIndex) _tab(i),
+          _tab(_selectedIndex),
+        ],
       ),
       bottomNavigationBar: CustomBottomNavBar(
         selectedIndex: _selectedIndex,

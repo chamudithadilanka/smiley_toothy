@@ -485,7 +485,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
             horizontal: sw * 0.038,
             vertical: sh * 0.009,
           ),
-          height: cardHeight,
+          constraints: BoxConstraints(minHeight: cardHeight),
           decoration: BoxDecoration(
             color: _isCompleted ? _cardColor.withValues(alpha: 0.75) : _cardColor,
             borderRadius: BorderRadius.circular(sw * 0.058),
@@ -504,6 +504,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
           ),
           child: Stack(
             clipBehavior: Clip.none,
+            fit: StackFit.passthrough,
             children: [
               // ── Icon pops out top-left ──
               Positioned(
@@ -580,12 +581,17 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                   bottom: sh * 0.014,
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: 6,
                   children: [
                     // Row 1: Title + status badge
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
                         Text(
                           _isCustom ? widget.schedule.title : localization.t('brushing_timer'),
@@ -638,22 +644,24 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                               ),
                               if (_buttonState != _ButtonState.ready)
                                 SizedBox(width: sw * 0.007),
-                              Text(
-                                switch (_buttonState) {
-                                  _ButtonState.completed => localization.t('done'),
-                                  _ButtonState.missed => localization.t('brushing_missed'),
-                                  _ButtonState.running => localization.t('running'),
-                                  _ButtonState.ready =>
-                                    _isCustom
-                                        ? localization.t('custom')
-                                        : (_isMorning ? localization.t('morning_routine').split(' ').first : localization.t('night_routine').split(' ').first),
-                                },
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: sw * 0.026,
-                                  fontWeight: FontWeight.w600,
+                              Flexible(
+                                child: Text(
+                                  switch (_buttonState) {
+                                    _ButtonState.completed => localization.t('done'),
+                                    _ButtonState.missed => localization.t('brushing_missed'),
+                                    _ButtonState.running => localization.t('running'),
+                                    _ButtonState.ready =>
+                                      _isCustom
+                                          ? localization.t('custom')
+                                          : (_isMorning ? localization.t('morning_routine').split(' ').first : localization.t('night_routine').split(' ').first),
+                                  },
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: sw * 0.026,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
@@ -698,12 +706,16 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                     ),
         
                     // Row 4: Time label + action buttons
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
                         GestureDetector(
                           onTap: _pickTime,
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 widget.schedule.time,
@@ -731,8 +743,9 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                             ],
                           ),
                         ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                        Wrap(
+                          spacing: sw * 0.010,
+                          runSpacing: 6,
                           children: [
                             // Delete button for custom schedules
                             if (_isCustom && !widget.forcePastDay)
@@ -763,22 +776,22 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                                         size: btnIconSize,
                                       ),
                                       SizedBox(width: sw * 0.008),
-                                      Text(
-                                        localization.t('delete'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: btnFontSize,
-                                          fontWeight: FontWeight.bold,
+                                      Flexible(
+                                        child: Text(
+                                          localization.t('delete'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: btnFontSize,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
                               ),
-                            if (_isCustom && !widget.forcePastDay)
-                              SizedBox(width: sw * 0.010),
                             // Start/Stop button
                             GestureDetector(
                               onTap: _startStop,
@@ -831,23 +844,25 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                                       size: btnIconSize,
                                     ),
                                     SizedBox(width: sw * 0.010),
-                                    Text(
-                                      switch (_buttonState) {
-                                        _ButtonState.completed => localization.t('done'),
-                                        _ButtonState.missed => localization.t('brushing_missed'),
-                                        _ButtonState.running => localization.t('pause'),
-                                        _ButtonState.ready => localization.t('start_brushing'),
-                                      },
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: switch (_buttonState) {
-                                          _ButtonState.completed ||
-                                          _ButtonState.missed => Colors.white,
-                                          _ => _cardColor,
+                                    Flexible(
+                                      child: Text(
+                                        switch (_buttonState) {
+                                          _ButtonState.completed => localization.t('done'),
+                                          _ButtonState.missed => localization.t('brushing_missed'),
+                                          _ButtonState.running => localization.t('pause'),
+                                          _ButtonState.ready => localization.t('start_brushing'),
                                         },
-                                        fontSize: btnFontSize,
-                                        fontWeight: FontWeight.bold,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: switch (_buttonState) {
+                                            _ButtonState.completed ||
+                                            _ButtonState.missed => Colors.white,
+                                            _ => _cardColor,
+                                          },
+                                          fontSize: btnFontSize,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
                                     ),
                                   ],
