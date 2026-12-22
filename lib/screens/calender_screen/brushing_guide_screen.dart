@@ -76,7 +76,7 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
     } catch (_) {}
   }
 
-  Future<void> _speak({bool replay = false}) async {
+  Future<void> _speak({bool replay = false, String? cue}) async {
     if (_muted || _stopped && !replay) return;
     final request = ++_voiceRequest;
     await _voiceReady;
@@ -84,7 +84,7 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
     try {
       await _tts.stop();
       if (!mounted || request != _voiceRequest) return;
-      await _tts.speak(_step.action.tip);
+      await _tts.speak(cue ?? _step.action.tip);
     } catch (_) {
       // Some devices do not support the selected language.
     }
@@ -100,6 +100,7 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
     }
     final next = widget.steps.indexWhere((s) => seconds < s.end);
     final changed = next != _index;
+    final cue = changed || _muted ? null : _newTarget(seconds);
     setState(() {
       _elapsed = seconds;
       _index = next;
@@ -108,10 +109,28 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
       if (changed) {
         AppUtils.playSound(AppConstants.soundStepDone);
         _speak();
+      } else if (cue != null) {
+        _speak(cue: cue);
       } else if (_step.end - seconds <= 3) {
         AppUtils.playSound('assets/sounds/count_down_sec.mp3');
       }
     }
+  }
+
+  // Short spoken cues let users follow jaw changes without watching the phone.
+  String? _newTarget(int seconds) {
+    final action = _step.action;
+    if (!action.showsMouth ||
+        seconds - _step.start < 5 ||
+        _step.end - seconds < 3) {
+      return null;
+    }
+    MouthPass at(int s) =>
+        MouthPass.at(action, (s - _step.start) / _step.seconds);
+    final previous = at(_elapsed);
+    final current = at(seconds);
+    if (current.action != previous.action) return current.action.tip;
+    return previous.label == current.label ? null : current.label;
   }
 
   void _sync() {
@@ -350,10 +369,29 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
                                     color:
                                         i < _index
                                             ? Colors.white
-                                            : i == _index
-                                            ? const Color(0xffffdf71)
                                             : Colors.white24,
                                   ),
+                                  child:
+                                      i == _index
+                                          ? AnimatedBuilder(
+                                            animation: progress,
+                                            builder:
+                                                (
+                                                  _,
+                                                  _,
+                                                ) => LinearProgressIndicator(
+                                                  value: progress.value,
+                                                  backgroundColor: const Color(
+                                                    0x55ffdf71,
+                                                  ),
+                                                  color: const Color(
+                                                    0xffffdf71,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(9),
+                                                ),
+                                          )
+                                          : null,
                                 ),
                               ),
                             ),
@@ -367,6 +405,7 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
                   child: BrushingScene(
                     night: widget.night,
                     action: _done ? null : _step.action,
+                    stepSeconds: _step.seconds,
                     paused: !_done && _stopped,
                     done: _done,
                     progress: _done ? null : progress,

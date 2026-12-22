@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
 
 import '../brushing_routine.dart';
+import 'mouth_demo.dart';
 
 const routinePaper = Color(0xfff3f7ff);
 const routineInk = Color(0xff132d58);
@@ -31,6 +32,7 @@ class BrushingScene extends StatefulWidget {
     required this.night,
     this.action,
     this.progress,
+    this.stepSeconds = 0,
     this.paused = false,
     this.done = false,
     this.missed = false,
@@ -39,6 +41,7 @@ class BrushingScene extends StatefulWidget {
   final bool night, paused, done, missed;
   final BrushAction? action;
   final Animation<double>? progress;
+  final int stepSeconds;
 
   @override
   State<BrushingScene> createState() => _BrushingSceneState();
@@ -113,130 +116,143 @@ class _BrushingSceneState extends State<BrushingScene>
         ),
         child: CustomPaint(
           painter: _Sky(_clock, night, widget.done),
-          child: Center(
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  if (!guide)
-                    Positioned.fill(
-                      child: FractionalTranslation(
-                        translation: const Offset(0.46, -0.24),
-                        child: FractionallySizedBox(
-                          widthFactor: 0.44,
-                          heightFactor: 0.44,
-                          child: AnimatedBuilder(
-                            animation: _clock,
-                            child: Image.asset(
-                              'assets/image/${night ? "moon" : "sun"}.png',
-                              excludeFromSemantics: true,
-                            ),
-                            builder:
-                                (_, child) => Transform.rotate(
-                                  angle:
-                                      math.sin(_clock.value * 2 * math.pi) *
-                                      (night ? 0.1 : 0.32),
-                                  child: child,
-                                ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (widget.progress != null)
-                    Positioned.fill(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: AnimatedBuilder(
-                          animation: widget.progress!,
-                          builder:
-                              (_, __) => CircularProgressIndicator(
-                                value: widget.progress!.value,
-                                strokeWidth: 7,
-                                strokeCap: StrokeCap.round,
-                                backgroundColor: Colors.white30,
-                                color: const Color(0xffffdf71),
-                              ),
-                        ),
-                      ),
-                    ),
-                  Positioned.fill(
-                    child: AnimatedSwitcher(
-                      duration:
-                          MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 350),
-                      transitionBuilder:
-                          (child, animation) => FadeTransition(
-                            opacity: animation,
-                            child: ScaleTransition(
-                              scale: Tween(begin: 0.83, end: 1.0).animate(
-                                CurvedAnimation(
-                                  parent: animation,
-                                  curve: Curves.easeOutBack,
-                                ),
-                              ),
-                              child: child,
-                            ),
-                          ),
-                      child: AnimatedBuilder(
-                        key: ValueKey((action, face)),
-                        animation: _clock,
-                        child: CustomPaint(
-                          foregroundPainter:
-                              guide ? _Tools(_clock, action) : null,
-                          child: Center(
-                            child:
-                                image == null
-                                    ? null
-                                    : FractionallySizedBox(
-                                      widthFactor:
-                                          guide
-                                              ? 0.72
-                                              : widget.done
-                                              ? 1
-                                              : 0.84,
-                                      heightFactor:
-                                          guide
-                                              ? 0.72
-                                              : widget.done
-                                              ? 1
-                                              : 0.84,
-                                      child:
-                                          face != null
-                                              ? ToothFace(
-                                                status: face,
-                                                clock: _clock,
-                                              )
-                                              : Image.asset(
-                                                'assets/image/$image.png',
-                                                fit: BoxFit.contain,
-                                                excludeFromSemantics: true,
-                                              ),
+          child:
+              action != null && action.showsMouth && widget.progress != null
+                  ? MouthDemo(
+                    action: action,
+                    progress: widget.progress!,
+                    seconds: widget.stepSeconds,
+                  )
+                  : Center(
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          if (!guide)
+                            Positioned.fill(
+                              child: FractionalTranslation(
+                                translation: const Offset(0.46, -0.24),
+                                child: FractionallySizedBox(
+                                  widthFactor: 0.44,
+                                  heightFactor: 0.44,
+                                  child: AnimatedBuilder(
+                                    animation: _clock,
+                                    child: Image.asset(
+                                      'assets/image/${night ? "moon" : "sun"}.png',
+                                      excludeFromSemantics: true,
                                     ),
+                                    builder:
+                                        (_, child) => Transform.rotate(
+                                          angle:
+                                              math.sin(
+                                                _clock.value * 2 * math.pi,
+                                              ) *
+                                              (night ? 0.1 : 0.32),
+                                          child: child,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (widget.progress != null)
+                            Positioned.fill(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: AnimatedBuilder(
+                                  animation: widget.progress!,
+                                  builder:
+                                      (_, __) => CircularProgressIndicator(
+                                        value: widget.progress!.value,
+                                        strokeWidth: 7,
+                                        strokeCap: StrokeCap.round,
+                                        backgroundColor: Colors.white30,
+                                        color: const Color(0xffffdf71),
+                                      ),
+                                ),
+                              ),
+                            ),
+                          Positioned.fill(
+                            child: AnimatedSwitcher(
+                              duration:
+                                  MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 350),
+                              transitionBuilder:
+                                  (child, animation) => FadeTransition(
+                                    opacity: animation,
+                                    child: ScaleTransition(
+                                      scale: Tween(
+                                        begin: 0.83,
+                                        end: 1.0,
+                                      ).animate(
+                                        CurvedAnimation(
+                                          parent: animation,
+                                          curve: Curves.easeOutBack,
+                                        ),
+                                      ),
+                                      child: child,
+                                    ),
+                                  ),
+                              child: AnimatedBuilder(
+                                key: ValueKey((action, face)),
+                                animation: _clock,
+                                child: CustomPaint(
+                                  foregroundPainter:
+                                      guide ? _Tools(_clock, action) : null,
+                                  child: Center(
+                                    child:
+                                        image == null
+                                            ? null
+                                            : FractionallySizedBox(
+                                              widthFactor:
+                                                  guide
+                                                      ? 0.72
+                                                      : widget.done
+                                                      ? 1
+                                                      : 0.84,
+                                              heightFactor:
+                                                  guide
+                                                      ? 0.72
+                                                      : widget.done
+                                                      ? 1
+                                                      : 0.84,
+                                              child:
+                                                  face != null
+                                                      ? ToothFace(
+                                                        status: face,
+                                                        clock: _clock,
+                                                      )
+                                                      : Image.asset(
+                                                        'assets/image/$image.png',
+                                                        fit: BoxFit.contain,
+                                                        excludeFromSemantics:
+                                                            true,
+                                                      ),
+                                            ),
+                                  ),
+                                ),
+                                builder: (_, child) {
+                                  final phase = 2 * math.pi * _clock.value;
+                                  return FractionalTranslation(
+                                    translation: Offset(
+                                      0,
+                                      -0.025 - 0.027 * math.sin(phase * 2),
+                                    ),
+                                    child: Transform.rotate(
+                                      angle: 0.052 * math.sin(phase),
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
                           ),
-                        ),
-                        builder: (_, child) {
-                          final phase = 2 * math.pi * _clock.value;
-                          return FractionalTranslation(
-                            translation: Offset(
-                              0,
-                              -0.025 - 0.027 * math.sin(phase * 2),
-                            ),
-                            child: Transform.rotate(
-                              angle: 0.052 * math.sin(phase),
-                              child: child,
-                            ),
-                          );
-                        },
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -335,81 +351,22 @@ class _Tools extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 240);
     final phase = clock.value * math.pi * 2;
-    final stroke = math.sin(phase * 6);
     switch (action) {
       case BrushAction.paste:
         _paste(canvas, phase);
       case BrushAction.rinse:
         _water(canvas, phase);
-      case BrushAction.floss:
-        final y = 144 + 9 * math.sin(phase * 4);
-        canvas.drawPath(
-          Path()
-            ..moveTo(54, 124)
-            ..quadraticBezierTo(120, y + 28, 186, 124),
-          Paint()
-            ..color = const Color(0xff794eb4)
-            ..strokeWidth = 3
-            ..style = PaintingStyle.stroke,
-        );
-        for (final x in [54.0, 186.0]) {
-          canvas.drawCircle(
-            Offset(x, 124),
-            10,
-            Paint()..color = const Color(0xffffa6cc),
-          );
-          canvas.drawCircle(Offset(x, 124), 4, Paint()..color = Colors.white);
-        }
-      case BrushAction.left || BrushAction.right || BrushAction.all:
-        final left =
-            action == BrushAction.left ||
-            action == BrushAction.all && math.cos(phase) < 0;
-        if (left) {
-          canvas.translate(240, 0);
-          canvas.scale(-1, 1);
-        }
-        _brush(
-          canvas,
-          Offset(165 + 6 * stroke, 123 + 6 * math.cos(phase * 6)),
-          0.92,
-          flip: true,
-        );
-      case BrushAction.top:
-        _brush(canvas, Offset(101 + 17 * stroke, 46), 0.08, flip: true);
-      case BrushAction.inside:
-        _brush(
-          canvas,
-          Offset(111 + 13 * stroke, 160 + 4 * math.cos(phase * 6)),
-          0.56,
-        );
-      case BrushAction.tongue:
-        canvas.drawPath(
-          Path()
-            ..moveTo(109, 124)
-            ..quadraticBezierTo(120, 129, 131, 124)
-            ..cubicTo(134, 148, 106, 148, 109, 124),
-          Paint()..color = const Color(0xffed5270),
-        );
-        canvas.drawLine(
-          const Offset(120, 128),
-          const Offset(120, 135),
-          Paint()
-            ..color = const Color(0xffae274d)
-            ..strokeWidth = 1.5,
-        );
-        _brush(canvas, Offset(108, 142 + 7 * math.sin(phase * 4)), 0.88);
-      case BrushAction.night || BrushAction.finish:
+      default:
         break;
     }
     canvas.restore();
   }
 
-  void _brush(Canvas c, Offset center, double angle, {bool flip = false}) {
+  void _brush(Canvas c, Offset center, double angle) {
     c.save();
     c.translate(center.dx, center.dy);
     c.rotate(angle);
     c.scale(0.88);
-    if (flip) c.scale(1, -1);
     final p = Paint();
     for (var i = 0; i < 7; i++) {
       final x = -16.0 + i * 5;

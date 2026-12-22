@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
 import 'dart:math';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
-import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
+import 'package:flutter/material.dart';
 import '../../../service/hive_service.dart';
 import '../../register_screen/register_screen.dart';
+import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});

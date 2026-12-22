@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'brushing_routine.dart';
 import 'widgets/brushing_scene.dart';
+import 'widgets/mouth_demo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';

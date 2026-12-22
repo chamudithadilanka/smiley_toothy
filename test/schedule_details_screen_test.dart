@@ -9,6 +9,7 @@ import 'package:smiley_toothy/models/dental_health_model.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/screens/calender_screen/schedule_details_screen.dart';
 import 'package:smiley_toothy/screens/calender_screen/brushing_routine.dart';
+import 'package:smiley_toothy/screens/calender_screen/widgets/mouth_demo.dart';
 
 ScheduleModel routine({
   String title = 'Morning',
@@ -90,6 +91,63 @@ void main() {
         expect(end, minutes * 60);
       }
     }
+  });
+
+  test('mouth passes cover each surface and clean teeth in brush order', () {
+    final passes = [
+      for (var i = 0; i < 16; i++) MouthPass.at(BrushAction.all, (i + .5) / 16),
+    ];
+    expect(passes.map((p) => p.action).toSet(), {
+      BrushAction.left,
+      BrushAction.right,
+      BrushAction.inside,
+      BrushAction.top,
+    });
+    expect(passes.skip(12).map((p) => (p.lower, p.right)), [
+      (false, false),
+      (false, true),
+      (true, false),
+      (true, true),
+    ]);
+    final midway = MouthPass.at(BrushAction.left, 0.25);
+    expect(midway.remaining(0, 7), 0);
+    expect(midway.remaining(3, 7), inExclusiveRange(0, 1));
+    expect(midway.remaining(4, 7), 1);
+    expect(MouthPass.at(BrushAction.inside, .5).lower, isTrue);
+    expect(MouthPass.at(BrushAction.top, 1).remaining(3, 4), 0);
+  });
+
+  testWidgets('brush contact follows the guide clock, pause and seeking', (
+    tester,
+  ) async {
+    await open(tester, routine());
+    await start(tester);
+    await tap(tester, find.byTooltip('Mute guide'));
+    await tap(tester, find.byTooltip('Next'));
+    await tap(tester, find.byTooltip('Next'));
+    MouthDemo mouth() => tester.widget<MouthDemo>(find.byType(MouthDemo));
+    expect(mouth().action, BrushAction.left);
+    expect(find.text('Upper left'), findsOneWidget);
+    await tap(tester, find.text('Pause'));
+    final position = mouth().progress.value;
+    await tester.pump(const Duration(seconds: 15));
+    expect(mouth().progress.value, position);
+    await tap(tester, find.text('Resume'));
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('Lower left'), findsOneWidget);
+    await tap(tester, find.byTooltip('Next'));
+    expect(find.text('Upper right'), findsOneWidget);
+    for (final action in [
+      BrushAction.inside,
+      BrushAction.top,
+      BrushAction.tongue,
+    ]) {
+      await tap(tester, find.byTooltip('Next'));
+      expect(mouth().action, action);
+      expect(tester.takeException(), isNull);
+    }
+    await tap(tester, find.byTooltip('Next'));
+    expect(find.byType(MouthDemo), findsNothing);
   });
 
   testWidgets('starting brushing opens a full-screen step guide', (
@@ -205,6 +263,12 @@ void main() {
       expect(find.text(tip), findsOneWidget);
       await tap(tester, find.text(localization.t('start_brushing')));
       expect(find.text(tip), findsOneWidget);
+      await tap(tester, find.byTooltip(localization.t('mute_guide')));
+      await tap(tester, find.byTooltip(localization.t('next')));
+      await tap(tester, find.byTooltip(localization.t('next')));
+      expect(find.text(localization.t('guide_upper_left')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text(localization.t('guide_lower_left')), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
@@ -237,6 +301,11 @@ void main() {
         expect(find.text('03:00'), findsOneWidget);
         await start(tester);
         expect(find.text('Step 1 of ${stepCounts[title]}'), findsOneWidget);
+        await tap(tester, find.byTooltip('Mute guide'));
+        await tap(tester, find.byTooltip('Next'));
+        if (title == 'Morning') await tap(tester, find.byTooltip('Next'));
+        expect(find.byType(MouthDemo), findsOneWidget);
+        expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       }
     },
