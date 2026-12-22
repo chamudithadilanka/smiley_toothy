@@ -40,6 +40,9 @@
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
+            android:exported="false" />
         <!-- flutter_local_notifications: re-schedules notifications after device reboot -->
         <receiver
             android:exported="false"

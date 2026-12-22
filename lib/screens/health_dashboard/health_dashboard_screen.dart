@@ -1,779 +1,287 @@
-import 'dart:math';
-import 'package:flutter/material.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
-import 'package:smiley_toothy/service/dental_health_service.dart';
-import 'package:smiley_toothy/models/dental_health_model.dart';
-import 'package:smiley_toothy/screens/health_dashboard/teeth_scanner_screen.dart';
-import 'package:smiley_toothy/screens/health_dashboard/progress_reports_screen.dart';
-import 'package:smiley_toothy/screens/health_dashboard/dentist_reminders_screen.dart';
-import 'package:smiley_toothy/screens/health_dashboard/personalized_plans_screen.dart';
-import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'dart:math' as math;
 
-class HealthDashboardScreen extends StatefulWidget {
+import 'package:flutter/material.dart';
+import '../../l10n/localization_service.dart';
+import '../../service/dental_health_service.dart';
+import '../home_screen/widgets/animated_tooth.dart';
+import 'dentist_reminders_screen.dart';
+import 'health_ui.dart';
+import 'personalized_plans_screen.dart';
+import 'progress_reports_screen.dart';
+import 'teeth_scanner_screen.dart';
+
+class HealthDashboardScreen extends StatelessWidget {
   const HealthDashboardScreen({super.key});
 
   @override
-  State<HealthDashboardScreen> createState() => _HealthDashboardScreenState();
+  Widget build(BuildContext context) => HealthPage(
+    title: 'dental_health',
+    trackRoutine: true,
+    content: (context) {
+      final week = DentalHealthService.report();
+      final today = week.days.last;
+      final plan = DentalHealthService.plan;
+      final total = 2 + plan.index;
+      final done = today.completed(plan);
+      return [
+        Panel(
+          inset: 0,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 12, 12),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 84,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned.fill(
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: done / total),
+                              duration: motion(context, 840),
+                              curve: Curves.easeOutCubic,
+                              builder:
+                                  (_, v, _) => CircularProgressIndicator(
+                                    value: v,
+                                    strokeWidth: 8,
+                                    strokeCap: StrokeCap.round,
+                                    color: done == total ? mint : blue,
+                                    backgroundColor: const Color(0xFFE6EFFF),
+                                  ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: FittedBox(
+                              child: Text(
+                                '${(100 * done / total).round()}%',
+                                style: heading.copyWith(
+                                  fontSize: 24,
+                                  color: done == total ? mint : blue,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(context.tr('today_routine'), style: heading),
+                          Text(
+                            '$done / $total  ·  ${context.tr('${plan.name}_care')}',
+                            style: detail,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (MediaQuery.sizeOf(context).width > 355) const _Buddy(),
+                  ],
+                ),
+              ),
+              const Divider(
+                height: 12,
+                indent: 16,
+                endIndent: 16,
+                color: Color(0xFFE6EEFA),
+              ),
+              RoutineRows(today, plan),
+            ],
+          ),
+        ),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.tr('brushing_activity'),
+                      style: heading,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: context.tr('progress_reports'),
+                    onPressed:
+                        () => openHealthPage(
+                          context,
+                          const ProgressReportsScreen(),
+                        ),
+                    icon: const Icon(Icons.arrow_forward_rounded, color: blue),
+                  ),
+                ],
+              ),
+              Text(
+                '${context.tr('streak_week')}  ·  ${week.sessions} ${context.tr('sessions_label')}',
+                style: detail,
+              ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final day in week.days)
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => showDay(context, day),
+                        child: Column(
+                          children: [
+                            Text(
+                              '${day.sessions}',
+                              style: tileTitle.copyWith(
+                                fontSize: 12,
+                                color: day.sessions > 0 ? blue : muted,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Container(
+                              height: 52,
+                              width: 18,
+                              alignment: Alignment.bottomCenter,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECF2FE),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: TweenAnimationBuilder<double>(
+                                duration: motion(context, 780),
+                                curve: Curves.easeOutCubic,
+                                tween: Tween(
+                                  begin: 0,
+                                  end: 26.0 * day.sessions,
+                                ),
+                                builder:
+                                    (_, h, _) => Container(
+                                      height: h,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(10),
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors:
+                                              day.sessions == 2
+                                                  ? const [
+                                                    Color(0xFF45DFBF),
+                                                    mint,
+                                                  ]
+                                                  : const [
+                                                    Color(0xFF63B5FF),
+                                                    blue,
+                                                  ],
+                                        ),
+                                      ),
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${day.date.day}/${day.date.month}',
+                                style: detail.copyWith(fontSize: 11),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Text(context.tr('more_features'), style: heading),
+        Panel(
+          inset: 0,
+          child: Column(
+            children: [
+              for (final (key, description, icon, color, page) in const [
+                (
+                  'dentist_reminders',
+                  'dentist_reminders_desc',
+                  Icons.calendar_month_rounded,
+                  blue,
+                  DentistRemindersScreen(),
+                ),
+                (
+                  'progress_reports',
+                  'progress_reports_desc',
+                  Icons.insights_rounded,
+                  mint,
+                  ProgressReportsScreen(),
+                ),
+                (
+                  'personalized_plans',
+                  'personalized_plans_desc',
+                  Icons.fact_check_rounded,
+                  purple,
+                  PersonalizedPlansScreen(),
+                ),
+                (
+                  'ai_teeth_scanner',
+                  'scan_teeth_desc',
+                  Icons.photo_camera_rounded,
+                  amber,
+                  TeethScannerScreen(),
+                ),
+              ])
+                HealthRow(
+                  icon,
+                  color,
+                  context.tr(key),
+                  subtitle: context.tr(description),
+                  onTap: () => openHealthPage(context, page),
+                ),
+            ],
+          ),
+        ),
+      ];
+    },
+  );
 }
 
-class _HealthDashboardScreenState extends State<HealthDashboardScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _scoreController;
-  late Animation<double> _scoreAnimation;
-  late AnimationController _pulseController;
-
-  DentalHealthProfile? _profile;
-  Map<String, dynamic>? _weeklySummary;
-  List<Map<String, dynamic>> _chartData = [];
-
+class _Buddy extends StatefulWidget {
+  const _Buddy();
   @override
-  void initState() {
-    super.initState();
-    _loadData();
+  State<_Buddy> createState() => _BuddyState();
+}
 
-    _scoreController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    );
-
-    _scoreAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _scoreController, curve: Curves.easeOutCubic),
-    );
-
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
-
-    _scoreController.forward();
-  }
-
-  void _loadData() {
-    final history = DentalHealthService.getHealthHistory(days: 7);
-    final now = DateTime.now();
-
-    // Pre-compute chart data to avoid firstWhere in build()
-    final chartData = List.generate(7, (i) {
-      final date = now.subtract(Duration(days: 6 - i));
-      final dateKey = _dateKey(date);
-      final record = history.firstWhere(
-        (r) => r.dateKey == dateKey,
-        orElse: () => DentalHealthRecord(dateKey: dateKey),
-      );
-      return {
-        'score': record.healthScore,
-        'day': _getDayLabel(date),
-        'isToday': i == 6,
-      };
-    });
-
-    setState(() {
-      _profile = DentalHealthService.getProfile();
-      _weeklySummary = DentalHealthService.getWeeklySummary();
-      _chartData = chartData;
-    });
+class _BuddyState extends State<_Buddy> with SingleTickerProviderStateMixin {
+  late final clock = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 8),
+  );
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      clock.reset();
+    } else if (!clock.isAnimating) {
+      clock.repeat();
+    }
   }
 
   @override
   void dispose() {
-    _scoreController.dispose();
-    _pulseController.dispose();
+    clock.dispose();
     super.dispose();
   }
 
-  Color _getScoreColor(double score) {
-    if (score >= 75) return Colors.green;
-    if (score >= 50) return Colors.orange;
-    return Colors.red;
-  }
-
-  String _getScoreLabel(double score) {
-    if (score >= 90) return 'Excellent';
-    if (score >= 75) return 'Very Good';
-    if (score >= 60) return 'Good';
-    if (score >= 40) return 'Fair';
-    return 'Needs Improvement';
-  }
-
-  String _getRiskEmoji(String risk) {
-    switch (risk) {
-      case 'low':
-        return '😊';
-      case 'medium':
-        return '😐';
-      case 'high':
-        return '😟';
-      default:
-        return '🤔';
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final sw = MediaQuery.of(context).size.width;
-    final sh = MediaQuery.of(context).size.height;
-    final profile = _profile;
-    final summary = _weeklySummary;
-
-    if (profile == null || summary == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            colors: [
-              kMainBackgroundBlueNormal,
-              kMainBackgroundBlueDark,
-              kMainBackgroundBlueDark,
-            ],
-            radius: 1.2,
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 72,
+    child: AnimatedBuilder(
+      animation: clock,
+      builder:
+          (_, child) => Transform.translate(
+            offset: Offset(0, 3 * math.sin(clock.value * math.pi * 4)),
+            child: child,
           ),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.symmetric(
-              horizontal: sw * 0.05,
-              vertical: sh * 0.02,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header
-                _buildHeader(sw, sh),
-                SizedBox(height: sh * 0.03),
-
-                // Health Score Circle
-                _buildHealthScoreCircle(sw, sh, profile),
-                SizedBox(height: sh * 0.03),
-
-                // Risk Level & Streak
-                _buildRiskAndStreak(sw, sh, profile, summary),
-                SizedBox(height: sh * 0.03),
-
-                // Category Scores
-                _buildCategoryScores(sw, sh, profile),
-                SizedBox(height: sh * 0.03),
-
-                // Weekly Chart
-                _buildWeeklyChart(sw, sh),
-                SizedBox(height: sh * 0.03),
-
-                // Recommendations
-                _buildRecommendations(sw, sh, profile),
-                SizedBox(height: sh * 0.03),
-
-                // Coming Soon
-                _buildComingSoon(sw, sh),
-                SizedBox(height: sh * 0.04),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(double sw, double sh) {
-    return AnimateOnOpen(
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              padding: EdgeInsets.all(sw * 0.02),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.arrow_back_rounded,
-                color: Colors.white,
-                size: sw * 0.06,
-              ),
-            ),
-          ),
-          SizedBox(width: sw * 0.04),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  localization.t('dental_health'),
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: sw * 0.06,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  localization.t('ai_analysis'),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.6),
-                    fontSize: sw * 0.035,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: sw * 0.03,
-              vertical: sh * 0.008,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.auto_awesome,
-                  color: kMainLoadingIndicatorYellowdark,
-                  size: sw * 0.04,
-                ),
-                SizedBox(width: sw * 0.01),
-                Text(
-                  localization.t('ai_analysis'),
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: sw * 0.03,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHealthScoreCircle(double sw, double sh, DentalHealthProfile profile) {
-    return AnimateOnOpen(
-      delay: const Duration(milliseconds: 200),
-      child: Center(
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_scoreAnimation, _pulseController]),
-          builder: (context, child) {
-            final score = profile.overallScore * _scoreAnimation.value;
-            final color = _getScoreColor(score);
-            final pulse = 1.0 + (_pulseController.value * 0.02);
-
-            return Transform.scale(
-              scale: pulse,
-              child: Container(
-                width: sw * 0.45,
-                height: sw * 0.45,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      color.withValues(alpha: 0.3),
-                      color.withValues(alpha: 0.1),
-                    ],
-                  ),
-                  border: Border.all(
-                    color: color,
-                    width: 4,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.4),
-                      blurRadius: 30,
-                      spreadRadius: 5,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${score.toInt()}',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: sw * 0.12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      _getScoreLabel(score),
-                      style: TextStyle(
-                        color: color,
-                        fontSize: sw * 0.035,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: sh * 0.005),
-                    Text(
-                      localization.t('health_score'),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.6),
-                        fontSize: sw * 0.028,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRiskAndStreak(
-    double sw,
-    double sh,
-    DentalHealthProfile profile,
-    Map<String, dynamic> summary,
-  ) {
-    return AnimateOnOpen(
-      delay: const Duration(milliseconds: 400),
-      child: Row(
-        children: [
-          // Risk Level
-          Expanded(
-            child: Container(
-              padding: EdgeInsets.all(sw * 0.04),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.15),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        _getRiskEmoji(profile.riskLevel),
-                        style: TextStyle(fontSize: sw * 0.06),
-                      ),
-                      SizedBox(width: sw * 0.02),
-                      Text(
-                        localization.t('risk_level'),
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
-                          fontSize: sw * 0.03,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: sh * 0.01),
-                  Text(
-                    profile.riskLevel.toUpperCase(),
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: sw * 0.045,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SizedBox(width: sw * 0.03),
-          // Streak
-          Expanded(
-            child: Container(
-              padding: EdgeInsets.all(sw * 0.04),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.15),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        '🔥',
-                        style: TextStyle(fontSize: sw * 0.06),
-                      ),
-                      SizedBox(width: sw * 0.02),
-                      Text(
-                        localization.t('streak'),
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
-                          fontSize: sw * 0.03,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: sh * 0.01),
-                  Text(
-                    '${summary['streak']} Days',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: sw * 0.045,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCategoryScores(double sw, double sh, DentalHealthProfile profile) {
-    final categories = [
-      {'name': 'Brushing', 'score': profile.categoryScores['brushing_frequency'] ?? 0, 'icon': '🪥'},
-      {'name': 'Duration', 'score': profile.categoryScores['duration_quality'] ?? 0, 'icon': '⏱️'},
-      {'name': 'Flossing', 'score': profile.categoryScores['flossing_habit'] ?? 0, 'icon': '🧵'},
-      {'name': 'Consistency', 'score': profile.categoryScores['consistency'] ?? 0, 'icon': '📅'},
-    ];
-
-    return AnimateOnOpen(
-      delay: const Duration(milliseconds: 600),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            localization.t('category_scores'),
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: sw * 0.045,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: sh * 0.015),
-          ...categories.map((cat) => _buildCategoryBar(
-            sw,
-            cat['name'] as String,
-            cat['score'] as double,
-            cat['icon'] as String,
-          )),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCategoryBar(double sw, String name, double score, String icon) {
-    final color = _getScoreColor(score);
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: sw * 0.03),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(icon, style: TextStyle(fontSize: sw * 0.04)),
-              SizedBox(width: sw * 0.02),
-              Text(
-                name,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: sw * 0.035,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${score.toInt()}%',
-                style: TextStyle(
-                  color: color,
-                  fontSize: sw * 0.035,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: sw * 0.015),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: score / 100,
-              minHeight: 8,
-              backgroundColor: Colors.white.withValues(alpha: 0.15),
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWeeklyChart(double sw, double sh) {
-    return AnimateOnOpen(
-      delay: const Duration(milliseconds: 800),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            localization.t('weekly_trend'),
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: sw * 0.045,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: sh * 0.015),
-          Container(
-            padding: EdgeInsets.all(sw * 0.04),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.15),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: _chartData.map((data) {
-                final score = data['score'] as double;
-                final day = data['day'] as String;
-                final isToday = data['isToday'] as bool;
-                final height = (score / 100) * (sh * 0.12);
-                final color = _getScoreColor(score);
-
-                return Column(
-                  children: [
-                    Container(
-                      width: sw * 0.08,
-                      height: max(height, 4),
-                      decoration: BoxDecoration(
-                        color: isToday
-                            ? color
-                            : color.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    SizedBox(height: sw * 0.015),
-                    Text(
-                      day,
-                      style: TextStyle(
-                        color: isToday
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.5),
-                        fontSize: sw * 0.025,
-                        fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                      ),
-                    ),
-                  ],
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRecommendations(double sw, double sh, DentalHealthProfile profile) {
-    return AnimateOnOpen(
-      delay: const Duration(milliseconds: 1000),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.lightbulb_rounded,
-                color: kMainLoadingIndicatorYellowdark,
-                size: sw * 0.05,
-              ),
-              SizedBox(width: sw * 0.02),
-              Text(
-                localization.t('ai_recommendations'),
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: sw * 0.045,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: sh * 0.015),
-          ...profile.topRecommendations.map((rec) => Container(
-            margin: EdgeInsets.only(bottom: sw * 0.025),
-            padding: EdgeInsets.all(sw * 0.04),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    rec,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      fontSize: sw * 0.035,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          )),
-        ],
-      ),
-    );
-  }
-
-  String _getDayLabel(DateTime date) {
-    final days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-    return days[date.weekday % 7];
-  }
-
-  String _dateKey(DateTime date) {
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-  }
-
-  Widget _buildComingSoon(double sw, double sh) {
-    final features = [
-      {
-        'icon': Icons.camera_alt_rounded,
-        'title': localization.t('ai_teeth_scanner'),
-        'description': localization.t('scan_teeth_desc'),
-        'color': Colors.purple,
-        'screen': const TeethScannerScreen(),
-      },
-      {
-        'icon': Icons.analytics_rounded,
-        'title': localization.t('progress_reports'),
-        'description': localization.t('progress_reports_desc'),
-        'color': Colors.blue,
-        'screen': const ProgressReportsScreen(),
-      },
-      {
-        'icon': Icons.calendar_month_rounded,
-        'title': localization.t('dentist_reminders'),
-        'description': localization.t('dentist_reminders_desc'),
-        'color': Colors.teal,
-        'screen': const DentistRemindersScreen(),
-      },
-      {
-        'icon': Icons.psychology_rounded,
-        'title': localization.t('personalized_plans'),
-        'description': localization.t('personalized_plans_desc'),
-        'color': Colors.orange,
-        'screen': const PersonalizedPlansScreen(),
-      },
-    ];
-
-    return AnimateOnOpen(
-      delay: const Duration(milliseconds: 1200),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            localization.t('more_features'),
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: sw * 0.045,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: sh * 0.015),
-          ...features.map((feature) => GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => feature['screen'] as Widget,
-                ),
-              );
-            },
-            child: _buildComingSoonCard(
-              sw,
-              sh,
-              feature['icon'] as IconData,
-              feature['title'] as String,
-              feature['description'] as String,
-              feature['color'] as Color,
-            ),
-          )),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildComingSoonCard(
-    double sw,
-    double sh,
-    IconData icon,
-    String title,
-    String description,
-    Color color,
-  ) {
-    return Container(
-      margin: EdgeInsets.only(bottom: sw * 0.025),
-      padding: EdgeInsets.all(sw * 0.04),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: color.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              icon,
-              color: color,
-              size: 22,
-            ),
-          ),
-          SizedBox(width: sw * 0.035),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: sw * 0.038,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: sh * 0.003),
-                Text(
-                  description,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.5),
-                    fontSize: sw * 0.028,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            Icons.arrow_forward_ios_rounded,
-            color: Colors.white.withValues(alpha: 0.4),
-            size: 16,
-          ),
-        ],
-      ),
-    );
-  }
+      child: ToothFace(status: ToothStatus.happy, clock: clock),
+    ),
+  );
 }

@@ -11,10 +11,14 @@ import 'package:smiley_toothy/screens/loading_screen/bloc_loading_screen/loading
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await HivService.init();
-  await Notifications.init();
   localization.init();
+  await Notifications.init();
   if (HivService.isRegistered()) {
-    await Notifications.scheduleDailyReminders();
+    try {
+      await Notifications.scheduleDailyReminders();
+    } catch (error) {
+      debugPrint('Could not refresh reminders at startup: $error');
+    }
   }
   runApp(
     MultiBlocProvider(

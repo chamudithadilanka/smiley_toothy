@@ -20,8 +20,10 @@ class ScheduleDetailsScreen extends StatefulWidget {
     super.key,
     required this.schedule,
     this.onChanged,
+    this.openTimePicker = false,
   });
   final ScheduleModel schedule;
+  final bool openTimePicker;
   final VoidCallback? onChanged;
 
   @override
@@ -61,6 +63,11 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.openTimePicker) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _changeTime();
+      });
+    }
     _refresh = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!_inGuide && !_done) setState(() {});
     });
@@ -104,10 +111,18 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
         return false;
       }
       if (_morning || _night) {
-        DentalHealthService.recordBrushing(
-          isMorning: _morning,
-          durationSeconds: elapsed,
-        );
+        try {
+          await DentalHealthService.recordBrushing(
+            dateKey: schedule.dateKey,
+            isMorning: _morning,
+            durationSeconds: elapsed,
+          );
+        } catch (_) {
+          // Completion is already saved. Keep the session counted without
+          // inventing a duration or prompting the user to brush again.
+          _message(localization.t('duration_save_failed'));
+        }
+        await Notifications.finishRoutine(schedule);
       }
     }
     if (mounted) {
@@ -129,9 +144,11 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
     final picked = await showTimePicker(
       context: context,
       initialTime: _time ?? TimeOfDay.now(),
-      helpText: localization.t('change_time'),
+      helpText: widget.openTimePicker
+          ? '${localization.t('reschedule')} · ${localization.t(_night ? 'night_routine' : 'morning_routine')}'
+          : localization.t('change_time'),
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || !mounted || _done) return;
     if ((_morning && (picked.hour < 5 || picked.hour > 11)) ||
         (_night && picked.hour < 18)) {
       _message(
@@ -139,7 +156,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
       );
       return;
     }
-    if (_day < 0 || (_day == 0 && picked.compareTo(TimeOfDay.now()) < 0)) {
+    if (_day < 0 || (_day == 0 && picked.compareTo(TimeOfDay.now()) <= 0)) {
       _message(localization.t('later_time'));
       return;
     }
@@ -163,6 +180,9 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
     if (schedule.isInBox && (_morning || _night)) {
       try {
         await Notifications.scheduleDailyReminders();
+        if (widget.openTimePicker) {
+          _message('${localization.t('done')} · ${schedule.time}');
+        }
       } catch (_) {
         _message(localization.t('reminder_failed'));
       }

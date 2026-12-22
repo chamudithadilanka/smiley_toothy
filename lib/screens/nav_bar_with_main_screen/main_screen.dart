@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../notifications/reminder_action.dart';
+import '../../notifications/reminder_navigation.dart';
 import 'package:flutter/services.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/screens/calender_screen/calender_screen.dart';
@@ -60,6 +62,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
 
   @override
   void dispose() {
+    ReminderAction.pending.removeListener(_onNotification);
     _transition.dispose();
     super.dispose();
   }
@@ -94,9 +97,28 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
   @override
   void initState() {
     super.initState();
+    ReminderAction.pending.addListener(_onNotification);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkMissedSchedules();
+      if (!mounted) return;
+      if (ReminderAction.pending.value == null) {
+        _checkMissedSchedules();
+      } else {
+        _openPending();
+      }
     });
+  }
+
+  void _onNotification() {
+    if (ReminderAction.pending.value == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPending());
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _openPending() {
+    final action = ReminderAction.pending.value;
+    if (!mounted || action == null) return;
+    ReminderAction.pending.value = null;
+    if (HivService.isRegistered()) openReminder(context, action);
   }
 
   void _checkMissedSchedules() {

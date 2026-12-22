@@ -147,13 +147,6 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
     HivService.updateSchedule(widget.schedule);
     Notifications.scheduleDailyReminders();
     AppUtils.playSound(AppConstants.soundCompleted);
-    Notifications.showImmediateNotification(
-      id: _isMorning ? 9001 : 9002,
-      title: '🎉 ${_isMorning ? "Morning" : "Night"} Brushing Completed!',
-      body: 'Great job keeping your teeth clean! 🦷',
-      notificationId:
-          'completed_${widget.schedule.title.toLowerCase()}_${widget.schedule.dateKey}',
-    );
     widget.onChanged?.call();
     if (mounted) setState(() {});
     showDialog(

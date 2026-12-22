@@ -226,6 +226,9 @@ class HivService {
     );
   }
 
+  static Future<void> replaceNotifications(List<Map<String, dynamic>> items) =>
+      _settings.put(_notificationKey, items);
+
   static void saveNotification({
     required String title,
     required String body,

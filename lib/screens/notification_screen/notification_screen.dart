@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
-import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
+import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
+import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
 import 'package:smiley_toothy/screens/catch_up_screen/catch_up_screen.dart';
-import 'package:smiley_toothy/service/hive_service.dart';
 
 Future<void> notificationDialog(BuildContext context) {
   return showDialog(
