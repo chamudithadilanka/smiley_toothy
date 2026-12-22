@@ -1,84 +1,131 @@
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+class DailyStreak {
+  const DailyStreak({
+    required this.count,
+    required this.points,
+    required this.lastCheckIn,
+    required this.today,
+    required this.recentDays,
+    required this.todayReward,
+  });
+
+  final int count;
+  final int points;
+  final DateTime? lastCheckIn;
+  // UTC midnight is a label for a local calendar date, not a check-in instant.
+  final DateTime today;
+  final Set<DateTime> recentDays;
+  final int todayReward;
+
+  bool get checkedIn => recentDays.contains(today);
+}
+
 class DailyCheckInService {
-  static const String _strikeCountKey = 'strikeCount';
-  static const String _lastCheckInKey = 'lastCheckInDate';
-  static const String _totalRewardsKey = 'totalRewards';
-  static const String _settingsBox = 'settingsBox';
+  static const _count = 'strikeCount';
+  static const _last = 'lastCheckInDate';
+  static const _points = 'totalRewards';
+  static const _recent = 'recentCheckInDays';
+  static const _award = 'lastCheckInReward';
+  static Box get _settings => Hive.box('settingsBox');
+  static Listenable get changes => _settings.listenable(
+    keys: const [_count, _last, _points, _recent, _award],
+  );
 
-  static Box get _settings => Hive.box(_settingsBox);
+  // Only the highest applicable reward is paid on a given day.
+  static const rewards = {1: 10, 3: 20, 7: 50, 30: 200};
 
-  static int getStrikeCount() {
-    return _settings.get(_strikeCountKey, defaultValue: 0) as int;
+  static int rewardFor(int days) {
+    if (days <= 0) return 0;
+    return rewards.entries.where((entry) => days % entry.key == 0).last.value;
   }
+
+  static DateTime _day(DateTime local) =>
+      DateTime.utc(local.year, local.month, local.day);
 
   static DateTime? getLastCheckInDate() {
-    final val = _settings.get(_lastCheckInKey);
-    if (val == null) return null;
-    return DateTime.tryParse(val as String);
+    final value = _settings.get(_last);
+    if (value is DateTime) return value.toLocal();
+    return value is String ? DateTime.tryParse(value)?.toLocal() : null;
   }
 
-  static int getTotalRewards() {
-    return _settings.get(_totalRewardsKey, defaultValue: 0) as int;
+  static int _number(String key) {
+    final value = _settings.get(key);
+    return value is int && value > 0 ? value : 0;
   }
 
-  static bool hasCheckedInToday() {
-    final lastCheckIn = getLastCheckInDate();
-    if (lastCheckIn == null) return false;
+  static int getTotalRewards() => _number(_points);
 
-    final now = DateTime.now();
-    return lastCheckIn.year == now.year &&
-        lastCheckIn.month == now.month &&
-        lastCheckIn.day == now.day;
+  static int getStrikeCount({DateTime? now}) {
+    final last = getLastCheckInDate();
+    if (last == null) return 0;
+    final gap = _day(now ?? DateTime.now()).difference(_day(last)).inDays;
+    if (gap > 1) return 0;
+    // A valid date still proves one check-in if a legacy count is absent.
+    final count = _number(_count);
+    return count == 0 ? 1 : count;
   }
 
-  static void performDailyCheckIn() {
-    if (hasCheckedInToday()) return;
+  static bool hasCheckedInToday({DateTime? now}) {
+    final last = getLastCheckInDate();
+    return last != null && _day(last) == _day(now ?? DateTime.now());
+  }
 
-    final lastCheckIn = getLastCheckInDate();
-    final now = DateTime.now();
-
-    int currentStrikes = getStrikeCount();
-    int rewards = getTotalRewards();
-
-    // Check if it's a consecutive day
-    if (lastCheckIn != null) {
-      final difference = now.difference(lastCheckIn).inDays;
-      if (difference == 1) {
-        // Consecutive day - increase strike
-        currentStrikes++;
-      } else if (difference > 1) {
-        // Missed days - reset strike
-        currentStrikes = 1;
+  static DailyStreak read({DateTime? now}) {
+    final local = now ?? DateTime.now();
+    final today = _day(local);
+    final last = getLastCheckInDate();
+    final stored = _settings.get(_recent);
+    final days = <DateTime>{};
+    if (stored is List) {
+      for (final stamp in stored.whereType<int>()) {
+        days.add(DateTime.fromMillisecondsSinceEpoch(stamp, isUtc: true));
       }
-    } else {
-      // First check-in
-      currentStrikes = 1;
     }
-
-    // Award rewards based on strikes
-    rewards += _getRewardForStreak(currentStrikes);
-
-    // Save data
-    _settings.put(_strikeCountKey, currentStrikes);
-    _settings.put(_lastCheckInKey, now.toIso8601String());
-    _settings.put(_totalRewardsKey, rewards);
+    // Older installations only have the end date and consecutive count.
+    if (last != null && stored is! List) {
+      final end = _day(last);
+      final known = _number(_count).clamp(1, 7);
+      for (var i = 0; i < known; i++) {
+        days.add(end.subtract(Duration(days: i)));
+      }
+    }
+    days.removeWhere(
+      (day) => day.isAfter(today) || today.difference(day).inDays >= 7,
+    );
+    return DailyStreak(
+      count: getStrikeCount(now: local),
+      points: getTotalRewards(),
+      today: today,
+      recentDays: days,
+      lastCheckIn: last,
+      todayReward: hasCheckedInToday(now: local) ? _number(_award) : 0,
+    );
   }
 
-  static int _getRewardForStreak(int streak) {
-    if (streak % 7 == 0) return 50; // Weekly bonus
-    if (streak % 3 == 0) return 20; // 3-day bonus
-    return 10; // Daily reward
+  /// Returns the newly awarded points. Reopening or moving the clock back
+  /// must never award the same calendar day twice.
+  static Future<int> performDailyCheckIn({DateTime? now}) async {
+    final local = now ?? DateTime.now();
+    final last = getLastCheckInDate();
+    if (last != null && !_day(local).isAfter(_day(last))) return 0;
+    final previous = read(now: local);
+    final count = previous.count + 1;
+    final reward = rewardFor(count);
+    final dates = {...previous.recentDays, previous.today};
+
+    // Hive updates its in-memory values together before the first await.
+    await _settings.putAll({
+      _count: count,
+      _last: local.toIso8601String(),
+      _points: previous.points + reward,
+      _award: reward,
+      _recent: dates.map((day) => day.millisecondsSinceEpoch).toList(),
+    });
+    return reward;
   }
 
-  static String getRewardMessage(int streak) {
-    if (streak % 7 == 0) return '🎉 Weekly Bonus! +50 Points';
-    if (streak % 3 == 0) return '🌟 3-Day Streak! +20 Points';
-    return '✨ Daily Check-in! +10 Points';
-  }
-
-  static void resetStreak() {
-    _settings.put(_strikeCountKey, 0);
-    _settings.delete(_lastCheckInKey);
-  }
+  static Future<void> resetStreak() =>
+      _settings.deleteAll([_count, _last, _recent, _award]);
 }

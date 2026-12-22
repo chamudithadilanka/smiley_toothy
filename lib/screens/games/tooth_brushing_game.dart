@@ -128,12 +128,17 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
                         size: sw * 0.08,
                       ),
                     ),
-                    Text(
-                      '7-Day Strike Reward!',
-                      style: TextStyle(
-                        color: kMainLoadingWhitContainerColor,
-                        fontSize: sw * 0.06,
-                        fontWeight: FontWeight.bold,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '7-Day Streak Reward!',
+                          style: TextStyle(
+                            color: kMainLoadingWhitContainerColor,
+                            fontSize: sw * 0.06,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                     SizedBox(width: sw * 0.08),

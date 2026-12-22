@@ -192,12 +192,17 @@ class _ToothFlightGameState extends State<ToothFlightGame>
                         size: sw * 0.08,
                       ),
                     ),
-                    Text(
-                      '30-Day Teeth Cleaner!',
-                      style: TextStyle(
-                        color: kMainLoadingWhitContainerColor,
-                        fontSize: sw * 0.06,
-                        fontWeight: FontWeight.bold,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '30-Day Teeth Cleaner!',
+                          style: TextStyle(
+                            color: kMainLoadingWhitContainerColor,
+                            fontSize: sw * 0.06,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                     SizedBox(width: sw * 0.08),
@@ -490,7 +495,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
                   ),
                 ),
               );
-            }).toList(),
+            }),
             // Tooth emoji and progress
             Center(
               child: Column(

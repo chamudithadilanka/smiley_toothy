@@ -1,11 +1,12 @@
-import 'dart:math';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/core/utils/app_utils.dart';
-import 'package:smiley_toothy/l10n/localization_service.dart';
-import 'package:smiley_toothy/service/daily_checkin_service.dart';
-import 'package:smiley_toothy/screens/daily_strike_screen/daily_strike_screen.dart';
-import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
+import '../../../core/utils/app_utils.dart';
+import '../../../l10n/localization_service.dart';
+import '../../../service/daily_checkin_service.dart';
+import '../../daily_strike_screen/daily_streak_builder.dart';
+import '../../daily_strike_screen/daily_strike_screen.dart';
+import '../../daily_strike_screen/streak_flame.dart';
 
 class DailyStrikeWidget extends StatefulWidget {
   const DailyStrikeWidget({super.key});
@@ -14,280 +15,203 @@ class DailyStrikeWidget extends StatefulWidget {
   State<DailyStrikeWidget> createState() => _DailyStrikeWidgetState();
 }
 
-class _DailyStrikeWidgetState extends State<DailyStrikeWidget>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-  bool _showRewardPopup = false;
-  String _rewardMessage = '';
+class _DailyStrikeWidgetState extends State<DailyStrikeWidget> {
+  Timer? _message;
+  int? _reward;
 
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
+  void _celebrate(int points) {
+    _message?.cancel();
+    setState(() => _reward = points);
+    _message = Timer(
+      const Duration(seconds: 2),
+      () => setState(() => _reward = null),
     );
-
-    // Delay check to after first frame to avoid setState during build
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _checkDailyCheckIn();
-      }
-    });
+    AppUtils.playSound('assets/sounds/success.mp3');
   }
 
   @override
   void dispose() {
-    _animationController.dispose();
+    _message?.cancel();
     super.dispose();
   }
 
-  void _checkDailyCheckIn() {
-    if (!DailyCheckInService.hasCheckedInToday()) {
-      DailyCheckInService.performDailyCheckIn();
-      setState(() {
-        _showRewardPopup = true;
-        _rewardMessage =
-            DailyCheckInService.getRewardMessage(DailyCheckInService.getStrikeCount());
-      });
-      _animationController.forward();
-      AppUtils.playSound('assets/sounds/success.mp3');
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final strikeCount = DailyCheckInService.getStrikeCount();
-    final totalRewards = DailyCheckInService.getTotalRewards();
-    final size = MediaQuery.of(context).size;
-    final sw = size.width;
-    final sh = size.height;
+  Widget build(BuildContext context) =>
+      DailyStreakBuilder(onReward: _celebrate, builder: _card);
 
-    // Calculate progress (max 30 days for full circle)
-    final progress = (strikeCount / 30).clamp(0.0, 1.0);
+  Widget _card(
+    BuildContext context,
+    DailyStreak data,
+    Animation<double> clock,
+  ) {
+    final size = MediaQuery.sizeOf(context);
+    final width = size.width;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final points = context
+        .tr('streak_reward')
+        .replaceAll('{n}', '${data.points}');
+    final label = context.tr('daily_strike');
+    final duration =
+        reduced ? Duration.zero : const Duration(milliseconds: 320);
+    const gold = Color(0xFFFFE278);
+    void open() => openStreakPage(context, const DailyStrikeScreen());
 
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          PremiumPageRoute(page: const DailyStrikeScreen()),
-        );
-      },
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: sw * 0.36,
-            padding: EdgeInsets.symmetric(
-              horizontal: sw * 0.025,
-              vertical: sh * 0.014,
-            ),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                     const Color.fromARGB(255, 194, 206, 250).withValues(alpha: 0.4),
-                                        Colors.blue.withValues(alpha: 0.3),
-                  Colors.white.withValues(alpha: 0.08),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.25),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Circular progress with fire icon
-                SizedBox(
-                  width: sw * 0.16,
-                  height: sw * 0.16,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Background circle
-                      Container(
-                        width: sw * 0.16,
-                        height: sw * 0.16,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.08),
-                        ),
-                      ),
-                      // Progress circle
-                      CustomPaint(
-                        size: Size(sw * 0.16, sw * 0.16),
-                        painter: _CircularProgressPainter(
-                          progress: progress,
-                          color: kMainLoadingIndicatorYellowdark,
-                          backgroundColor: Colors.white.withValues(alpha: 0.15),
-                          strokeWidth: 5,
-                        ),
-                      ),
-                      // Fire icon
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '🔥',
-                            style: TextStyle(fontSize: sw * 0.045),
-                          ),
-                          Text(
-                            '$strikeCount',
-                            style: TextStyle(
-                              color: kMainLoadingIndicatorYellowdark,
-                              fontWeight: FontWeight.bold,
-                              fontSize: sw * 0.04,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: sh * 0.008),
-                // Streak label
-                Text(
-                  localization.t('daily_strike'),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    fontSize: sw * 0.027,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                SizedBox(height: sh * 0.006),
-                // Rewards badge
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: sw * 0.02,
-                    vertical: sh * 0.004,
-                  ),
-                  decoration: BoxDecoration(
-                    color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '⭐',
-                        style: TextStyle(fontSize: sw * 0.03),
-                      ),
-                      SizedBox(width: sw * 0.01),
-                      Text(
-                        '$totalRewards',
-                        style: TextStyle(
-                          color: kMainLoadingIndicatorYellowdark,
-                          fontWeight: FontWeight.bold,
-                          fontSize: sw * 0.028,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+    return Semantics(
+      button: true,
+      onTap: open,
+      label: '$label, ${data.count}, $points',
+      excludeSemantics: true,
+      child: Container(
+        width: width * .36,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0x55D1F3FF), Color(0x24B9DDFF)],
           ),
-          // Reward Popup
-          if (_showRewardPopup)
-            Positioned(
-              top: -sh * 0.06,
-              left: sw * 0.02,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0, end: 1).animate(
-                  CurvedAnimation(parent: _animationController, curve: Curves.elasticOut),
-                ),
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: sw * 0.03,
-                    vertical: sh * 0.008,
-                  ),
-                  decoration: BoxDecoration(
-                    color: kMainLoadingIndicatorYellowdark,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.5),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: Text(
-                    _rewardMessage,
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontSize: sw * 0.028,
-                      fontWeight: FontWeight.bold,
+          border: Border.all(color: Colors.white30, width: 1.5),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x220429AE),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(23),
+            onTap: open,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: size.height * .014,
+                horizontal: width * .02,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox.square(
+                    dimension: width * .16,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned.fill(
+                          child: TweenAnimationBuilder<double>(
+                            duration:
+                                reduced
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 920),
+                            curve: Curves.easeOutCubic,
+                            tween: Tween(
+                              begin: 0,
+                              end: (data.count / 30).clamp(0.0, 1.0),
+                            ),
+                            builder:
+                                (_, value, _) => CircularProgressIndicator(
+                                  value: value,
+                                  color: gold,
+                                  backgroundColor: Colors.white24,
+                                  strokeCap: StrokeCap.round,
+                                  strokeWidth: width * .01,
+                                ),
+                          ),
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CustomPaint(
+                              size: Size(width * .052, width * .061),
+                              painter: StreakFlame(clock),
+                            ),
+                            SizedBox(
+                              width: width * .105,
+                              height: width * .056,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${data.count}',
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: width * .045,
+                                    height: 1.2,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                  SizedBox(height: size.height * .008),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'Poppins',
+                        fontSize: width * .03,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: size.height * .006),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0x440032AC),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: width * .024,
+                        vertical: size.height * .004,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.star_rounded,
+                              size: width * .038,
+                              color: gold,
+                            ),
+                            const SizedBox(width: 3),
+                            AnimatedSwitcher(
+                              duration: duration,
+                              transitionBuilder:
+                                  (child, animation) => ScaleTransition(
+                                    scale: animation,
+                                    child: child,
+                                  ),
+                              child: Text(
+                                _reward == null
+                                    ? '${data.points}'
+                                    : '+$_reward',
+                                key: ValueKey(_reward),
+                                style: TextStyle(
+                                  color: gold,
+                                  fontSize: width * .03,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
-  }
-}
-
-class _CircularProgressPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-  final Color backgroundColor;
-  final double strokeWidth;
-
-  _CircularProgressPainter({
-    required this.progress,
-    required this.color,
-    required this.backgroundColor,
-    required this.strokeWidth,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width - strokeWidth) / 2;
-
-    // Background circle
-    final bgPaint = Paint()
-      ..color = backgroundColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, bgPaint);
-
-    // Progress arc
-    final progressPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    final startAngle = -pi / 2;
-    final sweepAngle = 2 * pi * progress;
-
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      startAngle,
-      sweepAngle,
-      false,
-      progressPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _CircularProgressPainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.color != color;
   }
 }
