@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'dart:math';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
@@ -67,7 +68,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
   int teethCleaned = 0;
   int targetTeeth = 8;
   bool gameComplete = false;
-  String message = 'Click on dirty spots to clean teeth!';
+  String message = localization.t('game_clean');
   int totalDirtySpots = 0;
   int totalCleanedSpots = 0;
 
@@ -131,7 +132,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
 
   void _completeGame() {
     gameComplete = true;
-    message = '🎉 30-Day Champion! All Teeth Clean!';
+    message = localization.t('champion');
     score += 200; // Bonus points
     _scoreController.forward();
     AppUtils.playSound('assets/sounds/success.mp3');
@@ -140,7 +141,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
   void _resetGame() {
     setState(() {
       gameComplete = false;
-      message = 'Click on dirty spots to clean teeth!';
+      message = localization.t('game_clean');
     });
     _scoreController.reset();
     _initializeTeeth();
@@ -196,7 +197,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          '30-Day Teeth Cleaner!',
+                          localization.t('cleaner'),
                           style: TextStyle(
                             color: kMainLoadingWhitContainerColor,
                             fontSize: sw * 0.06,
@@ -228,7 +229,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
                     Column(
                       children: [
                         Text(
-                          'Score',
+                          localization.t('score'),
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.7),
                             fontSize: sw * 0.04,
@@ -248,7 +249,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
                     Column(
                       children: [
                         Text(
-                          'Teeth',
+                          localization.t('teeth'),
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.7),
                             fontSize: sw * 0.04,
@@ -278,7 +279,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Overall Progress',
+                      localization.t('overall_progress'),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.7),
                         fontSize: sw * 0.04,
@@ -341,14 +342,13 @@ class _ToothFlightGameState extends State<ToothFlightGame>
               SizedBox(height: sh * 0.02),
 
               // Message
-              if (gameComplete)
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: sw * 0.05),
                   child: Text(
                     message,
                     style: TextStyle(
                       color: kMainLoadingIndicatorYellowdark,
-                      fontSize: sw * 0.05,
+                      fontSize: sw * (gameComplete ? 0.05 : 0.04),
                       fontWeight: FontWeight.bold,
                     ),
                     textAlign: TextAlign.center,
@@ -360,8 +360,8 @@ class _ToothFlightGameState extends State<ToothFlightGame>
               // Buttons
               Padding(
                 padding: EdgeInsets.all(sw * 0.05),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                child: Wrap(alignment: WrapAlignment.spaceEvenly, runSpacing: 8, spacing: 8,
+
                   children: [
                     GestureDetector(
                       onTap: () => Navigator.pop(context),
@@ -379,7 +379,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
                           ),
                         ),
                         child: Text(
-                          'Exit',
+                          localization.t('exit'),
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
@@ -406,7 +406,7 @@ class _ToothFlightGameState extends State<ToothFlightGame>
                             ),
                           ),
                           child: Text(
-                            'Play Again',
+                            localization.t('play_again'),
                             style: TextStyle(
                               color: kMainLoadingIndicatorYellowdark,
                               fontWeight: FontWeight.w600,

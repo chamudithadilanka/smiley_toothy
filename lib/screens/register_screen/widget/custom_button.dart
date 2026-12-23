@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 
 class CustomButtonRegister extends StatefulWidget {
   final VoidCallback onPress;
-  final String label;
+  final String? label;
   final bool isLoading;
 
   const CustomButtonRegister({
     super.key,
     required this.onPress,
-    this.label = 'Get Started',
+    this.label,
     this.isLoading = false,
   });
 
@@ -128,7 +129,7 @@ class _CustomButtonRegisterState extends State<CustomButtonRegister>
                       ),
                     )
                   : Text(
-                      widget.label,
+                      widget.label ?? localization.t('get_started'),
                       key: const ValueKey('label'),
                       style: const TextStyle(
                         fontSize: 18,

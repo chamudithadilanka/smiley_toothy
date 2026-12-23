@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 
@@ -108,10 +109,7 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
     return map;
   }
 
-  String _monthName(int m) => const [
-    'January','February','March','April','May','June',
-    'July','August','September','October','November','December'
-  ][m - 1];
+  String _monthName(int m) => localization.date(DateTime(2000,m), 'MMMM');
 
   Color _dayColor(_DayResult r) {
     switch (r) {
@@ -155,14 +153,14 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
                           color: Colors.white, size: sw * 0.07),
                     ),
                     SizedBox(width: sw * 0.03),
-                    Text(
-                      'Brush History',
+                    Expanded(child: Text(
+                      localization.t('brush_history'),
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: sw * 0.058,
                         fontWeight: FontWeight.bold,
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -212,7 +210,7 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Overall Completion',
+              Text(localization.t('overall'),
                   style: TextStyle(
                       color: Colors.white70, fontSize: sw * 0.035)),
               Text('${(rate * 100).toInt()}%',
@@ -240,7 +238,7 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
           ),
           SizedBox(height: sh * 0.008),
           Text(
-            '$_completedSessions of $_totalSessions sessions completed',
+            localization.format('sessions_done', {'done': _completedSessions, 'total': _totalSessions}),
             style: TextStyle(color: Colors.white54, fontSize: sw * 0.03),
           ),
         ],
@@ -251,19 +249,19 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
   Widget _buildStatBoxes(double sw, double sh) {
     return Row(
       children: [
-        _StatBox(label: 'Total Days', value: '$_totalDays',
+        _StatBox(label: localization.t('total_days'), value: '$_totalDays',
             icon: Icons.calendar_month,
             color: Colors.blue.shade300, sw: sw, sh: sh),
         SizedBox(width: sw * 0.025),
-        _StatBox(label: 'Brushed', value: '$_brushedDays',
+        _StatBox(label: localization.t('brushed'), value: '$_brushedDays',
             icon: Icons.check_circle,
             color: Colors.greenAccent, sw: sw, sh: sh),
         SizedBox(width: sw * 0.025),
-        _StatBox(label: 'Partial', value: '$_partialDays',
+        _StatBox(label: localization.t('history_partial'), value: '$_partialDays',
             icon: Icons.remove_circle,
             color: Colors.orangeAccent, sw: sw, sh: sh),
         SizedBox(width: sw * 0.025),
-        _StatBox(label: 'Missed', value: '$_missedDays',
+        _StatBox(label: localization.t('history_missed'), value: '$_missedDays',
             icon: Icons.cancel,
             color: Colors.redAccent, sw: sw, sh: sh),
       ],
@@ -275,7 +273,7 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
       children: [
         Expanded(
           child: _StreakCard(
-            label: 'Current Streak',
+            label: localization.t('history_current'),
             value: _currentStreak,
             icon: Icons.local_fire_department,
             color: Colors.orangeAccent,
@@ -285,7 +283,7 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
         SizedBox(width: sw * 0.03),
         Expanded(
           child: _StreakCard(
-            label: 'Best Streak',
+            label: localization.t('history_best'),
             value: _bestStreak,
             icon: Icons.emoji_events,
             color: kMainLoadingIndicatorYellowdark,
@@ -297,17 +295,14 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
   }
 
   Widget _buildLegend(double sw) {
-    return Row(
+    return Wrap(spacing: sw * 0.04, runSpacing: 8,
       children: [
-        _LegendDot(color: Colors.greenAccent.shade400, label: 'Full', sw: sw),
-        SizedBox(width: sw * 0.04),
-        _LegendDot(color: Colors.orangeAccent, label: 'Partial', sw: sw),
-        SizedBox(width: sw * 0.04),
-        _LegendDot(color: Colors.redAccent, label: 'Missed', sw: sw),
-        SizedBox(width: sw * 0.04),
+        _LegendDot(color: Colors.greenAccent.shade400, label: localization.t('history_full'), sw: sw),
+        _LegendDot(color: Colors.orangeAccent, label: localization.t('history_partial'), sw: sw),
+        _LegendDot(color: Colors.redAccent, label: localization.t('history_missed'), sw: sw),
         _LegendDot(
             color: Colors.white.withValues(alpha: 0.2),
-            label: 'No data', sw: sw),
+            label: localization.t('history_none'), sw: sw),
       ],
     );
   }
@@ -336,11 +331,11 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label,
+              Flexible(child: Text(label,
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: sw * 0.042,
-                      fontWeight: FontWeight.bold)),
+                      fontWeight: FontWeight.bold))),
               Row(
                 children: [
                   _MiniStat(count: full,    color: Colors.greenAccent,  sw: sw),
@@ -356,7 +351,7 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
 
           // Weekday headers
           Row(
-            children: ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+            children: List.generate(7, (i) => localization.weekday(i, compact: true))
                 .map((d) => SizedBox(
                       width: cellSize,
                       child: Text(d,
@@ -380,7 +375,7 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
                 final r       = _getDayResult(d);
                 final isToday = _key(d) == _key(_today);
                 return Tooltip(
-                  message: '${d.day} $label — ${r.name}',
+                  message: '${d.day} $label — ${localization.t('history_${r.name}')}',
                   child: Container(
                     width: cellSize,
                     height: cellSize,
@@ -478,10 +473,10 @@ class _StreakCard extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: sw * 0.09),
           SizedBox(width: sw * 0.03),
-          Column(
+          Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$value days',
+              Text(localization.format('day_count', {'n': value}),
                   style: TextStyle(
                       color: color,
                       fontSize: sw * 0.052,
@@ -490,7 +485,7 @@ class _StreakCard extends StatelessWidget {
                   style: TextStyle(
                       color: Colors.white60, fontSize: sw * 0.03)),
             ],
-          ),
+          )),
         ],
       ),
     );
@@ -506,7 +501,7 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Row(mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: sw * 0.03,

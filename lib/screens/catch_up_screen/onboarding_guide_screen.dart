@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 
 class OnboardingGuideScreen extends StatefulWidget {
@@ -63,7 +64,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                       ),
                     ),
                     Text(
-                      'Getting Started',
+                      localization.t('intro'),
                       style: TextStyle(
                         color: kMainLoadingWhitContainerColor,
                         fontSize: sw * 0.06,
@@ -143,7 +144,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                             ),
                           ),
                           child: Text(
-                            'Back',
+                            localization.t('back'),
                             style: TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w600,
@@ -178,7 +179,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            'Next',
+                            localization.t('next'),
                             style: TextStyle(
                               color: Colors.black,
                               fontWeight: FontWeight.bold,
@@ -206,7 +207,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            'Done',
+                            localization.t('done'),
                             style: TextStyle(
                               color: Colors.black,
                               fontWeight: FontWeight.bold,
@@ -237,7 +238,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
             ),
             SizedBox(height: sh * 0.03),
             Text(
-              'Welcome to Smiley Toothy!',
+              localization.t('welcome'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor,
                 fontSize: sw * 0.06,
@@ -247,7 +248,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
             ),
             SizedBox(height: sh * 0.02),
             Text(
-              'Your personal dental health companion',
+              localization.t('companion'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor.withValues(alpha: 0.8),
                 fontSize: sw * 0.04,
@@ -269,7 +270,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'What You Can Do:',
+                    localization.t('features'),
                     style: TextStyle(
                       color: kMainLoadingWhitContainerColor,
                       fontSize: sw * 0.045,
@@ -277,13 +278,13 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                     ),
                   ),
                   SizedBox(height: sh * 0.02),
-                  _buildFeature(sw, '✓ Track daily brushing', 'Morning and night'),
+                  _buildFeature(sw, localization.t('track_daily'), localization.t('morning_night')),
                   SizedBox(height: sh * 0.015),
-                  _buildFeature(sw, '🔥 Build streaks', 'Keep consistency'),
+                  _buildFeature(sw, localization.t('build_streak'), localization.t('consistent')),
                   SizedBox(height: sh * 0.015),
-                  _buildFeature(sw, '⭐ Earn rewards', 'Points for brushing'),
+                  _buildFeature(sw, localization.t('earn_points'), localization.t('brush_points')),
                   SizedBox(height: sh * 0.015),
-                  _buildFeature(sw, '🎮 Play games', 'Fun dental challenges'),
+                  _buildFeature(sw, localization.t('play_games'), localization.t('challenges')),
                 ],
               ),
             ),
@@ -305,7 +306,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
             ),
             SizedBox(height: sh * 0.03),
             Text(
-              'Set Your Schedule',
+              localization.t('set_schedule'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor,
                 fontSize: sw * 0.06,
@@ -315,7 +316,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
             ),
             SizedBox(height: sh * 0.02),
             Text(
-              'Get reminders at your preferred times',
+              localization.t('preferred_time'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor.withValues(alpha: 0.8),
                 fontSize: sw * 0.04,
@@ -337,7 +338,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'How to Set Schedule:',
+                    localization.t('how_schedule'),
                     style: TextStyle(
                       color: kMainLoadingWhitContainerColor,
                       fontSize: sw * 0.045,
@@ -345,13 +346,13 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                     ),
                   ),
                   SizedBox(height: sh * 0.02),
-                  _buildStep(sw, '1', 'Go to Calendar tab'),
+                  _buildStep(sw, '1', localization.t('open_calendar')),
                   SizedBox(height: sh * 0.015),
-                  _buildStep(sw, '2', 'Add morning brush time'),
+                  _buildStep(sw, '2', localization.t('add_morning')),
                   SizedBox(height: sh * 0.015),
-                  _buildStep(sw, '3', 'Add night brush time'),
+                  _buildStep(sw, '3', localization.t('add_night')),
                   SizedBox(height: sh * 0.015),
-                  _buildStep(sw, '4', 'Enable notifications'),
+                  _buildStep(sw, '4', localization.t('enable_alerts')),
                 ],
               ),
             ),
@@ -373,7 +374,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
             ),
             SizedBox(height: sh * 0.03),
             Text(
-              'Missed a Notification?',
+              localization.t('missed_alert'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor,
                 fontSize: sw * 0.06,
@@ -383,7 +384,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
             ),
             SizedBox(height: sh * 0.02),
             Text(
-              'No problem! Here\'s what to do',
+              localization.t('no_problem'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor.withValues(alpha: 0.8),
                 fontSize: sw * 0.04,
@@ -405,7 +406,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'What to Do:',
+                    localization.t('what_to_do'),
                     style: TextStyle(
                       color: kMainLoadingWhitContainerColor,
                       fontSize: sw * 0.045,
@@ -413,13 +414,13 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                     ),
                   ),
                   SizedBox(height: sh * 0.02),
-                  _buildAction(sw, '1', 'Open the app anytime'),
+                  _buildAction(sw, '1', localization.t('open_anytime')),
                   SizedBox(height: sh * 0.015),
-                  _buildAction(sw, '2', 'Tap "Catch Up" button'),
+                  _buildAction(sw, '2', localization.t('tap_catch_up')),
                   SizedBox(height: sh * 0.015),
-                  _buildAction(sw, '3', 'Mark brush as done'),
+                  _buildAction(sw, '3', localization.t('mark_brush')),
                   SizedBox(height: sh * 0.015),
-                  _buildAction(sw, '4', 'Keep your streak alive!'),
+                  _buildAction(sw, '4', localization.t('stay_consistent')),
                 ],
               ),
             ),
@@ -441,7 +442,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
             ),
             SizedBox(height: sh * 0.03),
             Text(
-              'Tips for Success',
+              localization.t('success_tips'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor,
                 fontSize: sw * 0.06,
@@ -451,7 +452,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
             ),
             SizedBox(height: sh * 0.02),
             Text(
-              'Maximize your dental health journey',
+              localization.t('journey'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor.withValues(alpha: 0.8),
                 fontSize: sw * 0.04,
@@ -473,7 +474,7 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Pro Tips:',
+                    localization.t('pro_tips'),
                     style: TextStyle(
                       color: kMainLoadingWhitContainerColor,
                       fontSize: sw * 0.045,
@@ -481,13 +482,13 @@ class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
                     ),
                   ),
                   SizedBox(height: sh * 0.02),
-                  _buildTip(sw, '💡', 'Brush for 2 minutes'),
+                  _buildTip(sw, '💡', localization.t('two_minutes')),
                   SizedBox(height: sh * 0.015),
-                  _buildTip(sw, '💡', 'Brush twice daily'),
+                  _buildTip(sw, '💡', localization.t('twice_daily')),
                   SizedBox(height: sh * 0.015),
-                  _buildTip(sw, '💡', 'Use the games to learn'),
+                  _buildTip(sw, '💡', localization.t('learn_games')),
                   SizedBox(height: sh * 0.015),
-                  _buildTip(sw, '💡', 'Check your streak daily'),
+                  _buildTip(sw, '💡', localization.t('check_streak')),
                 ],
               ),
             ),

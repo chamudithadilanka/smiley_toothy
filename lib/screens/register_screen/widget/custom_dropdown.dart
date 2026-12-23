@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 
 class CustomDropdown extends StatefulWidget {
@@ -108,7 +109,7 @@ class _CustomDropdownState extends State<CustomDropdown> {
         return DropdownMenuItem(
           value: item,
           child: Text(
-            item,
+            localization.t(item.toLowerCase()),
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w500,

@@ -1,4 +1,4 @@
-import 'package:intl/intl.dart';
+
 import 'package:flutter/material.dart';
 import '../../service/hive_service.dart';
 import '../ai_agent/tooth_chat_screen.dart';
@@ -70,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final double innerCircle = sw * 0.63;
 
     DateTime now = DateTime.now();
-    String formattedDate = DateFormat('EEEE, MMMM d').format(now);
+    String formattedDate = localization.date(now, localization.currentLanguage == 'si' ? 'MMMM d, EEEE' : 'EEEE, MMMM d');
 
     return Scaffold(
       body: Stack(

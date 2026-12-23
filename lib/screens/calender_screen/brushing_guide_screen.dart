@@ -58,11 +58,7 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
 
   Future<void> _configureVoice() async {
     try {
-      await _tts.setLanguage(switch (localization.currentLanguage) {
-        'si' => 'si-LK',
-        'ta' => 'ta-IN',
-        _ => 'en-US',
-      });
+      await _tts.setLanguage(localization.speechLocale);
       await _tts.setSpeechRate(0.48);
     } catch (_) {
       // The visual guide works even without a speech engine.
@@ -476,7 +472,7 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '${localization.t("step_of")} ${_index + 1} ${localization.t("of")} ${widget.steps.length}',
+                          localization.format('step_position', {'step': _index + 1, 'total': widget.steps.length}),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: _accent,

@@ -175,7 +175,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                 ),
               ),
               content: Text(
-                '${widget.schedule.title} ${localization.t('brushing_completed')}',
+                '${localization.session(widget.schedule.title)} ${localization.t('brushing_completed')}',
                 style: const TextStyle(
                   color: Colors.white70,
                   fontSize: 16,
@@ -251,8 +251,8 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
         SnackBar(
           content: Text(
             _isMorning
-                ? 'Morning time must be between 5:00 AM – 11:00 AM'
-                : 'Night time must be between 6:00 PM – 11:00 PM',
+                ? localization.t('morning_range')
+                : localization.t('night_range'),
           ),
           backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
@@ -268,7 +268,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
     setState(() => widget.schedule.time = newTimeStr);
     HivService.updateSchedule(widget.schedule);
 
-    // ── Re-schedule BOTH reminders (1h + 30min) with await ──
+    // Refresh the scheduled brush reminders.
     await Notifications.scheduleDailyReminders();
 
     // Restart the time check timer for the new time
@@ -286,31 +286,13 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
 
     widget.onChanged?.call();
 
-    // ── Show confirmation snackbar with exact reminder times ──
     if (!mounted) return;
-    final brushTime = DateTime(
-      DateTime.now().year,
-      DateTime.now().month,
-      DateTime.now().day,
-      picked.hour,
-      picked.minute,
-    );
-    final oneHour = brushTime.subtract(const Duration(hours: 1));
-    final thirtyMin = brushTime.subtract(const Duration(minutes: 30));
-
-    String _fmt(DateTime t) {
-      final h = t.hour > 12 ? t.hour - 12 : (t.hour == 0 ? 12 : t.hour);
-      final m = t.minute.toString().padLeft(2, '0');
-      final pm = t.hour >= 12 ? 'PM' : 'AM';
-      return '$h:$m $pm';
-    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '🔔 Reminders set!\n'
-          '• 1 hour before  → ${_fmt(oneHour)}\n'
-          '• 30 min before → ${_fmt(thirtyMin)}',
+          localization.format('saved_time', {'time': localization.time(newTimeStr)}),
+
         ),
         backgroundColor: _cardColor.withValues(alpha: 0.95),
         behavior: SnackBarBehavior.floating,
@@ -346,7 +328,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                 ),
               ),
               content: Text(
-                'Are you sure you want to delete "${widget.schedule.title}"?',
+                localization.format('delete_schedule', {'title': localization.session(widget.schedule.title)}),
                 style: const TextStyle(
                   color: Colors.white70,
                   fontSize: 15,
@@ -370,7 +352,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                     widget.onChanged?.call();
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('${widget.schedule.title} deleted'),
+                        content: Text(localization.format('deleted_schedule', {'title': localization.session(widget.schedule.title)})),
                         backgroundColor: Colors.redAccent,
                         behavior: SnackBarBehavior.floating,
                         shape: RoundedRectangleBorder(
@@ -587,7 +569,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                       runSpacing: 4,
                       children: [
                         Text(
-                          _isCustom ? widget.schedule.title : localization.t('brushing_timer'),
+                          _isCustom ? localization.session(widget.schedule.title) : localization.t('brushing_timer'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -646,7 +628,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                                     _ButtonState.ready =>
                                       _isCustom
                                           ? localization.t('custom')
-                                          : (_isMorning ? localization.t('morning_routine').split(' ').first : localization.t('night_routine').split(' ').first),
+                                          : localization.session(widget.schedule.title),
                                   },
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -711,7 +693,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                widget.schedule.time,
+                                localization.time(widget.schedule.time),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/core/utils/dialog_theme.dart' as custom_dialog;
@@ -18,7 +19,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
   int brushStrokes = 0;
   int targetStrokes = 50;
   bool gameComplete = false;
-  String message = 'Brush the tooth! Tap and drag';
+  String message = localization.t('game_drag');
 
   @override
   void initState() {
@@ -61,7 +62,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
 
   void _completeGame() {
     gameComplete = true;
-    message = '🎉 Excellent! You won!';
+    message = localization.t('won');
     _scoreController.forward();
     AppUtils.playSound('assets/sounds/success.mp3');
     
@@ -69,8 +70,8 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
       if (mounted) {
         custom_dialog.DialogTheme.showSuccessDialog(
           context: context,
-          title: '🎉 Congratulations!',
-          message: 'You completed the brushing game with a score of $score!\n\nGreat job keeping your teeth clean!',
+          title: localization.t('congrats'),
+          message: localization.format('game_complete', {'score': score}),
           onDismiss: () {
             Navigator.pop(context);
           },
@@ -84,7 +85,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
       brushStrokes = 0;
       score = 0;
       gameComplete = false;
-      message = 'Brush the tooth! Tap and drag';
+      message = localization.t('game_drag');
     });
     _brushController.reset();
     _scoreController.reset();
@@ -132,7 +133,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          '7-Day Streak Reward!',
+                          localization.t('week_reward'),
                           style: TextStyle(
                             color: kMainLoadingWhitContainerColor,
                             fontSize: sw * 0.06,
@@ -164,7 +165,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
                     Column(
                       children: [
                         Text(
-                          'Score',
+                          localization.t('score'),
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.7),
                             fontSize: sw * 0.04,
@@ -184,7 +185,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
                     Column(
                       children: [
                         Text(
-                          'Strokes',
+                          localization.t('strokes'),
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.7),
                             fontSize: sw * 0.04,
@@ -214,7 +215,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Progress',
+                      localization.t('progress'),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.7),
                         fontSize: sw * 0.04,
@@ -293,7 +294,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
                                   SizedBox(height: sw * 0.02),
                                   if (!gameComplete)
                                     Text(
-                                      'Tap to Brush',
+                                      localization.t('tap_brush'),
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: sw * 0.04,
@@ -326,10 +327,9 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
               ),
 
               // Buttons
-              Padding(
-                padding: EdgeInsets.all(sw * 0.05),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                Padding(
+                  padding: EdgeInsets.all(sw * 0.05),
+                  child: Wrap(alignment: WrapAlignment.spaceEvenly, runSpacing: 8, spacing: 8,
                   children: [
                     GestureDetector(
                       onTap: () => Navigator.pop(context),
@@ -347,7 +347,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
                           ),
                         ),
                         child: Text(
-                          'Exit',
+                          localization.t('exit'),
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
@@ -374,7 +374,7 @@ class _ToothBrushingGameState extends State<ToothBrushingGame>
                             ),
                           ),
                           child: Text(
-                            'Play Again',
+                            localization.t('play_again'),
                             style: TextStyle(
                               color: kMainLoadingIndicatorYellowdark,
                               fontWeight: FontWeight.w600,

@@ -23,7 +23,7 @@ class BrushReminder {
   String get title => action.session=='Morning'
     ? "☀️ ${localization.t('morning_routine')}"
     : "🌙 ${localization.t('night_routine')}";
-  String get body => "${localization.t('brush_alert')}  ·  $time";
+  String get body => "${localization.t('brush_alert')}  ·  ${localization.time(time)}";
 
   static BrushReminder? from(ScheduleModel schedule){
     if(!schedule.isEnabled)return null;
@@ -46,9 +46,11 @@ class BrushReminder {
 
 class Notifications {
   static final _plugin=FlutterLocalNotificationsPlugin();
+  // Referenced by name, so it must also be listed in res/raw/keep.xml.
+  static const _icon = 'ic_notification';
   static const _channel='brush_reminder_daily';
-  static const _name='Daily Brush Reminders';
-  static const _description='Morning and night brushing reminders';
+  static String get _name => localization.t('brush_channel');
+  static String get _description => localization.t('brush_channel_desc');
 
   static Future<void> init()async{
     tz.initializeTimeZones();
@@ -59,19 +61,8 @@ class Notifications {
       tz.setLocalLocation(tz.getLocation('Asia/Colombo'));
     }
 
-    final ios=DarwinInitializationSettings(
-      notificationCategories:[
-        DarwinNotificationCategory(ReminderAction.category,actions:[
-          for(final key in [ReminderAction.reschedule,ReminderAction.view])
-            DarwinNotificationAction.plain(key,localization.t(key),
-              options:const {DarwinNotificationActionOption.foreground}),
-        ]),
-      ],
-    );
-    await _plugin.initialize(InitializationSettings(
-      android:const AndroidInitializationSettings('@drawable/ic_notification'),
-      iOS:ios,
-    ),onDidReceiveNotificationResponse:ReminderAction.receive);
+    await _initializeActions(requestPermissions: true);
+
     final launch=await _plugin.getNotificationAppLaunchDetails();
     if(launch?.didNotificationLaunchApp==true&&launch?.notificationResponse!=null){
       ReminderAction.receive(launch!.notificationResponse!);
@@ -81,19 +72,48 @@ class Notifications {
     if(android!=null){
       await android.requestNotificationsPermission();
       await android.requestExactAlarmsPermission();
-      await android.createNotificationChannel(const AndroidNotificationChannel(
+      await android.createNotificationChannel(AndroidNotificationChannel(
         _channel,_name,description:_description,importance:Importance.high,
       ));
     }
+  }
+  static Future<void> _initializeActions({bool requestPermissions = false}) async {
+    final ios = DarwinInitializationSettings(
+      requestAlertPermission: requestPermissions,
+      requestSoundPermission: requestPermissions,
+      requestBadgePermission: requestPermissions,
+      notificationCategories: [
+        DarwinNotificationCategory(ReminderAction.category, actions: [
+          for (final key in [ReminderAction.reschedule, ReminderAction.view])
+            DarwinNotificationAction.plain(key, localization.t(key),
+                options: const {DarwinNotificationActionOption.foreground}),
+        ]),
+      ],
+    );
+    await _plugin.initialize(InitializationSettings(
+      android: const AndroidInitializationSettings(_icon),
+      iOS: ios,
+    ), onDidReceiveNotificationResponse: ReminderAction.receive);
+  }
+
+  static Future<void> refreshLanguage() async {
+    if (_plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>() != null) {
+      await _initializeActions();
+    }
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(AndroidNotificationChannel(
+      _channel, _name, description: _description, importance: Importance.high,
+    ));
+    await scheduleDailyReminders();
   }
 
   static NotificationDetails reminderDetails(String body,{bool dentist=false}){
     return NotificationDetails(
       android:AndroidNotificationDetails(
-        dentist?'dentist_visits':_channel,dentist?'Dentist appointments':_name,
+        dentist?'dentist_visits':_channel,dentist?localization.t('dentist_channel'):_name,
         channelDescription:dentist?null:_description,
-        icon:'@drawable/ic_notification',
-        largeIcon:const DrawableResourceAndroidBitmap('ic_notification'),
+        icon:_icon,
+        largeIcon:const DrawableResourceAndroidBitmap(_icon),
         color:const Color(0xFF1268F3),
         category:AndroidNotificationCategory.reminder,
         styleInformation:BigTextStyleInformation(body),

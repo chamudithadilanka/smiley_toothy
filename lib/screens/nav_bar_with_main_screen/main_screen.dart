@@ -301,7 +301,7 @@ class _MissedBottomSheet extends StatelessWidget {
 
           // Subtitle
           Text(
-            '${localization.t(isMorning ? 'scheduled_at' : 'scheduled_at_night')} $scheduledTime.\n${localization.t('what_would_you_like')}',
+            '${localization.t(isMorning ? 'scheduled_at' : 'scheduled_at_night')} ${localization.time(scheduledTime)}.\n${localization.t('what_would_you_like')}',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.8),
               fontSize: sw * 0.038,

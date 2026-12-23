@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'dart:async';
 import 'animated_tooth.dart';
 import 'package:intl/intl.dart';
@@ -7,7 +8,6 @@ import '../../../models/schedule_model.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
-
 
 class BreathingTooth extends StatefulWidget {
   const BreathingTooth({super.key});
@@ -277,10 +277,10 @@ class _BreathingToothState extends State<BreathingTooth>
       case ToothStatus.happy:
         return _MoodConfig(
           messages: [
-            "🎉 Both sessions done!",
-            "✨ Amazing brushing today!",
-            "💖 Sparkling smile!",
-            "🌟 Superstar!",
+            localization.t('tooth_both'),
+            localization.t('tooth_great'),
+            localization.t('tooth_smile'),
+            localization.t('tooth_star'),
           ],
           gradient: [
             const Color(0xFF43A047),
@@ -293,9 +293,9 @@ class _BreathingToothState extends State<BreathingTooth>
       case ToothStatus.crash:
         return _MoodConfig(
           messages: [
-            "😤 You missed all brushing!",
-            "💢 Plaque attack!",
-            "⚡ Emergency brush time!",
+            localization.t('tooth_missed'),
+            localization.t('tooth_plaque'),
+            localization.t('tooth_now'),
           ],
           gradient: [
             const Color(0xFFE53935),
@@ -308,9 +308,9 @@ class _BreathingToothState extends State<BreathingTooth>
       case ToothStatus.sad:
         return _MoodConfig(
           messages: [
-            "😢 One session missed",
-            "🥺 Don't forget next time",
-            "💙 You can still recover!",
+            localization.t('tooth_once'),
+            localization.t('tooth_remind'),
+            localization.t('tooth_recover'),
           ],
           gradient: [
             const Color(0xFF1E88E5),
@@ -323,9 +323,9 @@ class _BreathingToothState extends State<BreathingTooth>
       case ToothStatus.normal:
         return _MoodConfig(
           messages: [
-            "😊 Ready to brush?",
-            "🦷 Keep smiling!",
-            "✨ Healthy teeth matter!",
+            localization.t('tooth_ready'),
+            localization.t('tooth_keep'),
+            localization.t('tooth_healthy'),
           ],
           gradient: [
             const Color(0xFF1565C0),
@@ -336,7 +336,6 @@ class _BreathingToothState extends State<BreathingTooth>
         );
     }
   }
-
 
   void _onToothTap(ToothStatus status) {
     _playSoundForStatus(status);
@@ -533,7 +532,7 @@ class _PremiumBubble extends StatelessWidget {
                                 Text(icon),
                                 const SizedBox(width: 5),
                                 Text(
-                                  'Tooth Says',
+                                  localization.t('tooth_says'),
                                   style: TextStyle(
                                     color:
                                     Colors.white70,
@@ -661,7 +660,6 @@ class _MoodConfig {
     required this.icon,
   });
 }
-
 
 class _EmojiParticle {
   final String emoji;

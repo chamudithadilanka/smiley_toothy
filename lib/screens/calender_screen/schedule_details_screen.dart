@@ -11,8 +11,6 @@ import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/service/dental_health_service.dart';
 
-
-
 part 'brushing_guide_screen.dart';
 
 class ScheduleDetailsScreen extends StatefulWidget {
@@ -152,7 +150,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
     if ((_morning && (picked.hour < 5 || picked.hour > 11)) ||
         (_night && picked.hour < 18)) {
       _message(
-        '${localization.t(_night ? "night_routine" : "morning_routine")} · ${_night ? "6:00 PM – 11:59 PM" : "5:00 AM – 11:59 AM"}',
+        '${localization.t(_night ? "night_routine" : "morning_routine")} · ${localization.time(_night ? "6:00 PM – 11:59 PM" : "5:00 AM – 11:59 AM")}',
       );
       return;
     }
@@ -181,7 +179,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
       try {
         await Notifications.scheduleDailyReminders();
         if (widget.openTimePicker) {
-          _message('${localization.t('done')} · ${schedule.time}');
+          _message('${localization.t('done')} · ${localization.time(schedule.time)}');
         }
       } catch (_) {
         _message(localization.t('reminder_failed'));
@@ -200,7 +198,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
             ? localization.t('night_routine')
             : _morning
             ? localization.t('morning_routine')
-            : schedule.title;
+            : localization.session(schedule.title);
     final height = MediaQuery.sizeOf(context).height;
     final accent = routineBlue(_night);
     final reduced = MediaQuery.disableAnimationsOf(context);
@@ -267,7 +265,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
                       spacing: 22,
                       runSpacing: 6,
                       children: [
-                        _Info(Icons.schedule_rounded, schedule.time, accent),
+                        _Info(Icons.schedule_rounded, localization.time(schedule.time), accent),
                         _Info(
                           Icons.timer_outlined,
                           brushTime(steps.last.end),

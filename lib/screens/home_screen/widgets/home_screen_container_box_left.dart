@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
@@ -96,7 +97,7 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
 
     if (pending.isEmpty) {
       _allDone = true;
-      _label = "Next: Tomorrow Morning 🌅";
+      _label = localization.t('tomorrow_morning');
       final tomorrowMorning = DateTime(now.year, now.month, now.day + 1, 7, 0);
       setState(() {
         _remaining = tomorrowMorning.difference(now);
@@ -122,14 +123,17 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
 
     if (next != null && nextTime != null) {
       setState(() {
-        _label =
-            next!.title == 'Morning' ? '☀️ Morning Brush' : '🌙 Night Brush';
+        _label = switch (next!.title) {
+          'Morning' => localization.t('morning_brush'),
+          'Night' => localization.t('night_brush'),
+          final title => localization.session(title),
+        };
         _remaining = nextTime!.difference(now);
       });
     } else {
       final tomorrowMorning = DateTime(now.year, now.month, now.day + 1, 7, 0);
       setState(() {
-        _label = "Next: Tomorrow 🌅";
+        _label = localization.t('tomorrow');
         _remaining = tomorrowMorning.difference(now);
         _allDone = true;
       });
@@ -137,16 +141,16 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
   }
 
   String _formatCountdown(Duration d) {
-    if (d.isNegative || d.inSeconds <= 0) return "Now! 🦷";
+    if (d.isNegative || d.inSeconds <= 0) return localization.t('now');
     final hours = d.inHours;
     final minutes = d.inMinutes.remainder(60);
     final seconds = d.inSeconds.remainder(60);
     if (hours > 0) {
-      return '${hours}h ${minutes.toString().padLeft(2, '0')}m';
+      return '$hours${localization.t("hour_unit")} ${minutes.toString().padLeft(2, '0')}${localization.t("minute_unit")}';
     } else if (minutes > 0) {
-      return '${minutes}m ${seconds.toString().padLeft(2, '0')}s';
+      return '$minutes${localization.t("minute_unit")} ${seconds.toString().padLeft(2, '0')}${localization.t("second_unit")}';
     } else {
-      return '${seconds}s';
+      return '$seconds${localization.t("second_unit")}';
     }
   }
 
@@ -260,7 +264,7 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
           children: [
             // ── Title ──
             Text(
-              "Time to Shine:",
+              localization.t('shine'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor,
                 fontWeight: FontWeight.w600,
@@ -343,10 +347,10 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
                             ),
                             child: Text(
                               _allDone
-                                  ? '✅ All done!'
+                                  ? localization.t('shine_done')
                                   : _remaining.inSeconds <= 0
-                                  ? '🦷 Brush now!'
-                                  : '⏳ Upcoming',
+                                  ? localization.t('shine_now')
+                                  : localization.t('upcoming'),
                               style: TextStyle(
                                 color:
                                     _allDone

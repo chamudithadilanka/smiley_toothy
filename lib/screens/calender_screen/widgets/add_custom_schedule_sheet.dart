@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
@@ -65,7 +66,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
     if (_customTitle.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Please enter a schedule name'),
+          content: Text(localization.t('enter_schedule')),
           backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -96,7 +97,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✅ "$_customTitle" scheduled for ${_formatTimeOfDay(_selectedTime)}'),
+            content: Text(localization.format('schedule_added', {'title': _customTitle, 'time': localization.time(timeStr)})),
             backgroundColor: Colors.green,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -108,7 +109,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text(localization.t('save_failed')),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -159,7 +160,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Add Custom Schedule',
+                    localization.t('add_custom'),
                     style: TextStyle(
                       color: kMainLoadingWhitContainerColor,
                       fontSize: sw * 0.06,
@@ -181,7 +182,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
 
               // ── Schedule Name Input ──
               Text(
-                'Schedule Name',
+                localization.t('schedule_name'),
                 style: TextStyle(
                   color: kMainLoadingWhitContainerColor,
                   fontSize: sw * 0.04,
@@ -196,7 +197,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                   fontSize: sw * 0.04,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'e.g., Afternoon Brush, Floss Time',
+                  hintText: localization.t('schedule_example'),
                   hintStyle: TextStyle(
                     color: Colors.white.withValues(alpha: 0.5),
                     fontSize: sw * 0.04,
@@ -235,7 +236,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
 
               // ── Time Picker ──
               Text(
-                'Brush Time',
+                localization.t('brush_time'),
                 style: TextStyle(
                   color: kMainLoadingWhitContainerColor,
                   fontSize: sw * 0.04,
@@ -262,7 +263,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        _formatTimeOfDay(_selectedTime),
+                        localization.time(_formatTimeOfDay(_selectedTime)),
                         style: TextStyle(
                           color: kMainLoadingIndicatorYellowdark,
                           fontSize: sw * 0.05,
@@ -283,7 +284,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
 
               // ── Duration Selector ──
               Text(
-                'Duration (minutes)',
+                localization.t('duration_minutes'),
                 style: TextStyle(
                   color: kMainLoadingWhitContainerColor,
                   fontSize: sw * 0.04,
@@ -376,7 +377,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '💡 Reminders',
+                      localization.t('reminder_info'),
                       style: TextStyle(
                         color: kMainLoadingWhitContainerColor,
                         fontSize: sw * 0.04,
@@ -385,20 +386,13 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                     ),
                     SizedBox(height: sh * 0.01),
                     Text(
-                      '• 1 hour before: ${_formatTimeOfDay(TimeOfDay(hour: (_selectedTime.hour - 1) % 24, minute: _selectedTime.minute))}',
+                      localization.t('custom_reminder_note'),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.8),
                         fontSize: sw * 0.035,
                       ),
                     ),
-                    SizedBox(height: sh * 0.005),
-                    Text(
-                      '• 30 min before: ${_formatTimeOfDay(TimeOfDay(hour: _selectedTime.hour, minute: (_selectedTime.minute - 30 + 60) % 60))}',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: sw * 0.035,
-                      ),
-                    ),
+
                   ],
                 ),
               ),
@@ -423,7 +417,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                         ),
                         child: Center(
                           child: Text(
-                            'Cancel',
+                            localization.t('cancel'),
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: sw * 0.04,
@@ -469,7 +463,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                                   ),
                                 )
                               : Text(
-                                  'Add Schedule',
+                                  localization.t('add_schedule'),
                                   style: TextStyle(
                                     color: Colors.black,
                                     fontSize: sw * 0.04,

@@ -28,7 +28,8 @@ class _CalenderScreenState extends State<CalenderScreen> {
 
   late final DateTime _appStartDate;
   late final List<DateTime> _allDays;
-  String _visibleMonthLabel = '';
+  late DateTime _visibleMonth;
+  String get _visibleMonthLabel => localization.date(_visibleMonth, 'MMMM y');
 
   @override
   void initState() {
@@ -36,7 +37,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
     _scrollController = ScrollController();
     _appStartDate = HivService.getOrSetAppStartDate();
     _allDays = _buildAllDays();
-    _visibleMonthLabel = '${_getMonthName(_today)} ${_today.year}';
+    _visibleMonth = _today;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollToTodayCenter();
@@ -78,9 +79,10 @@ class _CalenderScreenState extends State<CalenderScreen> {
         0,
         _allDays.length - 1,
       );
-      final label = '${_getMonthName(_allDays[index])} ${_allDays[index].year}';
-      if (label != _visibleMonthLabel) {
-        setState(() => _visibleMonthLabel = label);
+      final day = _allDays[index];
+    if (day.month != _visibleMonth.month || day.year != _visibleMonth.year) {
+      setState(() => _visibleMonth = day);
+
       }
     });
   }
@@ -112,26 +114,13 @@ class _CalenderScreenState extends State<CalenderScreen> {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   String _getDayName(DateTime date) {
-    const days = ['sun', 'mon', 'tue', 'wed', 'thur', 'fri', 'sat'];
-    return days[date.weekday % 7];
+    return localization.weekday(date.weekday);
+
   }
 
   String _getMonthName(DateTime date) {
-    const months = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    return months[date.month - 1];
+    return localization.date(date, 'MMMM');
+
   }
 
   bool _isSelected(DateTime date) => _dateKey(date) == _dateKey(_selectedDay);
@@ -313,9 +302,8 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                 if (isFirstOfMonth) ...[
                                   _MonthDividerPill(
                                     label:
-                                        _getMonthName(
-                                          date,
-                                        ).substring(0, 3).toUpperCase(),
+                                        localization.date(date, 'MMM').toUpperCase(),
+
                                     sw: sw,
                                     sh: sh,
                                   ),
@@ -463,7 +451,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                   children: [
                     SizedBox(height: sh * 0.014),
                     Text(
-                      localization.t('Schedule for today'),
+                      context.tr('Schedule for today'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: kMainLoadingWhitContainerColor,
@@ -524,7 +512,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
               Icon(Icons.lock, color: Colors.orangeAccent, size: sw * 0.168),
               SizedBox(height: sh * 0.020),
               Text(
-                'Future dates are locked 🔒',
+                localization.t('future_locked'),
                 style: TextStyle(
                   color: Colors.white70,
                   fontSize: sw * 0.048,
@@ -553,7 +541,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                 ),
                 SizedBox(height: sh * 0.016),
                 Text(
-                  'No record for this day',
+                  localization.t('no_record'),
                   style: TextStyle(color: Colors.white70, fontSize: sw * 0.043),
                 ),
               ],
@@ -624,7 +612,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                 ),
                                 SizedBox(width: sw * 0.010),
                                 Text(
-                                  isDone ? 'Done ✅' : 'Missed ❌',
+                                  isDone ? localization.t('done_check') : localization.t('missed_x'),
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: sw * 0.028,
@@ -653,7 +641,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: sh * 0.1),
           child: Text(
-            'No schedule for today',
+            localization.t('no_schedule'),
             style: TextStyle(color: Colors.white70, fontSize: sw * 0.043),
           ),
         ),
@@ -717,7 +705,7 @@ class _MonthDividerPill extends StatelessWidget {
       child: Center(
         child: RotatedBox(
           quarterTurns: 3,
-          child: Text(
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(
             label,
             style: TextStyle(
               color: kMainBackgroundBlueDark,
@@ -725,7 +713,7 @@ class _MonthDividerPill extends StatelessWidget {
               fontWeight: FontWeight.w700,
               letterSpacing: 1.2,
             ),
-          ),
+          )),
         ),
       ),
     );

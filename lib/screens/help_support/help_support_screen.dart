@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 
@@ -58,7 +59,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         ),
                         SizedBox(width: sw * 0.04),
                         Text(
-                          'Help & Support',
+                          localization.t('help_support'),
                           style: TextStyle(
                             color: kMainLoadingWhitContainerColor,
                             fontSize: sw * 0.06,
@@ -75,7 +76,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   AnimateOnOpen(
                     delay: const Duration(milliseconds: 100),
                     child: _SectionTitle(
-                      title: 'App Details',
+                      title: localization.t('app_details'),
                       sw: sw,
                     ),
                   ),
@@ -86,7 +87,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     delay: const Duration(milliseconds: 150),
                     child: _InfoCard(
                       icon: Icons.info_rounded,
-                      title: 'App Name',
+                      title: localization.t('app_title'),
                       subtitle: 'Smiley Toothy',
                       sw: sw,
                     ),
@@ -98,7 +99,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     delay: const Duration(milliseconds: 200),
                     child: _InfoCard(
                       icon: Icons.tag_rounded,
-                      title: 'Version',
+                      title: localization.t('version'),
                       subtitle: 'v1.0.0',
                       sw: sw,
                     ),
@@ -110,8 +111,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     delay: const Duration(milliseconds: 250),
                     child: _InfoCard(
                       icon: Icons.calendar_today_rounded,
-                      title: 'Release Date',
-                      subtitle: 'January 2024',
+                      title: localization.t('release'),
+                      subtitle: localization.t('release_month'),
                       sw: sw,
                     ),
                   ),
@@ -122,8 +123,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     delay: const Duration(milliseconds: 300),
                     child: _InfoCard(
                       icon: Icons.description_rounded,
-                      title: 'Description',
-                      subtitle: 'Track your toothbrush replacement schedule and maintain optimal oral hygiene',
+                      title: localization.t('description'),
+                      subtitle: localization.t('about_app'),
                       sw: sw,
                     ),
                   ),
@@ -134,7 +135,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   AnimateOnOpen(
                     delay: const Duration(milliseconds: 350),
                     child: _SectionTitle(
-                      title: 'Frequently Asked Questions',
+                      title: localization.t('faq'),
                       sw: sw,
                     ),
                   ),
@@ -149,7 +150,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   AnimateOnOpen(
                     delay: const Duration(milliseconds: 500),
                     child: _SectionTitle(
-                      title: 'Support',
+                      title: localization.t('support'),
                       sw: sw,
                     ),
                   ),
@@ -160,7 +161,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     delay: const Duration(milliseconds: 550),
                     child: _SupportCard(
                       icon: Icons.email_rounded,
-                      title: 'Email Support',
+                      title: localization.t('email_help'),
                       subtitle: 'support@smileytoothy.com',
                       sw: sw,
                     ),
@@ -172,7 +173,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     delay: const Duration(milliseconds: 600),
                     child: _SupportCard(
                       icon: Icons.language_rounded,
-                      title: 'Website',
+                      title: localization.t('website'),
                       subtitle: 'www.smileytoothy.com',
                       sw: sw,
                     ),
@@ -184,8 +185,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     delay: const Duration(milliseconds: 650),
                     child: _SupportCard(
                       icon: Icons.privacy_tip_rounded,
-                      title: 'Privacy Policy',
-                      subtitle: 'View our privacy policy',
+                      title: localization.t('privacy'),
+                      subtitle: localization.t('view_privacy'),
                       sw: sw,
                     ),
                   ),
@@ -196,8 +197,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     delay: const Duration(milliseconds: 700),
                     child: _SupportCard(
                       icon: Icons.description_rounded,
-                      title: 'Terms & Conditions',
-                      subtitle: 'View our terms',
+                      title: localization.t('terms'),
+                      subtitle: localization.t('view_terms'),
                       sw: sw,
                     ),
                   ),
@@ -215,24 +216,24 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   List<Widget> _buildFAQItems(double sw, double sh) {
     final faqs = [
       {
-        'question': 'How often should I replace my toothbrush?',
-        'answer': 'The American Dental Association recommends replacing your toothbrush every 3-4 months, or sooner if the bristles are frayed or worn.',
+        'question': localization.t('faq_replace'),
+        'answer': localization.t('faq_replace_body'),
       },
       {
-        'question': 'How does the app track my toothbrush?',
-        'answer': 'Simply tap "Start" when you get a new toothbrush. The app will automatically count down 90 days and remind you when it\'s time to replace it.',
+        'question': localization.t('faq_track'),
+        'answer': localization.t('faq_track_body'),
       },
       {
-        'question': 'Can I reset the timer?',
-        'answer': 'Yes! You can tap "Get New" or "Replace" to start a new 90-day cycle whenever you replace your toothbrush.',
+        'question': localization.t('faq_reset'),
+        'answer': localization.t('faq_reset_body'),
       },
       {
-        'question': 'What are the schedule reminders?',
-        'answer': 'You can set custom brushing schedules (morning, afternoon, evening) and the app will send notifications to remind you.',
+        'question': localization.t('faq_schedule'),
+        'answer': localization.t('faq_schedule_body'),
       },
       {
-        'question': 'How do I view my brushing history?',
-        'answer': 'Go to the Calendar tab to see your complete brushing history. You can tap any date to view details.',
+        'question': localization.t('faq_history'),
+        'answer': localization.t('faq_history_body'),
       },
     ];
 

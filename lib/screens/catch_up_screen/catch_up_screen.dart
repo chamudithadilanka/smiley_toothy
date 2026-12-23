@@ -88,7 +88,7 @@ class _CatchUpScreenState extends State<CatchUpScreen>
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: initialHour, minute: 0),
-      helpText: widget.isMorning ? 'Reschedule Morning' : 'Reschedule Night',
+      helpText: widget.isMorning ? localization.t('reschedule_morning') : localization.t('reschedule_night'),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: ColorScheme.light(
@@ -113,8 +113,8 @@ class _CatchUpScreenState extends State<CatchUpScreen>
         SnackBar(
           content: Text(
             widget.isMorning
-                ? 'Morning time must be between 5:00 AM – 11:00 AM'
-                : 'Night time must be between 6:00 PM – 11:00 PM',
+                ? localization.t('morning_range')
+                : localization.t('night_range'),
           ),
           backgroundColor: Colors.redAccent,
         ),
@@ -139,7 +139,7 @@ class _CatchUpScreenState extends State<CatchUpScreen>
     );
 
     if (!mounted) return;
-    final formatted = picked.format(context);
+    final formatted = '${(picked.hourOfPeriod == 0 ? 12 : picked.hourOfPeriod).toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')} ${picked.period == DayPeriod.am ? 'AM' : 'PM'}';
     target.time = formatted;
     HivService.updateSchedule(target);
 
@@ -152,7 +152,7 @@ class _CatchUpScreenState extends State<CatchUpScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${widget.isMorning ? 'Morning' : 'Night'} brush rescheduled to $formatted',
+          localization.format('saved_time', {'time': localization.time(formatted)}),
         ),
         backgroundColor: Colors.green,
         behavior: SnackBarBehavior.floating,

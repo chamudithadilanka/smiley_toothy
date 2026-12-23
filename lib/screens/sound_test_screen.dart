@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 
@@ -9,7 +10,7 @@ class SoundTestWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sound Test'),
+        title: Text(localization.t('sound_test')),
         backgroundColor: Colors.blue,
       ),
       body: SingleChildScrollView(
@@ -17,67 +18,67 @@ class SoundTestWidget extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Test All Sounds',
+            Text(
+              localization.t('test_all'),
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
             _SoundButton(
-              label: '🎉 Happy Sound',
+              label: localization.t('happy_sound'),
               soundPath: AppConstants.soundHappy,
               color: Colors.green,
             ),
             const SizedBox(height: 10),
             _SoundButton(
-              label: '😢 Sad Sound',
+              label: localization.t('sad_sound'),
               soundPath: AppConstants.soundSad,
               color: Colors.blue,
             ),
             const SizedBox(height: 10),
             _SoundButton(
-              label: '😤 Crash Sound',
+              label: localization.t('crash_sound'),
               soundPath: AppConstants.soundCrash,
               color: Colors.red,
             ),
             const SizedBox(height: 10),
             _SoundButton(
-              label: '😊 Lovely Sound',
+              label: localization.t('lovely_sound'),
               soundPath: AppConstants.soundLovely,
               color: Colors.orange,
             ),
             const SizedBox(height: 10),
             _SoundButton(
-              label: '✅ Success Sound',
+              label: localization.t('success_sound'),
               soundPath: AppConstants.soundSuccess,
               color: Colors.purple,
             ),
             const SizedBox(height: 10),
             _SoundButton(
-              label: '🎯 Completed Sound',
+              label: localization.t('completed_sound'),
               soundPath: AppConstants.soundCompleted,
               color: Colors.teal,
             ),
             const SizedBox(height: 10),
             _SoundButton(
-              label: '⏰ Missed Sound',
+              label: localization.t('missed_sound'),
               soundPath: AppConstants.soundMissed,
               color: Colors.amber,
             ),
             const SizedBox(height: 10),
             _SoundButton(
-              label: '❌ Error Sound',
+              label: localization.t('error_sound'),
               soundPath: AppConstants.soundError,
               color: Colors.pink,
             ),
             const SizedBox(height: 10),
             _SoundButton(
-              label: '🔔 Notification Sound',
+              label: localization.t('alert_sound'),
               soundPath: AppConstants.soundNotification,
               color: Colors.indigo,
             ),
             const SizedBox(height: 10),
             _SoundButton(
-              label: '👆 Click Sound',
+              label: localization.t('tap_sound'),
               soundPath: AppConstants.soundClick,
               color: Colors.cyan,
             ),
@@ -88,20 +89,17 @@ class SoundTestWidget extends StatelessWidget {
                 color: Colors.grey[200],
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Instructions:',
+                    localization.t('instructions'),
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   SizedBox(height: 8),
                   Text(
-                    '1. Make sure device volume is ON\n'
-                    '2. Ensure sound files exist in assets/sounds/\n'
-                    '3. Tap each button to test the sound\n'
-                    '4. Check console for debug messages\n'
-                    '5. If no sound, check file paths in AppConstants',
+                    localization.t('sound_guide'),
+
                   ),
                 ],
               ),
@@ -151,7 +149,7 @@ class _SoundButtonState extends State<_SoundButton> {
         padding: const EdgeInsets.symmetric(vertical: 16),
       ),
       child: Text(
-        _isPlaying ? 'Playing...' : widget.label,
+        _isPlaying ? localization.t('playing') : widget.label,
         style: const TextStyle(
           color: Colors.white,
           fontSize: 16,

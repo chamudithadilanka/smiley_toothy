@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 
 class DialogTheme {
@@ -86,7 +87,7 @@ class DialogTheme {
       context: context,
       title: title,
       message: message,
-      confirmText: 'OK',
+      confirmText: localization.t('ok'),
       onConfirm: onDismiss,
     );
   }
@@ -103,8 +104,8 @@ class DialogTheme {
       context: context,
       title: title,
       message: message,
-      confirmText: 'Confirm',
-      cancelText: 'Cancel',
+      confirmText: localization.t('confirm'),
+      cancelText: localization.t('cancel'),
       onConfirm: onConfirm,
       onCancel: onCancel,
       isDangerous: isDangerous,

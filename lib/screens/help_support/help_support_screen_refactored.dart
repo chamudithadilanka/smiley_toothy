@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/core/extensions/responsive_extension.dart';
-import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/core/widgets/app_card.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 
@@ -18,32 +18,32 @@ class _HelpSupportScreenRefactoredState
     extends State<HelpSupportScreenRefactored> {
   int _expandedFaqIndex = -1;
 
-  // FAQ data - extracted to constant
-  static const List<Map<String, String>> _faqs = [
+  List<Map<String, String>> get _faqs => [
+
     {
-      'question': 'How often should I replace my toothbrush?',
+      'question': localization.t('faq_replace'),
       'answer':
-          'The American Dental Association recommends replacing your toothbrush every 3-4 months, or sooner if the bristles are frayed or worn.',
+          localization.t('faq_replace_body'),
     },
     {
-      'question': 'How does the app track my toothbrush?',
+      'question': localization.t('faq_track'),
       'answer':
-          'Simply tap "Start" when you get a new toothbrush. The app will automatically count down 90 days and remind you when it\'s time to replace it.',
+          localization.t('faq_track_body'),
     },
     {
-      'question': 'Can I reset the timer?',
+      'question': localization.t('faq_reset'),
       'answer':
-          'Yes! You can tap "Get New" or "Replace" to start a new 90-day cycle whenever you replace your toothbrush.',
+          localization.t('faq_reset_body'),
     },
     {
-      'question': 'What are the schedule reminders?',
+      'question': localization.t('faq_schedule'),
       'answer':
-          'You can set custom brushing schedules (morning, afternoon, evening) and the app will send notifications to remind you.',
+          localization.t('faq_schedule_body'),
     },
     {
-      'question': 'How do I view my brushing history?',
+      'question': localization.t('faq_history'),
       'answer':
-          'Go to the Calendar tab to see your complete brushing history. You can tap any date to view details.',
+          localization.t('faq_history_body'),
     },
   ];
 
@@ -105,7 +105,7 @@ class _HelpSupportScreenRefactoredState
           ),
           SizedBox(width: context.screenWidth * 0.04),
           Text(
-            'Help & Support',
+            localization.t('help_support'),
             style: TextStyle(
               color: kMainLoadingWhitContainerColor,
               fontSize: context.screenWidth * 0.06,
@@ -124,14 +124,14 @@ class _HelpSupportScreenRefactoredState
       children: [
         AnimateOnOpen(
           delay: AppConstants.delay100,
-          child: SectionTitle(title: 'App Details'),
+          child: SectionTitle(title: localization.t('app_details')),
         ),
         SizedBox(height: context.screenHeight * 0.015),
         AnimateOnOpen(
           delay: AppConstants.delay150,
           child: InfoCard(
             icon: Icons.info_rounded,
-            title: 'App Name',
+            title: localization.t('app_title'),
             subtitle: AppConstants.appName,
             iconSize: context.screenWidth * 0.06,
           ),
@@ -141,7 +141,7 @@ class _HelpSupportScreenRefactoredState
           delay: AppConstants.delay200,
           child: InfoCard(
             icon: Icons.tag_rounded,
-            title: 'Version',
+            title: localization.t('version'),
             subtitle: AppConstants.appVersion,
             iconSize: context.screenWidth * 0.06,
           ),
@@ -151,8 +151,8 @@ class _HelpSupportScreenRefactoredState
           delay: AppConstants.delay250,
           child: InfoCard(
             icon: Icons.calendar_today_rounded,
-            title: 'Release Date',
-            subtitle: AppConstants.releaseDate,
+            title: localization.t('release'),
+            subtitle: localization.t('release_month'),
             iconSize: context.screenWidth * 0.06,
           ),
         ),
@@ -161,8 +161,8 @@ class _HelpSupportScreenRefactoredState
           delay: AppConstants.delay300,
           child: InfoCard(
             icon: Icons.description_rounded,
-            title: 'Description',
-            subtitle: AppConstants.appDescription,
+            title: localization.t('description'),
+            subtitle: localization.t('about_app'),
             iconSize: context.screenWidth * 0.06,
           ),
         ),
@@ -177,7 +177,7 @@ class _HelpSupportScreenRefactoredState
       children: [
         AnimateOnOpen(
           delay: AppConstants.delay350,
-          child: SectionTitle(title: 'Frequently Asked Questions'),
+          child: SectionTitle(title: localization.t('faq')),
         ),
         SizedBox(height: context.screenHeight * 0.015),
         ..._buildFaqItems(context),
@@ -213,14 +213,14 @@ class _HelpSupportScreenRefactoredState
       children: [
         AnimateOnOpen(
           delay: AppConstants.delay400,
-          child: SectionTitle(title: 'Support'),
+          child: SectionTitle(title: localization.t('support')),
         ),
         SizedBox(height: context.screenHeight * 0.015),
         AnimateOnOpen(
           delay: AppConstants.delay500,
           child: _SupportItemWidget(
             icon: Icons.email_rounded,
-            title: 'Email Support',
+            title: localization.t('email_help'),
             subtitle: AppConstants.supportEmail,
           ),
         ),
@@ -229,7 +229,7 @@ class _HelpSupportScreenRefactoredState
           delay: AppConstants.delay550,
           child: _SupportItemWidget(
             icon: Icons.language_rounded,
-            title: 'Website',
+            title: localization.t('website'),
             subtitle: AppConstants.website,
           ),
         ),
@@ -238,8 +238,8 @@ class _HelpSupportScreenRefactoredState
           delay: AppConstants.delay600,
           child: _SupportItemWidget(
             icon: Icons.privacy_tip_rounded,
-            title: 'Privacy Policy',
-            subtitle: 'View our privacy policy',
+            title: localization.t('privacy'),
+            subtitle: localization.t('view_privacy'),
           ),
         ),
         SizedBox(height: context.screenHeight * 0.01),
@@ -247,8 +247,8 @@ class _HelpSupportScreenRefactoredState
           delay: AppConstants.delay650,
           child: _SupportItemWidget(
             icon: Icons.description_rounded,
-            title: 'Terms & Conditions',
-            subtitle: 'View our terms',
+            title: localization.t('terms'),
+            subtitle: localization.t('view_terms'),
           ),
         ),
       ],

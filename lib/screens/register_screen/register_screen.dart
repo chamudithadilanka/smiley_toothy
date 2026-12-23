@@ -9,18 +9,19 @@ import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/l10n/translations.dart';
 import '../../service/hive_service.dart';
 
 // --- Avatar options (existing app assets) ------------------------------------
 const List<Map<String, dynamic>> kAvatarOptions = [
-  {'asset': 'assets/image/normal.png',                'label': 'Normal'},
-  {'asset': 'assets/image/happy.png',                 'label': 'Happy'},
-  {'asset': 'assets/image/sad.png',                   'label': 'Sad'},
-  {'asset': 'assets/image/splash_screen_teeth.png',   'label': 'Classic'},
-  {'asset': 'assets/image/lovly_tooth.png',           'label': 'Lovely'},
-  {'asset': 'assets/image/smile_teeth_with_brush.png','label': 'Brush'},
-  {'asset': 'assets/image/hello.png',                 'label': 'Hello'},
-  {'asset': 'assets/image/crash.png',                 'label': 'Crash'},
+  {'asset': 'assets/image/normal.png',                'label': 'avatar_normal'},
+  {'asset': 'assets/image/happy.png',                 'label': 'avatar_happy'},
+  {'asset': 'assets/image/sad.png',                   'label': 'avatar_sad'},
+  {'asset': 'assets/image/splash_screen_teeth.png',   'label': 'avatar_classic'},
+  {'asset': 'assets/image/lovly_tooth.png',           'label': 'avatar_lovely'},
+  {'asset': 'assets/image/smile_teeth_with_brush.png','label': 'avatar_brush'},
+  {'asset': 'assets/image/hello.png',                 'label': 'avatar_hello'},
+  {'asset': 'assets/image/crash.png',                 'label': 'avatar_crash'},
 ];
 
 /// Returns the asset path for the currently saved avatar index.
@@ -115,8 +116,8 @@ class _RegisterScreenState extends State<RegisterScreen>
 
     if (name.isEmpty || lastName.isEmpty || age == null || _selectGender == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fill all fields'),
+        SnackBar(
+          content: Text(localization.t('fill_fields')),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -125,11 +126,27 @@ class _RegisterScreenState extends State<RegisterScreen>
 
     setState(() => _isRegisterLoading = true);
 
-    HivService.saveUser(
-      UserModel(name: name, lastName: lastName, age: age, gender: _selectGender!),
-    );
-    HivService.saveAvatarIndex(_selectedAvatar);
-    await Notifications.scheduleDailyReminders();
+    try {
+      await HivService.saveAvatarIndex(_selectedAvatar);
+      await HivService.saveUser(
+        UserModel(name: name, lastName: lastName, age: age, gender: _selectGender!),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isRegisterLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localization.t('save_failed'))),
+      );
+      return;
+    }
+    // A saved profile is usable even when reminders are unavailable.
+    Notifications.scheduleDailyReminders().catchError((Object error) {
+      debugPrint('Could not set up reminders: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localization.t('reminder_failed'))),
+      );
+    });
 
     await Future.delayed(const Duration(milliseconds: 800));
 
@@ -234,6 +251,41 @@ class _AvatarStep extends StatelessWidget {
     return isAdult ? _buildAdultDesign(context) : _buildChildDesign(context);
   }
 
+  Widget _languageMenu(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: PopupMenuButton<String>(
+        tooltip: context.tr('select_language'),
+        initialValue: localization.currentLanguage,
+        onSelected: (code) async {
+          try {
+            await localization.setLanguage(code);
+          } catch (_) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(context.tr('save_failed'))),
+              );
+            }
+          }
+        },
+        itemBuilder: (_) => [
+          for (final code in AppTranslations.supportedLanguages)
+            PopupMenuItem(value: code, child: Text(AppTranslations.getLanguageName(code))),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.language_rounded, size: 20, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(AppTranslations.getLanguageName(localization.currentLanguage),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+            const Icon(Icons.arrow_drop_down_rounded, color: Colors.white),
+          ]),
+        ),
+      ),
+    );
+  }
+
   // ── Adult Design: Professional, sleek, modern ──
   Widget _buildAdultDesign(BuildContext context) {
     return AnimateOnOpen(
@@ -243,7 +295,7 @@ class _AvatarStep extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(height: sh * 0.02),
+            _languageMenu(context),
 
             // Professional badge
             Container(
@@ -259,7 +311,7 @@ class _AvatarStep extends StatelessWidget {
                   Icon(Icons.verified_rounded, color: Colors.greenAccent, size: sw * 0.04),
                   SizedBox(width: sw * 0.02),
                   Text(
-                    'Professional Mode',
+                    localization.t('professional'),
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.9),
                       fontSize: sw * 0.032,
@@ -335,7 +387,7 @@ class _AvatarStep extends StatelessWidget {
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
               child: Text(
-                kAvatarOptions[selectedAvatar]['label'] as String,
+                localization.t(kAvatarOptions[selectedAvatar]['label'] as String),
                 key: ValueKey(selectedAvatar),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.85),
@@ -409,7 +461,7 @@ class _AvatarStep extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 4),
                             child: Text(
-                              kAvatarOptions[i]['label'] as String,
+                              localization.t(kAvatarOptions[i]['label'] as String),
                               style: TextStyle(
                                 color: isSel
                                     ? Colors.white
@@ -449,7 +501,7 @@ class _AvatarStep extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(height: sh * 0.02),
+            _languageMenu(context),
 
             // Fun title with emoji
             Text('🪥 ${localization.t('choose_avatar')} 🪥',
@@ -517,7 +569,7 @@ class _AvatarStep extends StatelessWidget {
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
               child: Text(
-                kAvatarOptions[selectedAvatar]['label'] as String,
+                localization.t(kAvatarOptions[selectedAvatar]['label'] as String),
                 key: ValueKey(selectedAvatar),
                 style: TextStyle(
                   color: Colors.amber,
@@ -592,7 +644,7 @@ class _AvatarStep extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 4),
                             child: Text(
-                              kAvatarOptions[i]['label'] as String,
+                              localization.t(kAvatarOptions[i]['label'] as String),
                               style: TextStyle(
                                 color: isSel ? Colors.white : Colors.white.withValues(alpha: 0.6),
                                 fontSize: 8,

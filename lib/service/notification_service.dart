@@ -1,4 +1,5 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz;
 import '../models/schedule_model.dart';
@@ -40,11 +41,11 @@ class NotificationService {
 
   // ── Notification details ──
   static NotificationDetails _notificationDetails() {
-    return const NotificationDetails(
+    return NotificationDetails(
       android: AndroidNotificationDetails(
         'brush_reminder',
-        'Brush Reminders',
-        channelDescription: '30 minute brush reminders',
+        localization.t('legacy_reminders'),
+        channelDescription: localization.t('legacy_desc'),
         importance: Importance.high,
         priority:   Priority.high,
         icon:       '@mipmap/ic_launcher',
@@ -97,9 +98,9 @@ class NotificationService {
     await _plugin.zonedSchedule(
       notifId,
       isMorning
-          ? '☀️ Morning Brush Reminder'
-          : '🌙 Night Brush Reminder',
-      'Brush time in 30 minutes! (${schedule.time}) 🦷 Get ready!',
+          ? localization.t('legacy_morning')
+          : localization.t('legacy_night'),
+      localization.format('legacy_alert', {'time': localization.time(schedule.time)}),
       tz.TZDateTime.from(reminderTime, tz.local),
       _notificationDetails(),
 
@@ -134,8 +135,8 @@ class NotificationService {
   static Future<void> showTestNotification() async {
     await _plugin.show(
       9999,
-      '🦷 Test Notification',
-      'Notifications are working perfectly!',
+      localization.t('test_alert'),
+      localization.t('alerts_work'),
       _notificationDetails(),
     );
   }

@@ -1,30 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/service/sound_service.dart';
 
 /// Utility class for common helper functions
 class AppUtils {
   /// Format date to readable string
   static String formatDate(DateTime date) {
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
+    return localization.date(date, 'd MMMM y');
+
   }
 
   /// Get day name from DateTime
   static String getDayName(DateTime date) {
-    const days = ['sun', 'mon', 'tue', 'wed', 'thur', 'fri', 'sat'];
-    return days[date.weekday % 7];
+    return localization.weekday(date.weekday);
+
   }
 
   /// Get month name from DateTime
   static String getMonthName(DateTime date) {
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-    return months[date.month - 1];
+    return localization.date(date, 'MMMM');
+
   }
 
   /// Create date key for comparison (YYYY-MM-DD)

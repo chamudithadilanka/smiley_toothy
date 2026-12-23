@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/screens/ai_agent/tooth_chat_screen.dart';
 import 'package:smiley_toothy/screens/brush_history_screen/brush_history_screen.dart';
@@ -86,7 +87,7 @@ class _HomeScreenSidebarState extends State<HomeScreenSidebar>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Menu',
+                      localization.t('menu'),
                       style: TextStyle(
                         color: kMainLoadingWhitContainerColor,
                         fontSize: sw * 0.06,
@@ -119,43 +120,43 @@ class _HomeScreenSidebarState extends State<HomeScreenSidebar>
                   children: [
                     _SidebarMenuItem(
                       icon: Icons.home_rounded,
-                      label: 'Home',
+                      label: localization.t('home'),
                       onTap: widget.onClose,
                       sw: sw,
                     ),
                     _SidebarMenuItem(
                       icon: Icons.calendar_today_rounded,
-                      label: 'Calendar',
+                      label: localization.t('calendar'),
                       onTap: () => _navigateTo(const CalenderScreen()),
                       sw: sw,
                     ),
                     _SidebarMenuItem(
                       icon: Icons.history_rounded,
-                      label: 'Brush History',
+                      label: localization.t('brush_history'),
                       onTap: () => _navigateTo(const BrushHistoryScreen()),
                       sw: sw,
                     ),
                     _SidebarMenuItem(
                       icon: Icons.person_rounded,
-                      label: 'Profile',
+                      label: localization.t('profile'),
                       onTap: () => _navigateTo(const ProfileScreen()),
                       sw: sw,
                     ),
                     _SidebarMenuItem(
                       icon: Icons.bolt_rounded,
-                      label: 'Chat with Tooth',
+                      label: localization.t('chat_with_tooth'),
                       onTap: () => _navigateTo(const ToothChatScreen()),
                       sw: sw,
                     ),
                     _SidebarMenuItem(
                       icon: Icons.settings_rounded,
-                      label: 'Settings',
+                      label: localization.t('settings'),
                       onTap: widget.onClose,
                       sw: sw,
                     ),
                     _SidebarMenuItem(
                       icon: Icons.help_rounded,
-                      label: 'Help & Support',
+                      label: localization.t('help_support'),
                       onTap: () => _navigateTo(const HelpSupportScreen()),
                       sw: sw,
                     ),
@@ -233,14 +234,14 @@ class _SidebarMenuItem extends StatelessWidget {
               size: sw * 0.06,
             ),
             SizedBox(width: sw * 0.04),
-            Text(
+            Expanded(child: Text(
               label,
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor,
                 fontSize: sw * 0.04,
                 fontWeight: FontWeight.w500,
               ),
-            ),
+            )),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
@@ -41,16 +42,16 @@ class _HomeScreenContainerBoxRightState
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            title: const Text('🪥 New Brush?'),
+            title: Text(localization.t('brush_prompt')),
             content: Text(
               _hasStarted
-                  ? 'Replace your current brush and start the 3-month timer again?'
-                  : 'Start tracking your toothbrush? We\'ll remind you to replace it in 3 months!',
+                  ? localization.t('brush_reset')
+                  : localization.t('brush_begin'),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
+                child: Text(localization.t('cancel')),
               ),
               ElevatedButton(
                 onPressed: () {
@@ -64,8 +65,8 @@ class _HomeScreenContainerBoxRightState
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'Yes, Start!',
+                child: Text(
+                  localization.t('yes_start'),
                   style: TextStyle(color: Colors.white),
                 ),
               ),
@@ -111,7 +112,7 @@ class _HomeScreenContainerBoxRightState
           children: [
             // ── Title ──
             Text(
-              _isExpired ? "🚨 Replace Brush!" : "Brush Expires In:",
+              _isExpired ? localization.t('replace_now') : localization.t('expires'),
               style: TextStyle(
                 color:
                     _isExpired
@@ -146,7 +147,7 @@ class _HomeScreenContainerBoxRightState
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              '+ Start',
+                              localization.t('plus_start'),
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -169,7 +170,7 @@ class _HomeScreenContainerBoxRightState
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              'Get New 🪥',
+                              localization.t('get_new'),
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -192,7 +193,7 @@ class _HomeScreenContainerBoxRightState
                                 ),
                               ),
                               TextSpan(
-                                text: ' days',
+                                text: localization.t('day_suffix'),
                                 style: TextStyle(
                                   color: kMainLoadingWhitContainerColor
                                       .withValues(alpha: 0.8),
@@ -228,7 +229,7 @@ class _HomeScreenContainerBoxRightState
                         GestureDetector(
                           onTap: _onStartNewBrush,
                           child: Text(
-                            'Tap to replace',
+                            localization.t('tap_replace'),
                             style: TextStyle(
                               color: kMainLoadingWhitContainerColor.withValues(
                                 alpha: 0.5,

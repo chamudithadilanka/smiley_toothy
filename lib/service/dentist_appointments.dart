@@ -104,6 +104,16 @@ class DentistAppointments {
       ..sort((a, b) => a.date.compareTo(b.date));
   }
 
+  /// Update existing alarms in place without changing the user's visit details.
+  Future<void> refreshLanguage() async {
+    final now = DateTime.now();
+    for (final visit in await load()) {
+      if (visit.wantsAlert && visit.scheduled && visit.alertAt.isAfter(now)) {
+        await schedule(visit);
+      }
+    }
+  }
+
   Future<void> _write(DentistVisit visit, {bool remove = false}) async {
     final box = await _box();
     final raw = box.get('reminders');

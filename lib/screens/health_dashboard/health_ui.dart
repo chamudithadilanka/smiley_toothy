@@ -317,7 +317,11 @@ class RoutineRows extends StatelessWidget {
       morning ? amber : purple,
       context.tr(morning ? 'morning_routine' : 'night_routine'),
       subtitle:
-          done ? context.tr('done') : slot?.time ?? context.tr('open_routine'),
+          done
+              ? context.tr('done')
+              : slot == null
+              ? context.tr('open_routine')
+              : localization.time(slot.time),
       end: done ? const Icon(Icons.check_circle_rounded, color: mint) : null,
       onTap:
           done

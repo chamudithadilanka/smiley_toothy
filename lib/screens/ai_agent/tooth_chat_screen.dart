@@ -6,10 +6,30 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 
 enum ToothMood { happy, sad, crash, normal }
+
+/// Convert a requested brush time to the format used by stored schedules.
+String? chatBrushTime(String message) {
+  final text = message.toLowerCase();
+  if (!RegExp(r'schedule|brush|time|දත් මදි|දත් මැද|කාලසටහන|මතක් කරන්න|වේලාව').hasMatch(text)) {
+    return null;
+  }
+  final match = RegExp(r'(?:^|[^0-9])(\d{1,2})[:.](\d{2})(?!\d)\s*(am|pm)?').firstMatch(text);
+  if (match == null) return null;
+  var hour = int.parse(match[1]!);
+  final minute = match[2]!;
+  if (hour > 23 || int.parse(minute) > 59) return null;
+  final pm = RegExp(r'ප\.?\s*ව\.|සවස|හවස|රෑ|රාත්‍රි|රාත්‍රී').hasMatch(text);
+  final am = RegExp(r'පෙ\.?\s*ව\.|උදේ|උදෑසන').hasMatch(text);
+  final period = match[3] ?? (pm ? 'pm' : am ? 'am' : null);
+  if (period != null && (hour < 1 || hour > 12)) return null;
+  if (period != null) hour = hour % 12 + (period == 'pm' ? 12 : 0);
+  return '${hour % 12 == 0 ? 12 : hour % 12}:$minute ${hour < 12 ? "AM" : "PM"}';
+}
 
 class ToothChatScreen extends StatefulWidget {
   const ToothChatScreen({super.key});
@@ -76,7 +96,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
 
     final morning = schedules.where((s) => s.title == 'Morning').firstOrNull;
     final night = schedules.where((s) => s.title == 'Night').firstOrNull;
-    
+
     if (morning == null || night == null) return ToothMood.normal;
 
     final morningDone = morning.isCompleted;
@@ -108,10 +128,10 @@ class _ToothChatScreenState extends State<ToothChatScreen>
       final scheduled = DateTime(now.year, now.month, now.day, h, m);
       return now.isAfter(scheduled);
     } on FormatException catch (e) {
-      print('Error parsing time: ${s.time} - $e');
+      debugPrint('Error parsing time: ${s.time} - $e');
       return false;
     } catch (e) {
-      print('Unexpected error in _isTimePassed: $e');
+      debugPrint('Unexpected error in _isTimePassed: $e');
       return false;
     }
   }
@@ -126,10 +146,10 @@ class _ToothChatScreenState extends State<ToothChatScreen>
           color: const Color(0xFF2E7D32),
           accentColor: const Color(0xFF4CAF50),
           bgColor: const Color(0xFFF1F8F1),
-          moodLabel: 'Feeling Amazing! 🌟',
-          moodBadge: 'All brushed today!',
+          moodLabel: localization.t('happy_mood'),
+          moodBadge: localization.t('happy_badge'),
           greeting:
-              "YAY!! 🎉 You brushed today! I'm SO happy and proud of you!! Keep it up superstar! ✨",
+              localization.t('happy_hello'),
           personality:
               '''You are Sparkle, an extremely happy and energetic tooth character emoji assistant. You celebrate every brushing win, use lots of emojis, and give enthusiastic dental advice.''',
         );
@@ -141,10 +161,10 @@ class _ToothChatScreenState extends State<ToothChatScreen>
           color: const Color(0xFF1565C0),
           accentColor: const Color(0xFF42A5F5),
           bgColor: const Color(0xFFF0F6FF),
-          moodLabel: 'A little sad today... 💧',
-          moodBadge: 'You missed one brush',
+          moodLabel: localization.t('sad_mood'),
+          moodBadge: localization.t('sad_badge'),
           greeting:
-              "I missed you today... 😢 You forgot to brush once and it made me really sad... Will you take better care of me?",
+              localization.t('sad_hello'),
           personality:
               '''You are Denty, a sad and slightly gloomy tooth character. You gently remind users about their missed brushing and give caring dental advice.''',
         );
@@ -156,10 +176,10 @@ class _ToothChatScreenState extends State<ToothChatScreen>
           color: const Color(0xFFC62828),
           accentColor: const Color(0xFFEF5350),
           bgColor: const Color(0xFFFFF5F5),
-          moodLabel: 'Very upset right now! 💢',
-          moodBadge: 'No brushing today!',
+          moodLabel: localization.t('angry_mood'),
+          moodBadge: localization.t('angry_badge'),
           greeting:
-              "EXCUSE ME?! 😤 You skipped brushing ALL DAY?! Both morning AND night?! I am NOT okay with this!!",
+              localization.t('angry_hello'),
           personality:
               '''You are Grumpy, a dramatically angry and frustrated tooth character. You are upset about missed brushing but still give helpful dental advice.''',
         );
@@ -171,10 +191,10 @@ class _ToothChatScreenState extends State<ToothChatScreen>
           color: const Color(0xFF0277BD),
           accentColor: const Color(0xFF4DC8F5),
           bgColor: const Color(0xFFF0FAFF),
-          moodLabel: 'Ready to help you! 😊',
-          moodBadge: 'Ready to chat!',
+          moodLabel: localization.t('ready_mood'),
+          moodBadge: localization.t('ready_badge'),
           greeting:
-              "Hey there! 😊 I'm Chomper, your friendly tooth buddy! Ready to help you keep me healthy and shiny? 🦷",
+              localization.t('ready_hello'),
           personality:
               '''You are Chomper, a friendly and motivating tooth character. You give helpful dental tips and encourage good oral hygiene habits.''',
         );
@@ -407,13 +427,13 @@ class _ToothChatScreenState extends State<ToothChatScreen>
     try {
       _speechEnabled = await _speechToText.initialize(
         onError: (error) {
-          print('Speech error: $error');
+          debugPrint('Speech error: $error');
           if (_isVoiceMode && mounted) {
             setState(() => _isListening = false);
           }
         },
         onStatus: (status) {
-          print('Speech status: $status');
+          debugPrint('Speech status: $status');
           if (status == 'notListening' && _isVoiceMode && !_isSpeaking && mounted) {
             // Auto-restart listening in voice mode
             Future.delayed(const Duration(milliseconds: 500), () {
@@ -424,22 +444,22 @@ class _ToothChatScreenState extends State<ToothChatScreen>
           }
         },
       );
-      
+
       if (!_speechEnabled && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Microphone permission required for voice features'),
+          SnackBar(
+            content: Text(localization.t('microphone_needed')),
             backgroundColor: Colors.orange,
           ),
         );
       }
-      
+
       // Configure TTS
-      await _flutterTts.setLanguage('en-US');
+      await _flutterTts.setLanguage(localization.speechLocale);
       await _flutterTts.setSpeechRate(0.5);
       await _flutterTts.setVolume(1.0);
       await _flutterTts.setPitch(1.0);
-      
+
       _flutterTts.setCompletionHandler(() {
         if (mounted) {
           setState(() => _isSpeaking = false);
@@ -454,15 +474,15 @@ class _ToothChatScreenState extends State<ToothChatScreen>
         }
       });
     } catch (e) {
-      print('Voice init error: $e');
+      debugPrint('Voice init error: $e');
     }
   }
 
   Future<void> _startListening() async {
     if (!_speechEnabled) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Speech recognition not available'),
+        SnackBar(
+          content: Text(localization.t('voice_unavailable')),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -484,9 +504,12 @@ class _ToothChatScreenState extends State<ToothChatScreen>
           }
         }
       },
-      listenFor: const Duration(seconds: 30),
-      pauseFor: const Duration(seconds: 3),
-      localeId: 'en_US',
+      listenOptions: SpeechListenOptions(
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 3),
+        localeId: localization.speechLocale.replaceAll('-', '_'),
+      ),
+
     );
 
     setState(() => _isListening = true);
@@ -503,14 +526,9 @@ class _ToothChatScreenState extends State<ToothChatScreen>
       setState(() => _isSpeaking = true);
       await _flutterTts.speak(text);
     } catch (e) {
-      print('TTS error: $e');
+      debugPrint('TTS error: $e');
       setState(() => _isSpeaking = false);
     }
-  }
-
-  Future<void> _stopSpeaking() async {
-    await _flutterTts.stop();
-    setState(() => _isSpeaking = false);
   }
 
   void _toggleVoiceMode() {
@@ -529,7 +547,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
     if (text.isEmpty || _isLoading) return;
     if (_apiKey.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('AI chat is not configured on this device.')),
+        SnackBar(content: Text(localization.t('chat_unavailable'))),
       );
       return;
     }
@@ -544,7 +562,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
 
     try {
       final messages = <Map<String, String>>[
-        {"role": "system", "content": _moodConfig.personality},
+        {"role": "system", "content": localization.currentLanguage == 'si' ? '${_moodConfig.personality} Reply in natural Sinhala using Sinhala script.' : _moodConfig.personality},
       ];
 
       for (final msg in _messages) {
@@ -573,19 +591,19 @@ class _ToothChatScreenState extends State<ToothChatScreen>
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        
+
         if (data is! Map || data['choices'] is! List || data['choices'].isEmpty) {
-          _handleError('Invalid API response format');
+          _handleError(localization.t('chat_response'));
           return;
         }
-        
+
         final choice = data['choices'][0];
         if (choice is! Map || choice['message'] is! Map) {
-          _handleError('Invalid choice format in API response');
+          _handleError(localization.t('chat_choice'));
           return;
         }
-        
-        final replyText = choice['message']['content'] ?? 'Sorry, I could not understand that 😅';
+
+        final replyText = choice['message']['content'] ?? localization.t('chat_unknown');
 
         if (mounted) {
           setState(() {
@@ -600,19 +618,20 @@ class _ToothChatScreenState extends State<ToothChatScreen>
           // Speak the AI response
           _speakText(replyText);
         }
-        
+
         _tryCreateScheduleFromMessage(text);
       } else {
-        final errorBody = response.body;
-        print('API Error ${response.statusCode}: $errorBody');
-        _handleError('API error ${response.statusCode}');
+        debugPrint('Chat request failed (${response.statusCode})');
+
+        _handleError(localization.format('chat_api', {'code': response.statusCode}));
       }
     } on SocketException catch (_) {
-      _handleError('No internet connection 📶');
+      _handleError(localization.t('chat_offline'));
     } on FormatException catch (_) {
-      _handleError('Invalid response format from server');
-    } catch (e) {
-      _handleError('Error: ${e.toString()}');
+      _handleError(localization.t('chat_format'));
+    } catch (_) {
+      _handleError(localization.t('chat_failed'));
+
     }
   }
 
@@ -621,7 +640,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
       setState(() {
         _messages.add(
           _ChatMessage(
-            text: "Oops! $msg Please try again 😅",
+            text: localization.format('chat_retry', {'message': msg}),
             isUser: false,
           ),
         );
@@ -631,53 +650,37 @@ class _ToothChatScreenState extends State<ToothChatScreen>
   }
 
   void _tryCreateScheduleFromMessage(String userMessage) {
-    final lowerMessage = userMessage.toLowerCase();
-    
-    if (lowerMessage.contains('schedule') || lowerMessage.contains('brush') || lowerMessage.contains('time')) {
-      final timePattern = RegExp(r'(\d{1,2}):(\d{2})\s*(am|pm)?', caseSensitive: false);
-      final match = timePattern.firstMatch(userMessage);
-      
-      if (match != null) {
-        final hour = match.group(1);
-        final minute = match.group(2);
-        final period = match.group(3)?.toUpperCase() ?? 'AM';
-        final time = '$hour:$minute $period';
-        
-        final dateKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
-        final schedule = ScheduleModel(
-          title: 'Custom',
-          time: time,
-          durationMinutes: 2,
-          isEnabled: true,
-          dateKey: dateKey,
-          isCompleted: false,
-        );
-        
-        HivService.saveSchedule(schedule);
-        
-        if (mounted) {
-          setState(() {
-            _messages.add(
-              _ChatMessage(
-                text: '✅ I\'ve created a brushing schedule for $time! Make sure to brush at that time.',
-                isUser: false,
-              ),
-            );
-          });
-        }
-      }
+    final time = chatBrushTime(userMessage);
+    if (time == null) return;
+    final schedule = ScheduleModel(
+      title: 'Custom',
+      time: time,
+      durationMinutes: 2,
+      isEnabled: true,
+      dateKey: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+      isCompleted: false,
+    );
+    HivService.saveSchedule(schedule);
+    if (mounted) {
+      setState(() {
+        _messages.add(_ChatMessage(
+          text: localization.format('chat_scheduled', {'time': localization.time(time)}),
+          isUser: false,
+        ));
+      });
     }
+
   }
 
-  final List<Map<String, String>> _quickQuestions = [
-    {'icon': '🦷', 'text': 'How to brush properly?'},
-    {'icon': '⏱️', 'text': 'How long should I brush?'},
-    {'icon': '🪥', 'text': 'Best brushing technique?'},
-    {'icon': '🍎', 'text': 'Foods good for teeth?'},
-    {'icon': '🍬', 'text': 'Foods to avoid?'},
-    {'icon': '💧', 'text': 'Does water help teeth?'},
-    {'icon': '🌙', 'text': 'Why is night brushing important?'},
-    {'icon': '😬', 'text': 'How to prevent cavities?'},
+  List<Map<String, String>> get _quickQuestions => [
+    {'icon': '🦷', 'text': localization.t('ask_how')},
+    {'icon': '⏱️', 'text': localization.t('ask_duration')},
+    {'icon': '🪥', 'text': localization.t('ask_method')},
+    {'icon': '🍎', 'text': localization.t('ask_food')},
+    {'icon': '🍬', 'text': localization.t('ask_avoid')},
+    {'icon': '💧', 'text': localization.t('ask_water')},
+    {'icon': '🌙', 'text': localization.t('ask_night')},
+    {'icon': '😬', 'text': localization.t('ask_decay')},
   ];
 
   @override
@@ -887,7 +890,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
                               style: const TextStyle(fontSize: 18),
                             ),
                             const SizedBox(width: 6),
-                            Text(
+                            Flexible(child: Text(
                               config.name,
                               style: const TextStyle(
                                 color: Colors.white,
@@ -895,7 +898,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.3,
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 2),
@@ -910,14 +913,14 @@ class _ToothChatScreenState extends State<ToothChatScreen>
                               ),
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              'Online · Tooth AI',
+                            Flexible(child: Text(
+                              localization.t('online'),
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.85),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
                               ),
-                            ),
+                            )),
                           ],
                         ),
                       ],
@@ -1146,7 +1149,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
               ),
               const SizedBox(width: 5),
               Text(
-                'Quick Questions',
+                localization.t('quick_questions'),
                 style: TextStyle(
                   color: config.color,
                   fontSize: 12,
@@ -1209,8 +1212,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
   // ── Input Bar ──
   Widget _buildInputBar(_MoodConfig config) {
     final sw = MediaQuery.of(context).size.width;
-    final sh = MediaQuery.of(context).size.height;
-    
+
     // Voice-to-voice mode - big microphone button
     if (_isVoiceMode) {
       return Container(
@@ -1266,10 +1268,10 @@ class _ToothChatScreenState extends State<ToothChatScreen>
                   const SizedBox(width: 8),
                   Text(
                     _isListening
-                        ? 'Listening...'
+                        ? localization.t('listening')
                         : _isSpeaking
-                            ? '${config.name} is speaking...'
-                            : 'Tap to start voice chat',
+                            ? localization.format('speaking', {'name': config.name})
+                            : localization.t('voice_start'),
                     style: TextStyle(
                       color: Colors.grey.shade600,
                       fontSize: 13,
@@ -1336,7 +1338,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
                     ),
                     SizedBox(width: 6),
                     Text(
-                      'Switch to typing',
+                      localization.t('typing_mode'),
                       style: TextStyle(
                         color: Colors.grey.shade600,
                         fontSize: 12,
@@ -1398,7 +1400,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
                         child: TextField(
                           controller: _inputController,
                           decoration: InputDecoration(
-                            hintText: 'Ask ${config.name} anything...',
+                            hintText: localization.format('ask_anything', {'name': config.name}),
                             hintStyle: TextStyle(
                               color: Colors.grey.shade400,
                               fontSize: 14,
@@ -1528,7 +1530,7 @@ class _ToothChatScreenState extends State<ToothChatScreen>
                           ),
                           SizedBox(width: 6),
                           Text(
-                            'Voice mode',
+                            localization.t('voice_mode'),
                             style: TextStyle(
                               color: Colors.grey.shade600,
                               fontSize: 11,

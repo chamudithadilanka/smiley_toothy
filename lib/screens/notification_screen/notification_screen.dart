@@ -4,19 +4,26 @@ import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
-import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
+import '../../notifications/reminder_action.dart';
+import '../../notifications/reminder_navigation.dart';
 import 'package:smiley_toothy/screens/catch_up_screen/catch_up_screen.dart';
 
-Future<void> notificationDialog(BuildContext context) {
-  return showDialog(
+Future<void> notificationDialog(BuildContext context) async {
+  final result = await showDialog<ReminderAction>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder: (_) => const AnimateOnOpen(
-      duration: Duration(milliseconds: 400),
-      beginOffset: Offset(0, 0.15),
-      child: NotificationDialogWidget(),
-    ),
+    builder:
+        (_) =>
+            MediaQuery.disableAnimationsOf(context)
+                ? const NotificationDialogWidget()
+                : const AnimateOnOpen(
+                  duration: Duration(milliseconds: 400),
+                  beginOffset: Offset(0, 0.15),
+                  child: NotificationDialogWidget(),
+                ),
   );
+  if (result == null || !context.mounted) return;
+  await openReminder(context, result);
 }
 
 class NotificationDialogWidget extends StatefulWidget {
@@ -43,6 +50,7 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
     if (!mounted) return;
 
     // 2. Fetch and sort notifications
+    HivService.markNotificationsSeen();
     _refreshNotifications();
   }
 
@@ -76,12 +84,15 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
 
   void _deleteSingle(Map<String, dynamic> item) {
     HivService.deleteNotification(item);
-    Notifications.cancelSpecificDeliveredNotification(item);
+    final id = item['id']?.toString();
+    if (id != null) Notifications.clearDeliveredNotifications(historyId: id);
     setState(() {
-      _notifications.removeWhere((e) =>
-          e['id'] == item['id'] &&
-          e['title'] == item['title'] &&
-          e['date'] == item['date']);
+      _notifications.removeWhere(
+        (e) =>
+            e['id'] == item['id'] &&
+            e['title'] == item['title'] &&
+            e['date'] == item['date'],
+      );
     });
   }
 
@@ -93,19 +104,20 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
       final yesterday = today.subtract(const Duration(days: 1));
       final itemDate = DateTime(date.year, date.month, date.day);
 
-      final hourStr = date.hour == 0
-          ? '12'
-          : date.hour > 12
+      final hourStr =
+          date.hour == 0
+              ? '12'
+              : date.hour > 12
               ? (date.hour - 12).toString().padLeft(2, '0')
               : date.hour.toString().padLeft(2, '0');
       final minStr = date.minute.toString().padLeft(2, '0');
       final period = date.hour >= 12 ? 'PM' : 'AM';
-      final timeStr = "$hourStr:$minStr $period";
+      final timeStr = localization.time("$hourStr:$minStr $period");
 
       if (itemDate == today) {
-        return "Today • $timeStr";
+        return "${localization.t('today_label')} • $timeStr";
       } else if (itemDate == yesterday) {
-        return "Yesterday • $timeStr";
+        return "${localization.t('yesterday_label')} • $timeStr";
       } else {
         return "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')} • $timeStr";
       }
@@ -123,18 +135,13 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: Container(
         width: dialogWidth,
         height: dialogHeight,
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              kMainBackgroundBlueNormal,
-              kMainBackgroundBlueDark,
-            ],
+            colors: [kMainBackgroundBlueNormal, kMainBackgroundBlueDark],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -159,38 +166,44 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: kMianLoadingIndicatorYellowNormal
-                              .withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.notifications_active_outlined,
-                          color: kMianLoadingIndicatorYellowNormal,
-                          size: 24,
-                        ),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: kMianLoadingIndicatorYellowNormal
+                                  .withValues(alpha: 0.15),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.notifications_active_outlined,
+                              color: kMianLoadingIndicatorYellowNormal,
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            localization.t('notifications'),
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Inter',
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        localization.t('notifications'),
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Inter',
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                   Row(
                     children: [
                       if (_notifications.isNotEmpty)
                         IconButton(
-                          tooltip: 'Clear All',
+                          tooltip: context.tr('clear_alerts'),
                           onPressed: _clearAll,
                           icon: const Icon(
                             Icons.delete_sweep_rounded,
@@ -199,7 +212,10 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                           ),
                         ),
                       IconButton(
-                        tooltip: 'Close',
+                        tooltip:
+                            MaterialLocalizations.of(
+                              context,
+                            ).closeButtonTooltip,
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(
                           Icons.close_rounded,
@@ -218,31 +234,37 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 300),
-                child: _isLoading
-                    ? Center(
-                        key: const ValueKey('loading'),
-                        child: CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            kMianLoadingIndicatorYellowNormal,
+                child:
+                    _isLoading
+                        ? Center(
+                          key: const ValueKey('loading'),
+                          child: CircularProgressIndicator(
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              kMianLoadingIndicatorYellowNormal,
+                            ),
                           ),
-                        ),
-                      )
-                    : _notifications.isEmpty
+                        )
+                        : _notifications.isEmpty
                         ? _buildEmptyState(key: const ValueKey('empty'))
                         : ListView.builder(
-                            key: const ValueKey('list'),
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: _notifications.length,
-                            itemBuilder: (context, index) {
-                              final item = _notifications[index];
-                              return AnimateOnOpen(
-                                duration: const Duration(milliseconds: 400),
-                                delay: Duration(milliseconds: index * 50),
-                                beginOffset: const Offset(-0.05, 0.0),
-                                child: _buildDismissibleCard(item, index),
-                              );
-                            },
-                          ),
+                          key: const ValueKey('list'),
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: _notifications.length,
+                          itemBuilder: (context, index) {
+                            final item = _notifications[index];
+                            if (MediaQuery.disableAnimationsOf(context)) {
+                              return _buildDismissibleCard(item, index);
+                            }
+                            return AnimateOnOpen(
+                              duration: const Duration(milliseconds: 400),
+                              delay: Duration(
+                                milliseconds: index.clamp(0, 4) * 50,
+                              ),
+                              beginOffset: const Offset(-0.05, 0.0),
+                              child: _buildDismissibleCard(item, index),
+                            );
+                          },
+                        ),
               ),
             ),
           ],
@@ -268,8 +290,8 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            "All caught up! 🎉",
+          Text(
+            localization.t('caught_up'),
             style: TextStyle(
               color: Colors.white,
               fontSize: 20,
@@ -316,242 +338,158 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
     );
   }
 
-  // ── Helpers: resolve image asset + accent color from notification type ────
-  _NotifStyle _resolveStyle(String title) {
-    if (title.contains('Missed') || title.contains('missed')) {
-      return _NotifStyle(
-        asset: 'assets/image/sad.png',
-        accentColor: const Color(0xFFFF5252),
-        bgColor: const Color(0xFFFF5252),
-        label: 'Missed',
-      );
-    } else if (title.contains('Completed') || title.contains('completed')) {
-      return _NotifStyle(
-        asset: 'assets/image/happy.png',
-        accentColor: const Color(0xFF69FF47),
-        bgColor: const Color(0xFF69FF47),
-        label: 'Done',
-      );
-    } else if (title.contains('Reminder') || title.contains('reminder')) {
-      return _NotifStyle(
-        asset: 'assets/image/normal.png',
-        accentColor: const Color(0xFF00E5FF),
-        bgColor: const Color(0xFF00E5FF),
-        label: 'Reminder',
-      );
-    } else {
-      return _NotifStyle(
-        asset: 'assets/image/crash.png',
-        accentColor: kMianLoadingIndicatorYellowNormal,
-        bgColor: kMianLoadingIndicatorYellowNormal,
-        label: 'Alert',
-      );
-    }
-  }
-
   Widget _buildNotificationCard(Map<String, dynamic> item) {
-    final title = item['title']?.toString() ?? '';
-    final body = item['body']?.toString() ?? '';
-    final dateStr = item['date']?.toString() ?? '';
-    final formattedDate = _formatDateStr(dateStr);
-    final style = _resolveStyle(title);
-    final isMissed = title.contains('Missed') || title.contains('missed');
-    final isMorning = title.contains('Morning') || title.contains('morning');
-
-    // Extract dateKey from the notification date
-    String? notifDateKey;
-    if (dateStr.isNotEmpty) {
-      try {
-        final dt = DateTime.parse(dateStr);
-        notifDateKey =
-            '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
-      } catch (_) {}
-    }
-
-    return GestureDetector(
-      onTap: isMissed
-          ? () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                PremiumPageRoute(
-                  page: CatchUpScreen(
-                    isMorning: isMorning,
-                    dateKey: notifDateKey,
-                  ),
-                ),
-              );
-            }
-          : null,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Colors.white.withValues(alpha: 0.09),
-              Colors.white.withValues(alpha: 0.03),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.07),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.09),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: IntrinsicHeight(
+    final action = ReminderAction.fromHistory(item['id']?.toString());
+    final slot = action == null ? null : reminderSlot(action);
+    final missed = item['status'] == 'missed' && slot?.isCompleted != true;
+    final done = item['status'] == 'done' || slot?.isCompleted == true;
+    final editable =
+        slot != null && action != null && action.canEdit(slot, DateTime.now());
+    final title =
+        action == null
+            ? item['title']?.toString() ?? ''
+            : context.tr(
+              action.session == 'Morning' ? 'morning_routine' : 'night_routine',
+            );
+    final label =
+        done
+            ? context.tr('done')
+            : missed
+            ? context.tr('brushing_missed')
+            : slot != null
+                ? "${context.tr('brush_alert')}  ·  ${localization.time(slot.time)}"
+                : item['body']?.toString() ?? '';
+    final color =
+        done
+            ? const Color(0xFF008568)
+            : missed
+            ? const Color(0xFFC44C35)
+            : kMainBackgroundBlueDark;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap:
+                missed && action != null && slot != null
+                    ? () {
+                      final nav = Navigator.of(context);
+                      nav.pop();
+                      nav.push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => CatchUpScreen(
+                                isMorning: action.session == 'Morning',
+                                dateKey: action.dateKey,
+                              ),
+                        ),
+                      );
+                    }
+                    : null,
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ── Colored left-accent bar ─────────────────────────────
-                Container(
-                  width: 4.5,
-                  decoration: BoxDecoration(
-                    color: style.accentColor,
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(18),
-                      bottomLeft: Radius.circular(18),
+                TweenAnimationBuilder<double>(
+                  duration:
+                      MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 750),
+                  curve: Curves.easeOutBack,
+                  tween: Tween(begin: .55, end: 1),
+                  builder:
+                      (_, v, child) => Transform.rotate(
+                        angle: (v - 1) * .45,
+                        child: Transform.scale(scale: v, child: child),
+                      ),
+                  child: CircleAvatar(
+                    radius: 25,
+                    backgroundColor: color.withValues(alpha: .1),
+                    child: Image.asset(
+                      'assets/image/${done
+                          ? 'happy'
+                          : missed
+                          ? 'sad'
+                          : 'normal'}.png',
+                      width: 41,
+                      excludeFromSemantics: true,
                     ),
                   ),
                 ),
-
-                // ── Content ────────────────────────────────────────────
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // ── Dynamic image avatar ──────────────────────
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: style.bgColor.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: style.accentColor.withValues(alpha: 0.4),
-                              width: 1.8,
-                            ),
-                          ),
-                          child: ClipOval(
-                            child: Padding(
-                              padding: const EdgeInsets.all(7),
-                              child: Image.asset(
-                                style.asset,
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                          ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          color: Color(0xFF142E58),
+                          fontSize: 15,
+                          fontFamily: 'Poppins',
+                          fontWeight: FontWeight.bold,
                         ),
-
-                        const SizedBox(width: 12),
-
-                        // ── Text column ───────────────────────────────
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              // Type badge
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: style.accentColor.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  style.label,
-                                  style: TextStyle(
-                                    color: style.accentColor,
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13.5,
-                                  fontFamily: 'Poppins',
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                body,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.80),
-                                  fontSize: 11.5,
-                                  fontFamily: 'Poppins',
-                                  height: 1.35,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.access_time_rounded,
-                                    size: 10,
-                                    color: Colors.white.withValues(alpha: 0.4),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    formattedDate,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.4),
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w500,
-                                      fontFamily: 'Poppins',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                      ),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
-                      ],
-                    ),
+                      ),
+                      Text(
+                        _formatDateStr(item['date']?.toString() ?? ''),
+                        style: const TextStyle(
+                          color: Color(0xFF526785),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ),
+          if (slot != null && action != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              alignment: WrapAlignment.end,
+              children: [
+                if (editable)
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: kMainBackgroundBlueDark,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                    onPressed:
+                        () => Navigator.pop(
+                          context,
+                          ReminderAction.brush(
+                            action.dateKey,
+                            action.session,
+                            edit: true,
+                          ),
+                        ),
+                    child: Text(context.tr('reschedule')),
+                  ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: kMainBackgroundBlueDark,
+                  ),
+                  onPressed: () => Navigator.pop(context, action),
+                  child: Text(context.tr('view_app')),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
-}
-
-// ── Simple data class to hold resolved notification visual style ───────────
-class _NotifStyle {
-  final String asset;
-  final Color accentColor;
-  final Color bgColor;
-  final String label;
-  const _NotifStyle({
-    required this.asset,
-    required this.accentColor,
-    required this.bgColor,
-    required this.label,
-  });
 }
