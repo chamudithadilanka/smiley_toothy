@@ -1,6 +1,15 @@
 class AppTranslations {
   static const Map<String, Map<String, String>> _translations = {
     'en': {
+      'wash_title': 'Brush my tooth',
+      'wash_drag': 'Rub the brush over each yellow spot until it turns to foam.',
+      'wash_ready': 'All brushed! Tap the drop to wash off the bubbles.',
+      'wash_rinse': 'Wash the tooth',
+      'wash_rinsing': 'Washing away the foam…',
+      'wash_shine': 'What a bright smile!',
+      'wash_clean': 'All clean and sparkly!',
+      'wash_mood': 'My tooth feels a little sticky…',
+      'wash_invite': 'Tap me to brush and wash!',
       // Navigation and home
       'menu': 'Menu',
       'calendar': 'Calendar',
@@ -580,6 +589,15 @@ class AppTranslations {
       'exit_brushing_desc': 'Your brushing session is still in progress. Are you sure you want to leave?',
     },
     'si': {
+      'wash_title': 'දත මදිමු',
+      'wash_drag': 'කහ පැල්ලම් මත ඇඟිල්ල එහා මෙහා ගෙනියන්න. පෙන එනකම් මදිමු!',
+      'wash_ready': 'මැදලා ඉවරයි! පෙන සෝදන්න වතුර බිංදුව ඔබන්න.',
+      'wash_rinse': 'දත සෝදමු',
+      'wash_rinsing': 'පෙන සේදෙනවා…',
+      'wash_shine': 'හිනාව දිලිසෙනවා!',
+      'wash_clean': 'දැන් දත හරිම පිරිසිදුයි!',
+      'wash_mood': 'දතේ මැලියම් ටිකක් බැඳිලා…',
+      'wash_invite': 'මාව මැදලා සෝදන්න මෙතැන ඔබන්න!',
       // Navigation and home
       'menu': 'මෙනුව',
       'calendar': 'දින දර්ශනය',
@@ -1159,6 +1177,15 @@ class AppTranslations {
       'exit_brushing_desc': 'දත් මැදීම තවම අවසන් නැහැ. දැන් පිටවෙන්නද?',
     },
     'ta': {
+      'wash_title': 'பல்லைத் துலக்கலாம்',
+      'wash_drag': 'மஞ்சள் கறைகளில் நுரை வரும் வரை துலக்கியைத் தேய்க்கவும்.',
+      'wash_ready': 'துலக்கி முடித்தோம்! நுரையைக் கழுவ நீர்த்துளியைத் தொடவும்.',
+      'wash_rinse': 'பல்லைக் கழுவலாம்',
+      'wash_rinsing': 'நுரை கழுவப்படுகிறது…',
+      'wash_shine': 'என்ன அழகான புன்னகை!',
+      'wash_clean': 'பல் சுத்தமாக மின்னுகிறது!',
+      'wash_mood': 'பல்லில் கொஞ்சம் அழுக்கு…',
+      'wash_invite': 'என்னைத் துலக்கிக் கழுவத் தொடவும்!',
       'Schedule for today': 'இன்றைய அட்டவணை',
       'session_am': 'காலை',
       'session_pm': 'இரவு',

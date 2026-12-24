@@ -10,6 +10,8 @@ import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/service/dental_health_service.dart';
+import '../../service/tooth_care.dart';
+import '../tooth_care/tooth_wash_screen.dart';
 
 part 'brushing_guide_screen.dart';
 
@@ -92,6 +94,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
               steps: brushingRoutine(schedule),
               night: _night,
               onComplete: _complete,
+              schedule: schedule,
             ),
       ),
     );
@@ -142,9 +145,10 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
     final picked = await showTimePicker(
       context: context,
       initialTime: _time ?? TimeOfDay.now(),
-      helpText: widget.openTimePicker
-          ? '${localization.t('reschedule')} · ${localization.t(_night ? 'night_routine' : 'morning_routine')}'
-          : localization.t('change_time'),
+      helpText:
+          widget.openTimePicker
+              ? '${localization.t('reschedule')} · ${localization.t(_night ? 'night_routine' : 'morning_routine')}'
+              : localization.t('change_time'),
     );
     if (picked == null || !mounted || _done) return;
     if ((_morning && (picked.hour < 5 || picked.hour > 11)) ||
@@ -179,7 +183,9 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
       try {
         await Notifications.scheduleDailyReminders();
         if (widget.openTimePicker) {
-          _message('${localization.t('done')} · ${localization.time(schedule.time)}');
+          _message(
+            '${localization.t('done')} · ${localization.time(schedule.time)}',
+          );
         }
       } catch (_) {
         _message(localization.t('reminder_failed'));
@@ -260,12 +266,25 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
                           ),
                         ),
                       ),
+                    if (_done && ToothCare.eligible(schedule))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: FilledButton.icon(
+                          onPressed: () => openToothWash(context, schedule),
+                          icon: const Icon(Icons.auto_awesome_rounded),
+                          label: Text(context.tr('wash_title')),
+                        ),
+                      ),
                     Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 22,
                       runSpacing: 6,
                       children: [
-                        _Info(Icons.schedule_rounded, localization.time(schedule.time), accent),
+                        _Info(
+                          Icons.schedule_rounded,
+                          localization.time(schedule.time),
+                          accent,
+                        ),
                         _Info(
                           Icons.timer_outlined,
                           brushTime(steps.last.end),
@@ -410,7 +429,8 @@ AppBar _routineBar(
                 Icon(
                   titleIcon,
                   size: 18,
-                  color: night ? const Color(0xffffe29a) : const Color(0xffffdf66),
+                  color:
+                      night ? const Color(0xffffe29a) : const Color(0xffffdf66),
                 ),
                 const SizedBox(width: 8),
                 Flexible(child: label),

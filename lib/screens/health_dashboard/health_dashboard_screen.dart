@@ -1,9 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import '../../l10n/localization_service.dart';
 import '../../service/dental_health_service.dart';
 import '../home_screen/widgets/animated_tooth.dart';
+import '../tooth_care/care_builder.dart';
+import '../tooth_care/tooth_wash_screen.dart';
 import 'dentist_reminders_screen.dart';
 import 'health_ui.dart';
 import 'personalized_plans_screen.dart';
@@ -80,7 +80,7 @@ class HealthDashboardScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (MediaQuery.sizeOf(context).width > 355) const _Buddy(),
+                    const _Buddy(),
                   ],
                 ),
               ),
@@ -244,44 +244,32 @@ class HealthDashboardScreen extends StatelessWidget {
   );
 }
 
-class _Buddy extends StatefulWidget {
+class _Buddy extends StatelessWidget {
   const _Buddy();
-  @override
-  State<_Buddy> createState() => _BuddyState();
-}
-
-class _BuddyState extends State<_Buddy> with SingleTickerProviderStateMixin {
-  late final clock = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 8),
-  );
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      clock.reset();
-    } else if (!clock.isAnimating) {
-      clock.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    clock.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
-    dimension: 72,
-    child: AnimatedBuilder(
-      animation: clock,
-      builder:
-          (_, child) => Transform.translate(
-            offset: Offset(0, 3 * math.sin(clock.value * math.pi * 4)),
-            child: child,
+    dimension: MediaQuery.sizeOf(context).width < 356 ? 52 : 72,
+    child: CareBuilder(
+      builder: (care) {
+        final slot = care.pending;
+        return Semantics(
+          label: context.tr(
+            slot != null
+                ? 'wash_title'
+                : care.plaque == 0
+                ? 'wash_clean'
+                : 'wash_mood',
           ),
-      child: ToothFace(status: ToothStatus.happy, clock: clock),
+          child: AnimatedTooth(
+            status: care.mood,
+            plaque: care.plaque,
+            onTap: () {
+              if (slot != null) openToothWash(context, slot);
+            },
+          ),
+        );
+      },
     ),
   );
 }

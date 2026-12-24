@@ -5,6 +5,7 @@ import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
+import '../tooth_care/tooth_wash_screen.dart';
 
 class CatchUpScreen extends StatefulWidget {
   final bool isMorning;
@@ -49,7 +50,8 @@ class _CatchUpScreenState extends State<CatchUpScreen>
     super.dispose();
   }
 
-  void _markBrushComplete() async {
+  Future<void> _markBrushComplete() async {
+    if (_isBrushLoading || _brushCompleted) return;
     setState(() => _isBrushLoading = true);
     await Future.delayed(const Duration(milliseconds: 800));
     if (!mounted) return;
@@ -66,9 +68,24 @@ class _CatchUpScreenState extends State<CatchUpScreen>
         dateKey: _dateKey,
       ),
     );
+    final wasDone = target.isCompleted;
     target.isCompleted = true;
-    HivService.updateSchedule(target);
-
+    try {
+      if (target.isInBox) {
+        await target.save();
+      } else {
+        await HivService.scheduleBox.add(target);
+      }
+    } catch (_) {
+      target.isCompleted = wasDone;
+      if (!mounted) return;
+      setState(() => _isBrushLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localization.t('save_failed'))),
+      );
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _isBrushLoading = false;
       _brushCompleted = true;
@@ -76,11 +93,12 @@ class _CatchUpScreenState extends State<CatchUpScreen>
     AppUtils.playSound('assets/sounds/success.mp3');
     _animationController.forward();
 
-    await Notifications.scheduleDailyReminders();
-
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) Navigator.pop(context, true);
-    });
+    await Notifications.finishRoutine(target);
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    await openToothWash(context, target);
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context, true);
+    }
   }
 
   Future<void> _reschedule() async {

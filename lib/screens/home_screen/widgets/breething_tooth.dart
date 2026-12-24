@@ -2,10 +2,10 @@ import 'dart:math';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'dart:async';
 import 'animated_tooth.dart';
-import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
-import '../../../models/schedule_model.dart';
-import 'package:smiley_toothy/service/hive_service.dart';
+import '../../tooth_care/care_builder.dart';
+import '../../tooth_care/tooth_wash_screen.dart';
+import '../../../service/tooth_care.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 
@@ -28,7 +28,6 @@ class _BreathingToothState extends State<BreathingTooth>
   late final AnimationController _shimmerController;
   late final Animation<double> _shimmer;
 
-  Timer? _refreshTimer;
   Timer? _messageCycleTimer;
   Timer? _bubbleHideTimer;
 
@@ -90,12 +89,6 @@ class _BreathingToothState extends State<BreathingTooth>
       ),
     );
 
-    _refreshTimer = Timer.periodic(
-      const Duration(seconds: 30),
-          (_) {
-        if (mounted) setState(() {});
-      },
-    );
   }
 
   @override
@@ -117,10 +110,7 @@ class _BreathingToothState extends State<BreathingTooth>
 
     // Update message before showing
     setState(() {
-      final messages = _getMoodConfig(
-        _getStatus(_getTodaySchedules()),
-      ).messages;
-      _messageIndex = (_messageIndex + 1) % messages.length;
+      _messageIndex++;
       showBubble = true;
     });
 
@@ -162,112 +152,10 @@ class _BreathingToothState extends State<BreathingTooth>
     _bubbleController.dispose();
     _shimmerController.dispose();
 
-    _refreshTimer?.cancel();
     _messageCycleTimer?.cancel();
     _bubbleHideTimer?.cancel();
 
     super.dispose();
-  }
-
-  List<ScheduleModel> _getTodaySchedules() {
-    final dateKey =
-    DateFormat('yyyy-MM-dd').format(DateTime.now());
-
-    return HivService.getSchedulesForDate(dateKey);
-  }
-
-  bool _isTimePassed(ScheduleModel schedule) {
-    try {
-      final raw = schedule.time.trim();
-
-      final spIdx = raw.lastIndexOf(' ');
-
-      final timePart =
-      spIdx != -1
-          ? raw.substring(0, spIdx).trim()
-          : raw;
-
-      final period =
-      spIdx != -1
-          ? raw
-          .substring(spIdx + 1)
-          .trim()
-          .toUpperCase()
-          : '';
-
-      final colIdx = timePart.indexOf(':');
-
-      int h = int.parse(
-        colIdx != -1
-            ? timePart.substring(0, colIdx)
-            : timePart,
-      );
-
-      int m = int.parse(
-        colIdx != -1
-            ? timePart.substring(colIdx + 1)
-            : '0',
-      );
-
-      if (period == 'PM' && h != 12) h += 12;
-
-      if (period == 'AM' && h == 12) h = 0;
-
-      final now = DateTime.now();
-
-      return now.isAfter(
-        DateTime(
-          now.year,
-          now.month,
-          now.day,
-          h,
-          m,
-        ),
-      );
-    } catch (_) {
-      return false;
-    }
-  }
-
-  ToothStatus _getStatus(
-      List<ScheduleModel> schedules,
-      ) {
-    if (schedules.isEmpty) {
-      return ToothStatus.normal;
-    }
-
-    final morning = schedules.firstWhere(
-          (s) => s.title == 'Morning',
-      orElse: () => schedules.first,
-    );
-
-    final night = schedules.firstWhere(
-          (s) => s.title == 'Night',
-      orElse: () => schedules.first,
-    );
-
-    final mDone = morning.isCompleted;
-    final nDone = night.isCompleted;
-
-    final mMissed =
-        !mDone && _isTimePassed(morning);
-
-    final nMissed =
-        !nDone && _isTimePassed(night);
-
-    if (mDone && nDone) {
-      return ToothStatus.happy;
-    }
-
-    if (mMissed && nMissed) {
-      return ToothStatus.crash;
-    }
-
-    if (mMissed || nMissed) {
-      return ToothStatus.sad;
-    }
-
-    return ToothStatus.normal;
   }
 
   _MoodConfig _getMoodConfig(
@@ -277,7 +165,7 @@ class _BreathingToothState extends State<BreathingTooth>
       case ToothStatus.happy:
         return _MoodConfig(
           messages: [
-            localization.t('tooth_both'),
+            localization.t('wash_clean'),
             localization.t('tooth_great'),
             localization.t('tooth_smile'),
             localization.t('tooth_star'),
@@ -308,9 +196,9 @@ class _BreathingToothState extends State<BreathingTooth>
       case ToothStatus.sad:
         return _MoodConfig(
           messages: [
-            localization.t('tooth_once'),
-            localization.t('tooth_remind'),
-            localization.t('tooth_recover'),
+            localization.t('tooth_plaque'),
+            localization.t('tooth_ready'),
+            localization.t('wash_mood'),
           ],
           gradient: [
             const Color(0xFF1E88E5),
@@ -382,14 +270,17 @@ class _BreathingToothState extends State<BreathingTooth>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final schedules = _getTodaySchedules();
+  Widget build(BuildContext context) => CareBuilder(builder: _companion);
 
-    final status = _getStatus(schedules);
-
+  Widget _companion(ToothCare care) {
+    final status = care.mood;
+    final pending = care.pending;
     final config = _getMoodConfig(status);
-
-    final message = config.messages[_messageIndex % config.messages.length];
+    final message = pending != null
+        ? localization.t('wash_invite')
+        : care.bothDone && status == ToothStatus.happy
+            ? localization.t('tooth_both')
+            : config.messages[_messageIndex % config.messages.length];
 
     return SizedBox(
       width: 260,
@@ -402,11 +293,32 @@ class _BreathingToothState extends State<BreathingTooth>
             child: RepaintBoundary(
               child: AnimatedTooth(
                 status: status,
-                onTap: () => _onToothTap(status),
+                plaque: care.plaque,
+                onTap: () => pending != null
+                    ? openToothWash(context, pending)
+                    : _onToothTap(status),
               ),
             ),
           ),
 
+          if (pending != null)
+            Positioned(
+              bottom: 0,
+              left: 12,
+              right: 12,
+              child: Center(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xff1052d6),
+                    foregroundColor: Colors.white,
+                    elevation: 4,
+                  ),
+                  onPressed: () => openToothWash(context, pending),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                  label: Text(localization.t('wash_title'), textAlign: TextAlign.center),
+                ),
+              ),
+            ),
           if (showBubble)
             Positioned(
               top: -90,

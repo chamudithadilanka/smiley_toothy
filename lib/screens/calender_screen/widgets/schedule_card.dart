@@ -9,6 +9,9 @@ import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/screens/calender_screen/schedule_details_screen.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
+import '../../../service/tooth_care.dart';
+import '../../tooth_care/tooth_wash_screen.dart';
+import '../../catch_up_screen/catch_up_screen.dart';
 
 class BrushingTimerCard extends StatefulWidget {
   final ScheduleModel schedule;
@@ -118,9 +121,23 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
 
   void _startStop() {
     // Block all interaction on past day cards
-    if (_isCompleted || widget.forcePastDay) return;
+    if (widget.forcePastDay) return;
+    if (_isCompleted) {
+      if (ToothCare.eligible(widget.schedule)) {
+        openToothWash(context, widget.schedule);
+      }
+      return;
+    }
     if (!_isRunning && _isTimePassed) {
-      // Time passed — show missed state, do nothing
+      if (!_isCustom && widget.schedule.dateKey == AppUtils.dateKey(DateTime.now())) {
+        Navigator.of(context).push(MaterialPageRoute<bool>(
+          builder: (_) => CatchUpScreen(isMorning: _isMorning, dateKey: widget.schedule.dateKey),
+        )).then((_) {
+          if (!mounted) return;
+          setState(() {});
+          widget.onChanged?.call();
+        });
+      }
       return;
     }
     if (_isRunning) {
@@ -131,9 +148,13 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
       setState(() => _isRunning = true);
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
-        if (_remainingSeconds > 0) {
-          setState(() => _remainingSeconds--);
-        } else {
+        if (_isCompleted) {
+          _timer?.cancel();
+          setState(() => _isRunning = false);
+          return;
+        }
+        if (_remainingSeconds > 0) setState(() => _remainingSeconds--);
+        if (_remainingSeconds == 0) {
           _timer?.cancel();
           setState(() => _isRunning = false);
           _markCompleted();
@@ -142,20 +163,36 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
     }
   }
 
-  void _markCompleted() {
-    widget.schedule.isCompleted = true;
-    HivService.updateSchedule(widget.schedule);
-    Notifications.scheduleDailyReminders();
+  Future<void> _markCompleted() async {
+    final slot = widget.schedule;
+    if (slot.isCompleted) return;
+    slot.isCompleted = true;
+    try {
+      if (slot.isInBox) await slot.save();
+    } catch (_) {
+      slot.isCompleted = false;
+      if (!mounted) return;
+      setState(_resetTimer);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localization.t('save_failed'))),
+      );
+      return;
+    }
+    unawaited(Notifications.finishRoutine(slot));
+    if (!mounted) return;
     AppUtils.playSound(AppConstants.soundCompleted);
     widget.onChanged?.call();
-    if (mounted) setState(() {});
+    setState(() {});
+    if (ToothCare.eligible(slot)) {
+      await openToothWash(context, slot);
+      return;
+    }
     showDialog(
       context: context,
       barrierDismissible: false,
       builder:
           (_) => Theme(
             data: Theme.of(context).copyWith(
-              dialogBackgroundColor: kMainBackgroundBlueDark,
               textTheme: Theme.of(context).textTheme.apply(
                 bodyColor: Colors.white,
                 displayColor: Colors.white,
@@ -308,7 +345,6 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
       builder:
           (_) => Theme(
             data: Theme.of(context).copyWith(
-              dialogBackgroundColor: kMainBackgroundBlueDark,
               textTheme: Theme.of(context).textTheme.apply(
                 bodyColor: Colors.white,
                 displayColor: Colors.white,
@@ -433,6 +469,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
 
     return GestureDetector(
       onTap: () {
+        if (_isRunning) _startStop();
         Navigator.push(
           context,
           MaterialPageRoute(

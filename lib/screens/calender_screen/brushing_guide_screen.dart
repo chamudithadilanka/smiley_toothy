@@ -5,10 +5,12 @@ class _BrushingGuideScreen extends StatefulWidget {
     required this.steps,
     required this.night,
     required this.onComplete,
+    required this.schedule,
   });
   final List<BrushStep> steps;
   final bool night;
   final Future<bool> Function(int elapsed) onComplete;
+  final ScheduleModel schedule;
 
   @override
   State<_BrushingGuideScreen> createState() => _BrushingGuideScreenState();
@@ -31,6 +33,7 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
   bool _saving = false;
   bool _failed = false;
   bool _leaving = false;
+  Timer? _washTimer;
 
   int get _total => widget.steps.last.end;
   BrushStep get _step => widget.steps[_index];
@@ -183,6 +186,21 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
     if (saved && !_muted) {
       AppUtils.playSound(AppConstants.soundCompletedSchedule);
     }
+    final slot = widget.schedule;
+    if (saved && ToothCare.eligible(slot)) {
+      // Let the completion animation land before replacing the timer.
+      _washTimer = Timer(const Duration(milliseconds: 1100), () {
+        if (!mounted || _leaving || ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            fullscreenDialog: true,
+            builder: (_) => ToothWashScreen(slot: slot),
+          ),
+        );
+      });
+    }
   }
 
   void _leave() {
@@ -280,6 +298,7 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
 
   @override
   void dispose() {
+    _washTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _timeline.dispose();
     _silence();
@@ -472,7 +491,10 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          localization.format('step_position', {'step': _index + 1, 'total': widget.steps.length}),
+                          localization.format('step_position', {
+                            'step': _index + 1,
+                            'total': widget.steps.length,
+                          }),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: _accent,

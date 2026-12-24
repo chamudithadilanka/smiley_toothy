@@ -1,0 +1,240 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:smiley_toothy/core/utils/app_utils.dart';
+import 'package:smiley_toothy/models/schedule_model.dart';
+import 'package:smiley_toothy/screens/calender_screen/schedule_details_screen.dart';
+import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
+import 'package:smiley_toothy/screens/catch_up_screen/catch_up_screen.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
+import 'package:smiley_toothy/screens/tooth_care/care_builder.dart';
+import 'package:smiley_toothy/screens/tooth_care/enamel.dart';
+import 'package:smiley_toothy/screens/tooth_care/tooth_wash_screen.dart';
+import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/service/tooth_care.dart';
+
+void main() {
+  late Box settings;
+  late Box<ScheduleModel> slots;
+  setUpAll(() async {
+    Hive.registerAdapter(ScheduleModelAdapter());
+    settings = await Hive.openBox('settingsBox', bytes: Uint8List(0));
+    slots = await Hive.openBox<ScheduleModel>(
+      'scheduleBox',
+      bytes: Uint8List(0),
+    );
+  });
+  tearDownAll(Hive.close);
+  setUp(() async {
+    await slots.clear();
+    await settings.clear();
+  });
+
+  test(
+    'morning wash stays clean, then plaque builds up to the saved night time',
+    () async {
+      DateTime hour(int h) => DateTime(2027, 2, 3, h);
+      ToothCare at(int h) => ToothCare.today(at: hour(h));
+      final pair = HivService.getSchedulesForDate(AppUtils.dateKey(hour(7)));
+      final morning = pair.first, night = pair.last;
+      night.time = '08:00 PM';
+      expect(at(6).mood, ToothStatus.sad);
+      expect(at(6).pending, isNull);
+      await ToothCare.wash(morning, at: hour(6));
+      expect(at(6).plaque, 1);
+      morning.isCompleted = true;
+      await morning.save();
+      expect(at(7).pending, morning);
+      expect(at(7).plaque, 1);
+      await ToothCare.wash(morning, at: hour(7));
+      expect(at(8).plaque, 0);
+      expect(at(8).mood, ToothStatus.happy);
+      expect(at(8).pending, isNull);
+      expect(at(13).plaque, inExclusiveRange(0, at(17).plaque));
+      expect(at(17).plaque, lessThan(1));
+      expect(at(20).plaque, 1);
+      night.isCompleted = true;
+      await night.save();
+      expect(at(20).pending, night);
+      await ToothCare.wash(night, at: hour(20));
+      expect(at(23).plaque, 0);
+      expect(at(23).pending, isNull);
+      expect(at(23).bothDone, true);
+      expect(at(30).plaque, 1);
+      expect(at(30).pending, isNull);
+      expect(slots.length, 2);
+    },
+  );
+
+  test('bristles only clean along their path', () {
+    final left = List<double>.filled(spots.length, 1);
+    scrub(left, Offset.zero, const Offset(1, 0));
+    expect(left, everyElement(1));
+    scrub(left, const Offset(.12, .64), const Offset(.51, .64));
+    expect(left.first, 0);
+    expect(left[1], 1);
+  });
+
+  test('a custom session or a late wash cannot clean the next day', () async {
+    final night = DateTime(2027, 2, 3, 23, 59);
+    final morning = night.add(const Duration(minutes: 2));
+    final old = HivService.getSchedulesForDate(AppUtils.dateKey(night)).last;
+    old.isCompleted = true;
+    await old.save();
+    final custom = ScheduleModel(
+      title: 'Lunch',
+      time: '01:00 PM',
+      durationMinutes: 2,
+      isEnabled: true,
+      isCompleted: true,
+      dateKey: AppUtils.dateKey(morning),
+    );
+    expect(ToothCare.eligible(custom, at: morning), isFalse);
+    expect(ToothCare.eligible(old, at: morning), isFalse);
+    await ToothCare.wash(old, at: morning);
+    final next = HivService.getSchedulesForDate(AppUtils.dateKey(morning)).last;
+    next.isCompleted = true;
+    await next.save();
+    expect(ToothCare.today(at: morning).pending, next);
+    expect(ToothCare.today(at: morning).plaque, 1);
+  });
+
+  List<ScheduleModel> today() =>
+      HivService.getSchedulesForDate(AppUtils.dateKey(DateTime.now()));
+
+  Future<void> show(
+    WidgetTester t,
+    Widget screen, {
+    bool reduced = false,
+  }) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 568);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        builder:
+            (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+              child: child!,
+            ),
+        home: screen,
+      ),
+    );
+    await t.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> tap(WidgetTester t, Finder target) async {
+    await t.ensureVisible(target);
+    await t.pump();
+    await t.tap(target);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump();
+  }
+
+  for (final night in [false, true]) {
+    testWidgets(
+      'home resumes ${night ? 'night' : 'morning'} and updates only after washing',
+      (t) async {
+        final slot = night ? today().last : today().first;
+        slot.isCompleted = true;
+        await slot.save();
+        await show(
+          t,
+          const Scaffold(body: Center(child: BreathingTooth())),
+          reduced: night,
+        );
+        AnimatedTooth buddy() =>
+            t.widget<AnimatedTooth>(find.byType(AnimatedTooth));
+        expect(buddy().plaque, 1);
+        await tap(t, find.text('Brush my tooth'));
+        final board = find.byKey(const ValueKey('wash-board'));
+        expect(board, findsOneWidget);
+        await t.tap(board);
+        await t.pump();
+        expect(find.text('0%'), findsOneWidget);
+        await tap(t, find.byIcon(Icons.close_rounded));
+        expect(slot.isCompleted, true);
+        expect(buddy().plaque, 1);
+        await tap(t, find.byType(AnimatedTooth));
+        expect(board, findsOneWidget);
+        final rect = t.getRect(board);
+        for (final spot in spots) {
+          final origin = rect.topLeft + spot * rect.width;
+          final gesture = await t.startGesture(
+            origin - Offset(.15 * rect.width, 0),
+          );
+          for (final x in [-.06, .04, .14, .04, -.06, -.14]) {
+            await gesture.moveTo(origin + Offset(x * rect.width, 0));
+            await t.pump(const Duration(milliseconds: 16));
+          }
+          await gesture.up();
+        }
+        expect(find.text('100%'), findsOneWidget);
+        expect(ToothCare.today().pending, slot);
+        final action = find.byWidgetPredicate(
+          (widget) => widget is FilledButton,
+        );
+        await tap(t, action);
+        if (!night) {
+          expect(ToothCare.today().pending, slot);
+          await t.pump(const Duration(seconds: 1));
+          await t.pump();
+        }
+        expect(find.text('What a bright smile!'), findsOneWidget);
+        await tap(t, action);
+        expect(buddy().plaque, 0);
+        expect(buddy().status, ToothStatus.happy);
+        expect(find.text('Brush my tooth'), findsNothing);
+        expect(slots.length, 2);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('guide launches a single wash after the done animation', (
+    t,
+  ) async {
+    final slot = today().first..time = '11:59 PM';
+    await show(t, ScheduleDetailsScreen(schedule: slot));
+    await tap(t, find.text('Start Brushing'));
+    await t.pump(const Duration(seconds: 120));
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    await t.pump(const Duration(seconds: 1));
+    expect(slot.isCompleted, true);
+    expect(find.byType(ToothWashScreen), findsOneWidget);
+    await tap(t, find.byIcon(Icons.close_rounded));
+    expect(find.text('Brushing Completed!'), findsOneWidget);
+    expect(ToothCare.today().pending, slot);
+  });
+
+  testWidgets('calendar timer launches the game for a night session', (
+    t,
+  ) async {
+    final slot = today().last..time = '11:59 PM';
+    await show(t, Scaffold(body: BrushingTimerCard(schedule: slot)));
+    await tap(t, find.text('Start Brushing'));
+    await t.pump(const Duration(seconds: 120));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(ToothWashScreen), findsOneWidget);
+    expect(ToothCare.today().pending, slot);
+  });
+
+  testWidgets('catch up saves the real brush and offers the same wash', (
+    t,
+  ) async {
+    final slot = today().first;
+    await show(t, const CatchUpScreen());
+    await tap(t, find.text('I Just Brushed!'));
+    await t.pump(const Duration(seconds: 1));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(ToothWashScreen), findsOneWidget);
+    expect(ToothCare.today().pending, slot);
+  });
+}

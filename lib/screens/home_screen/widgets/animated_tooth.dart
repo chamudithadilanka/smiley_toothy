@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../tooth_care/enamel.dart';
 
 // Eye positions are measured in the original PNGs, including transparent padding.
 enum ToothStatus {
@@ -73,7 +74,14 @@ class ToothFace extends StatelessWidget {
 }
 
 class AnimatedTooth extends StatefulWidget {
-  const AnimatedTooth({super.key, required this.status, required this.onTap});
+  const AnimatedTooth({
+    super.key,
+    required this.status,
+    required this.onTap,
+    this.plaque = 0,
+  });
+
+  final double plaque;
 
   final ToothStatus status;
   final VoidCallback onTap;
@@ -129,12 +137,16 @@ class _AnimatedToothState extends State<AnimatedTooth>
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final status = widget.status;
     final happy = status == ToothStatus.happy;
-    final face = ToothFace(
+    final face = CustomPaint(
       key: ValueKey(status),
-      status: status,
-      clock: _idle,
-      reaction: _bounce,
-      heartBurst: happy ? _hearts : null,
+      foregroundPainter:
+          widget.plaque > 0 ? EnamelPainter(widget.plaque) : null,
+      child: ToothFace(
+        status: status,
+        clock: _idle,
+        reaction: _bounce,
+        heartBurst: happy ? _hearts : null,
+      ),
     );
 
     return GestureDetector(
