@@ -69,6 +69,57 @@ void main() {
     },
   );
 
+  test('only the current saved completion unlocks one rinse', () async {
+    DateTime hour(int h) => DateTime(2027, 2, 3, h);
+    final pair = HivService.getSchedulesForDate(AppUtils.dateKey(hour(7)));
+    final morning = pair.first, night = pair.last;
+    final copy = ScheduleModel(
+      title: morning.title,
+      time: morning.time,
+      durationMinutes: morning.durationMinutes,
+      isEnabled: true,
+      dateKey: morning.dateKey,
+      isCompleted: true,
+    );
+    expect(await ToothCare.wash(copy, at: hour(7)), isFalse);
+    expect(await ToothCare.wash(morning, at: hour(7)), isFalse);
+    expect(await ToothCare.wash(night, at: hour(7)), isFalse);
+    morning.isCompleted = true;
+    await morning.save();
+    expect(ToothCare.eligible(morning, at: hour(7)), isTrue);
+    expect(await ToothCare.wash(morning, at: hour(7)), isTrue);
+    final plaque = ToothCare.today(at: hour(16)).plaque;
+    expect(plaque, greaterThan(0));
+    expect(await ToothCare.wash(morning, at: hour(16)), isFalse);
+    expect(ToothCare.today(at: hour(16)).plaque, plaque);
+    expect(await ToothCare.wash(night, at: hour(21)), isFalse);
+    night.isCompleted = true;
+    await night.save();
+    expect(ToothCare.eligible(morning, at: hour(21)), isFalse);
+    expect(await ToothCare.wash(night, at: hour(21)), isTrue);
+    expect(await ToothCare.wash(night, at: hour(22)), isFalse);
+  });
+
+  test(
+    'a skipped morning game cannot clean the tooth before night brushing',
+    () async {
+      DateTime hour(int h) => DateTime(2027, 2, 3, h);
+      final pair = HivService.getSchedulesForDate(AppUtils.dateKey(hour(7)));
+      pair.first.isCompleted = true;
+      await pair.first.save();
+      expect(ToothCare.today(at: hour(7)).pending, pair.first);
+      for (final h in [18, 20, 21, 22]) {
+        expect(ToothCare.today(at: hour(h)).pending, isNull);
+        expect(await ToothCare.wash(pair.first, at: hour(h)), isFalse);
+        expect(ToothCare.today(at: hour(h)).plaque, 1);
+      }
+      pair.last.isCompleted = true;
+      await pair.last.save();
+      expect(ToothCare.today(at: hour(22)).pending, pair.last);
+      expect(await ToothCare.wash(pair.first, at: hour(22)), isFalse);
+    },
+  );
+
   test('bristles only clean along their path', () {
     final left = List<double>.filled(spots.length, 1);
     scrub(left, Offset.zero, const Offset(1, 0));
@@ -105,6 +156,15 @@ void main() {
   List<ScheduleModel> today() =>
       HivService.getSchedulesForDate(AppUtils.dateKey(DateTime.now()));
 
+  // Isolate the morning-game UI from the actual hour on the test machine.
+  // The tests above exercise both schedules across the evening boundary.
+  Future<ScheduleModel> morningOnly() async {
+    final pair = today();
+    pair.last.isEnabled = false;
+    await pair.last.save();
+    return pair.first;
+  }
+
   Future<void> show(
     WidgetTester t,
     Widget screen, {
@@ -135,11 +195,42 @@ void main() {
     await t.pump();
   }
 
+  testWidgets('home and direct game access stay locked before completion', (
+    t,
+  ) async {
+    final slot = today().last;
+    await show(t, const Scaffold(body: Center(child: BreathingTooth())));
+    expect(find.text('Brush my tooth'), findsNothing);
+    await tap(t, find.byType(AnimatedTooth));
+    expect(find.byType(ToothWashScreen), findsNothing);
+    await show(t, ToothWashScreen(slot: slot));
+    expect(find.byKey(const ValueKey('wash-board')), findsNothing);
+    expect(await ToothCare.wash(slot), isFalse);
+    expect(ToothCare.today().plaque, 1);
+    expect(slot.isCompleted, isFalse);
+  });
+
+  testWidgets(
+    'completed routine loses its button as soon as the wash is saved',
+    (t) async {
+      final slot = today().last..isCompleted = true;
+      await slot.save();
+      await show(t, ScheduleDetailsScreen(schedule: slot));
+      expect(find.text('Brush my tooth'), findsOneWidget);
+      expect(await ToothCare.wash(slot), isTrue);
+      await t.pump();
+      expect(find.text('Brush my tooth'), findsNothing);
+      await openToothWash(t.element(find.byType(ScheduleDetailsScreen)), slot);
+      await t.pump();
+      expect(find.byType(ToothWashScreen), findsNothing);
+    },
+  );
+
   for (final night in [false, true]) {
     testWidgets(
       'home resumes ${night ? 'night' : 'morning'} and updates only after washing',
       (t) async {
-        final slot = night ? today().last : today().first;
+        final slot = night ? today().last : await morningOnly();
         slot.isCompleted = true;
         await slot.save();
         await show(
@@ -198,7 +289,8 @@ void main() {
   testWidgets('guide launches a single wash after the done animation', (
     t,
   ) async {
-    final slot = today().first..time = '11:59 PM';
+    final slot = await morningOnly();
+    slot.time = '11:59 PM';
     await show(t, ScheduleDetailsScreen(schedule: slot));
     await tap(t, find.text('Start Brushing'));
     await t.pump(const Duration(seconds: 120));
@@ -228,7 +320,7 @@ void main() {
   testWidgets('catch up saves the real brush and offers the same wash', (
     t,
   ) async {
-    final slot = today().first;
+    final slot = await morningOnly();
     await show(t, const CatchUpScreen());
     await tap(t, find.text('I Just Brushed!'));
     await t.pump(const Duration(seconds: 1));

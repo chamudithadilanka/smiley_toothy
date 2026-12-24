@@ -11,6 +11,7 @@ import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/service/dental_health_service.dart';
 import '../../service/tooth_care.dart';
+import '../tooth_care/care_builder.dart';
 import '../tooth_care/tooth_wash_screen.dart';
 
 part 'brushing_guide_screen.dart';
@@ -21,9 +22,13 @@ class ScheduleDetailsScreen extends StatefulWidget {
     required this.schedule,
     this.onChanged,
     this.openTimePicker = false,
+    this.fromReminder = false,
+    this.startImmediately = false,
   });
   final ScheduleModel schedule;
   final bool openTimePicker;
+  final bool fromReminder;
+  final bool startImmediately;
   final VoidCallback? onChanged;
 
   @override
@@ -56,6 +61,8 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
   bool get _missed {
     if (_done) return false;
     if (_day != 0) return _day < 0;
+    // A notification often opens just after the alarm minute.
+    if (widget.fromReminder) return false;
     final time = _time;
     return time != null && time.compareTo(TimeOfDay.now()) < 0;
   }
@@ -63,9 +70,14 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.openTimePicker) {
+    if (widget.openTimePicker || widget.startImmediately) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _changeTime();
+        if (!mounted) return;
+        if (widget.openTimePicker) {
+          _changeTime();
+        } else {
+          _start();
+        }
       });
     }
     _refresh = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -266,14 +278,21 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
                           ),
                         ),
                       ),
-                    if (_done && ToothCare.eligible(schedule))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: FilledButton.icon(
-                          onPressed: () => openToothWash(context, schedule),
-                          icon: const Icon(Icons.auto_awesome_rounded),
-                          label: Text(context.tr('wash_title')),
-                        ),
+                    if (_done && schedule.isInBox && (_morning || _night))
+                      CareBuilder(
+                        builder: (care) {
+                          if (!care.canWash(schedule)) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: FilledButton.icon(
+                              onPressed: () => openToothWash(context, schedule),
+                              icon: const Icon(Icons.auto_awesome_rounded),
+                              label: Text(context.tr('wash_title')),
+                            ),
+                          );
+                        },
                       ),
                     Wrap(
                       alignment: WrapAlignment.center,

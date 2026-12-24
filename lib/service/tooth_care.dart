@@ -42,36 +42,50 @@ class ToothCare {
       return time.toLocal();
     }
 
-    // A completed night session supersedes an unfinished morning game.
+    // Once the night routine is due, a leftover morning game must not
+    // clean the tooth for the night routine.
     if (night?.isCompleted == true) {
       return washed(_night) == null
           ? ToothCare._(1, night, amDone)
           : ToothCare._(0, null, amDone);
     }
+    final nightAt = night == null ? null : BrushReminder.from(night)?.at;
+    if (nightAt != null && !now.isBefore(nightAt)) {
+      return const ToothCare._(1, null, false);
+    }
     if (!amDone) return const ToothCare._(1, null, false);
     final clean = washed(_morning);
-    if (clean == null) return ToothCare._(1, morning, false);
+    if (clean == null) {
+      // The calendar's night window starts at 6 PM. Don't offer an
+      // unfinished morning wash while waiting for tonight's routine.
+      final waitingForNight = night != null && now.hour >= 18;
+      return ToothCare._(1, waitingForNight ? null : morning, false);
+    }
 
     // Keep the fresh smile for 90 minutes. Recompute from the clock so
     // returning after hours in the background catches up instantly.
     final start = clean.add(const Duration(minutes: 90));
-    final evening =
-        (night == null ? null : BrushReminder.from(night)?.at) ??
-        DateTime(now.year, now.month, now.day, 21);
+    final evening = nightAt ?? DateTime(now.year, now.month, now.day, 21);
     final span = evening.difference(start).inMinutes.clamp(60, 1440);
     final amount = (now.difference(start).inMinutes / span).clamp(0.0, 1.0);
     return ToothCare._(amount, null, false);
   }
 
-  static bool eligible(ScheduleModel slot, {DateTime? at}) =>
+  // The game belongs to one saved, completed, unwashed routine. A stale
+  // calendar card or an independently constructed model cannot unlock it.
+  bool canWash(ScheduleModel slot) =>
+      slot.isInBox &&
       slot.isCompleted &&
       slot.isEnabled &&
-      (slot.title == 'Morning' || slot.title == 'Night') &&
-      slot.dateKey == AppUtils.dateKey(at ?? DateTime.now());
+      identical(pending, slot);
 
-  static Future<void> wash(ScheduleModel slot, {DateTime? at}) async {
+  static bool eligible(ScheduleModel slot, {DateTime? at}) =>
+      slot.isInBox && today(at: at).canWash(slot);
+
+  static Future<bool> wash(ScheduleModel slot, {DateTime? at}) async {
     final now = at ?? DateTime.now();
-    if (!eligible(slot, at: now)) return;
+    if (!eligible(slot, at: now)) return false;
     await _settings.put(slot.title == 'Morning' ? _morning : _night, now);
+    return true;
   }
 }

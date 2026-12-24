@@ -301,12 +301,29 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
     }
 
     // ── Save new time ──
+    if (widget.schedule.dateKey == AppUtils.dateKey(DateTime.now()) &&
+        picked.compareTo(TimeOfDay.now()) <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localization.t('later_time'))),
+      );
+      return;
+    }
     final newTimeStr = _formatTimeOfDay(picked);
     setState(() => widget.schedule.time = newTimeStr);
     HivService.updateSchedule(widget.schedule);
 
     // Refresh the scheduled brush reminders.
-    await Notifications.scheduleDailyReminders();
+    try {
+      await Notifications.scheduleDailyReminders();
+    } catch (_) {
+      if (!mounted) return;
+      widget.onChanged?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localization.t('reminder_failed'))),
+      );
+      return;
+    }
+    if (!mounted) return;
 
     // Restart the time check timer for the new time
     _timeCheckTimer?.cancel();

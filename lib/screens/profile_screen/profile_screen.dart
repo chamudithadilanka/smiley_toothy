@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:smiley_toothy/l10n/translations.dart';
 import 'package:smiley_toothy/models/user_model.dart';
+import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
@@ -142,7 +143,10 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   Future<void> _logout() async {
     if (await _confirm(logout: true) && mounted) {
-      await _save(HivService.logout, logout: true);
+      await _save(() async {
+        await HivService.logout();
+        await Notifications.stopBrushing();
+      }, logout: true);
     }
   }
 

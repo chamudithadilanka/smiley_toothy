@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../../service/hive_service.dart';
 import '../ai_agent/tooth_chat_screen.dart';
@@ -23,18 +22,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final _profileChanges = HivService.profileChanges;
-  int _notifCount = 0;
   bool _isSidebarOpen = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _refreshNotifCount();
-  }
-
-  void _refreshNotifCount() {
-    setState(() => _notifCount = HivService.getUnseenNotificationCount());
-  }
+  late final _notificationChanges = HivService.notificationChanges;
 
   void _toggleSidebar() {
     setState(() => _isSidebarOpen = !_isSidebarOpen);
@@ -70,7 +59,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final double innerCircle = sw * 0.63;
 
     DateTime now = DateTime.now();
-    String formattedDate = localization.date(now, localization.currentLanguage == 'si' ? 'MMMM d, EEEE' : 'EEEE, MMMM d');
+    String formattedDate = localization.date(
+      now,
+      localization.currentLanguage == 'si' ? 'MMMM d, EEEE' : 'EEEE, MMMM d',
+    );
 
     return Scaffold(
       body: Stack(
@@ -174,51 +166,34 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ],
                                 ),
                               ),
-                              GestureDetector(
-                                onTap: () {
-                                  setState(() => _notifCount = 0);
-                                  HivService.markNotificationsSeen();
-                                  notificationDialog(
-                                    context,
-                                  ).then((_) => _refreshNotifCount());
-                                },
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Icon(
-                                      Icons.notifications,
-                                      color: kMainLoadingWhitContainerColor,
-                                      size: iconSize,
-                                    ),
-                                    if (_notifCount > 0)
-                                      Positioned(
-                                        top: -4,
-                                        right: -4,
-                                        child: Container(
-                                          padding: const EdgeInsets.all(3),
-                                          decoration: const BoxDecoration(
-                                            color: Colors.red,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          constraints: const BoxConstraints(
-                                            minWidth: 18,
-                                            minHeight: 18,
-                                          ),
-                                          child: Text(
-                                            _notifCount > 99
-                                                ? '99+'
-                                                : '$_notifCount',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                            textAlign: TextAlign.center,
-                                          ),
-                                        ),
+                              ListenableBuilder(
+                                listenable: _notificationChanges,
+                                builder: (context, _) {
+                                  final count =
+                                      HivService.getUnseenNotificationCount();
+                                  return IconButton(
+                                    tooltip: context.tr('notifications'),
+                                    onPressed:
+                                        () => notificationDialog(context),
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: Colors.white.withValues(
+                                        alpha: .14,
                                       ),
-                                  ],
-                                ),
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    icon: Badge(
+                                      isLabelVisible: count > 0,
+                                      backgroundColor: const Color(0xffff4568),
+                                      label: Text(
+                                        count > 99 ? '99+' : '$count',
+                                      ),
+                                      child: Icon(
+                                        Icons.notifications,
+                                        size: iconSize,
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ],
                           ),

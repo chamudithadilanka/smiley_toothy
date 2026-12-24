@@ -1,494 +1,649 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../l10n/localization_service.dart';
+import '../../notifications/notifications.dart';
 import '../../notifications/reminder_action.dart';
 import '../../notifications/reminder_navigation.dart';
-import 'package:smiley_toothy/service/hive_service.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/l10n/localization_service.dart';
-import 'package:smiley_toothy/notifications/notifications.dart';
-import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
-import 'package:smiley_toothy/screens/catch_up_screen/catch_up_screen.dart';
+import '../../service/hive_service.dart';
+import '../calender_screen/widgets/brushing_scene.dart';
+import '../home_screen/widgets/animated_tooth.dart';
 
 Future<void> notificationDialog(BuildContext context) async {
+  if (ModalRoute.of(context)?.isCurrent != true) return;
   final result = await showDialog<ReminderAction>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder:
-        (_) =>
-            MediaQuery.disableAnimationsOf(context)
-                ? const NotificationDialogWidget()
-                : const AnimateOnOpen(
-                  duration: Duration(milliseconds: 400),
-                  beginOffset: Offset(0, 0.15),
-                  child: NotificationDialogWidget(),
-                ),
+    barrierColor: const Color(0x99101c43),
+    builder: (_) => const NotificationDialogWidget(),
   );
   if (result == null || !context.mounted) return;
   await openReminder(context, result);
 }
 
+typedef _Entry = Map<String, dynamic>;
+DateTime? _date(_Entry item) => DateTime.tryParse('${item['date']}')?.toLocal();
+
 class NotificationDialogWidget extends StatefulWidget {
   const NotificationDialogWidget({super.key});
-
   @override
   State<NotificationDialogWidget> createState() =>
       _NotificationDialogWidgetState();
 }
 
 class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
-  List<Map<String, dynamic>> _notifications = [];
-  bool _isLoading = true;
+  List<_Entry>? _items;
+  bool _error = false;
+  ReminderAccess? _access;
+  late final AppLifecycleListener _lifecycle;
+  late final _changes = HivService.notificationChanges;
 
   @override
   void initState() {
     super.initState();
-    _loadAndSync();
+    _lifecycle = AppLifecycleListener(onResume: _load);
+    _changes.addListener(_refresh);
+    _load();
   }
 
-  Future<void> _loadAndSync() async {
-    // 1. Sync past notifications asynchronously
-    await Notifications.syncPastNotifications();
+  @override
+  void dispose() {
+    _changes.removeListener(_refresh);
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _refresh() {
     if (!mounted) return;
-
-    // 2. Fetch and sort notifications
-    HivService.markNotificationsSeen();
-    _refreshNotifications();
-  }
-
-  void _refreshNotifications() {
-    final list = HivService.getNotifications();
-    list.sort((a, b) {
-      final aDateStr = a['date']?.toString() ?? '';
-      final bDateStr = b['date']?.toString() ?? '';
-      final aDate =
-          DateTime.tryParse(aDateStr) ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final bDate =
-          DateTime.tryParse(bDateStr) ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return bDate.compareTo(aDate);
-    });
-
-    if (mounted) {
-      setState(() {
-        _notifications = list;
-        _isLoading = false;
-      });
+    final items = HivService.getNotifications();
+    items.sort(
+      (a, b) => (_date(b)?.millisecondsSinceEpoch ?? 0).compareTo(
+        _date(a)?.millisecondsSinceEpoch ?? 0,
+      ),
+    );
+    setState(() => _items = items);
+    if (HivService.getUnseenNotificationCount() > 0) {
+      unawaited(HivService.markNotificationsSeen().catchError(_failed));
     }
   }
 
-  void _clearAll() {
-    HivService.clearNotifications();
-    Notifications.clearDeliveredNotifications();
-    setState(() {
-      _notifications = [];
-    });
+  void _failed(Object error) {
+    if (mounted) setState(() => _error = true);
   }
 
-  void _deleteSingle(Map<String, dynamic> item) {
-    HivService.deleteNotification(item);
-    final id = item['id']?.toString();
-    if (id != null) Notifications.clearDeliveredNotifications(historyId: id);
-    setState(() {
-      _notifications.removeWhere(
-        (e) =>
-            e['id'] == item['id'] &&
-            e['title'] == item['title'] &&
-            e['date'] == item['date'],
-      );
-    });
-  }
-
-  String _formatDateStr(String dateIso) {
+  Future<void> _load() async {
     try {
-      final date = DateTime.parse(dateIso);
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final yesterday = today.subtract(const Duration(days: 1));
-      final itemDate = DateTime(date.year, date.month, date.day);
-
-      final hourStr =
-          date.hour == 0
-              ? '12'
-              : date.hour > 12
-              ? (date.hour - 12).toString().padLeft(2, '0')
-              : date.hour.toString().padLeft(2, '0');
-      final minStr = date.minute.toString().padLeft(2, '0');
-      final period = date.hour >= 12 ? 'PM' : 'AM';
-      final timeStr = localization.time("$hourStr:$minStr $period");
-
-      if (itemDate == today) {
-        return "${localization.t('today_label')} • $timeStr";
-      } else if (itemDate == yesterday) {
-        return "${localization.t('yesterday_label')} • $timeStr";
-      } else {
-        return "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')} • $timeStr";
-      }
-    } catch (_) {
-      return dateIso;
+      await Notifications.syncPastNotifications();
+      if (!mounted) return;
+      _error = false;
+      _refresh();
+      final access = await Notifications.access();
+      if (mounted && access != _access) setState(() => _access = access);
+    } catch (e) {
+      _failed(e);
     }
+  }
+
+  Future<void> _clear() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            icon: const Icon(
+              Icons.notifications_off_outlined,
+              color: routineMuted,
+            ),
+            title: Text(ctx.tr('inbox_clear_title')),
+            content: Text(ctx.tr('inbox_clear_body')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(ctx.tr('cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(ctx.tr('clear_alerts')),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await HivService.clearNotifications();
+      await Notifications.clearDeliveredNotifications();
+    } catch (e) {
+      _failed(e);
+    }
+  }
+
+  Future<void> _delete(_Entry item) async {
+    setState(() => _items = List.of(_items!)..remove(item));
+    try {
+      await HivService.deleteNotification(item);
+      final id = item['id']?.toString();
+      if (id != null) {
+        await Notifications.clearDeliveredNotifications(historyId: id);
+      }
+    } catch (e) {
+      _failed(e);
+    }
+  }
+
+  String _group(_Entry item, DateTime now) {
+    final day = _date(item);
+    if (DateUtils.isSameDay(day, now)) return 'today_label';
+    if (DateUtils.isSameDay(day, DateTime(now.year, now.month, now.day - 1))) {
+      return 'yesterday_label';
+    }
+    return 'inbox_earlier';
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final dialogHeight = (size.height * 0.65).clamp(420.0, 560.0);
-    final dialogWidth = (size.width * 0.95).clamp(320.0, 390.0);
-
+    final size = MediaQuery.sizeOf(context);
+    final items = _items;
+    final now = DateTime.now();
+    final access = _access;
     return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16),
+      backgroundColor: routinePaper,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      child: Container(
-        width: dialogWidth,
-        height: dialogHeight,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [kMainBackgroundBlueNormal, kMainBackgroundBlueDark],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.15),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.45),
-              blurRadius: 24,
-              offset: const Offset(0, 12),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 440,
+          maxHeight: math.min(640, size.height * .86),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const _Header(),
+            Flexible(
+              child:
+                  _error
+                      ? Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            children: [
+                              Text(
+                                context.tr('inbox_error'),
+                                textAlign: TextAlign.center,
+                              ),
+                              TextButton(
+                                onPressed: _load,
+                                child: Text(context.tr('inbox_retry')),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                      : items == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : CustomScrollView(
+                        shrinkWrap: true,
+                        slivers: [
+                          if (access != null &&
+                              access != ReminderAccess.enabled)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  14,
+                                  14,
+                                  0,
+                                ),
+                                child: Material(
+                                  borderRadius: BorderRadius.circular(16),
+                                  color: const Color(0xfffff3d9),
+                                  child: ListTile(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    leading: Icon(
+                                      access == ReminderAccess.disabled
+                                          ? Icons.notifications_off_outlined
+                                          : Icons.alarm_rounded,
+                                      color: const Color(0xff86500d),
+                                    ),
+                                    title: Text(
+                                      context.tr(
+                                        access == ReminderAccess.disabled
+                                            ? 'alerts_off'
+                                            : 'alerts_flexible',
+                                      ),
+                                      style: const TextStyle(
+                                        color: Color(0xff704309),
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    trailing: const Icon(
+                                      Icons.chevron_right_rounded,
+                                    ),
+                                    onTap:
+                                        () => Notifications.openSettings(
+                                          access,
+                                        ).catchError(_failed),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (items.isEmpty)
+                            SliverToBoxAdapter(
+                              child: Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(26),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox.square(
+                                        dimension: 122,
+                                        child: AnimatedTooth(
+                                          status: ToothStatus.happy,
+                                          onTap: () {},
+                                        ),
+                                      ),
+                                      Text(
+                                        context.tr('caught_up'),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: routineInk,
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        context.tr('inbox_hint'),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: routineMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+                              sliver: SliverList.builder(
+                                itemCount: items.length,
+                                itemBuilder: (context, index) {
+                                  final item = items[index];
+                                  final group = _group(item, now);
+                                  final heading =
+                                      index == 0 ||
+                                      _group(items[index - 1], now) != group;
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (heading)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 4,
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  context.tr(group),
+                                                  style: const TextStyle(
+                                                    color: routineInk,
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (index == 0)
+                                                Flexible(
+                                                  child: TextButton(
+                                                    onPressed: _clear,
+                                                    style: TextButton.styleFrom(
+                                                      foregroundColor:
+                                                          routineBlue(false),
+                                                    ),
+                                                    child: Text(
+                                                      context.tr(
+                                                        'clear_alerts',
+                                                      ),
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 10,
+                                        ),
+                                        child: Dismissible(
+                                          key: ValueKey((
+                                            item['id'],
+                                            item['date'],
+                                            index,
+                                          )),
+                                          direction:
+                                              DismissDirection.endToStart,
+                                          onDismissed: (_) => _delete(item),
+                                          background: Container(
+                                            alignment: Alignment.centerRight,
+                                            padding: const EdgeInsets.only(
+                                              right: 22,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xffdd4762),
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                            ),
+                                            child: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          child: _ReminderCard(
+                                            item: item,
+                                            earlier: group == 'inbox_earlier',
+                                            onDelete: () => _delete(item),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
             ),
           ],
         ),
-        child: Column(
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header();
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xff1054d6), Color(0xff287dfa)],
+          begin: Alignment.bottomLeft,
+          end: Alignment.topRight,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 15, 8, 15),
+        child: Row(
           children: [
-            // ── Header ──
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 12, 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: Colors.white24,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration:
+                    MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 780),
+                builder:
+                    (_, v, child) => Transform.rotate(
+                      alignment: Alignment.topCenter,
+                      angle: .34 * math.sin(v * 6 * math.pi) * (1 - v),
+                      child: child,
+                    ),
+                child: const Icon(
+                  Icons.notifications_active_rounded,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                context.tr('notifications'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: context.tr('dismiss'),
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close_rounded, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReminderCard extends StatelessWidget {
+  const _ReminderCard({
+    required this.item,
+    required this.earlier,
+    required this.onDelete,
+  });
+  final _Entry item;
+  final bool earlier;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = ReminderAction.fromHistory(item['id']?.toString());
+    final slot = action == null ? null : reminderSlot(action);
+    final done = slot?.isCompleted == true || item['status'] == 'done';
+    final missed = !done && item['status'] == 'missed';
+    final night = action?.session == 'Night';
+    final color = routineBlue(night);
+    final statusColor =
+        done
+            ? const Color(0xff00775c)
+            : missed
+            ? const Color(0xffae451c)
+            : color;
+    final title =
+        action == null
+            ? item['title']?.toString() ?? context.tr('notifications')
+            : context.tr(night ? 'night_routine' : 'morning_routine');
+    final date = _date(item);
+    final clock =
+        date == null
+            ? ''
+            : localization.time(
+              "${(date.hour + 11) % 12 + 1}:${date.minute.toString().padLeft(2, '0')} ${date.hour < 12 ? 'AM' : 'PM'}",
+            );
+    final time =
+        earlier && date != null
+            ? '${MaterialLocalizations.of(context).formatCompactDate(date)}  ·  $clock'
+            : clock;
+    final editable =
+        action != null && slot != null && action.canEdit(slot, DateTime.now());
+    void open() {
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context, action);
+      }
+    }
+
+    return Material(
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xffdee8fa)),
+      ),
+      child: InkWell(
+        onTap: slot?.isEnabled == true ? open : null,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: kMianLoadingIndicatorYellowNormal
-                                  .withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.notifications_active_outlined,
-                              color: kMianLoadingIndicatorYellowNormal,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            localization.t('notifications'),
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              fontFamily: 'Inter',
-                            ),
-                          ),
-                        ],
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: CircleAvatar(
+                      radius: 22,
+                      backgroundColor:
+                          action == null
+                              ? routinePaper
+                              : night
+                              ? const Color(0xffefedff)
+                              : const Color(0xfffff4d7),
+                      child: Icon(
+                        action == null
+                            ? Icons.notifications_rounded
+                            : night
+                            ? Icons.nightlight_round
+                            : Icons.wb_sunny_rounded,
+                        color:
+                            action != null && !night
+                                ? const Color(0xffe99106)
+                                : color,
                       ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      if (_notifications.isNotEmpty)
-                        IconButton(
-                          tooltip: context.tr('clear_alerts'),
-                          onPressed: _clearAll,
-                          icon: const Icon(
-                            Icons.delete_sweep_rounded,
-                            color: Colors.white70,
-                            size: 26,
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: routineInk,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      IconButton(
-                        tooltip:
-                            MaterialLocalizations.of(
-                              context,
-                            ).closeButtonTooltip,
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: Colors.white70,
-                          size: 24,
+                        const SizedBox(height: 5),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (time.isNotEmpty)
+                              Text(
+                                time,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: routineMuted,
+                                ),
+                              ),
+                            if (action != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withValues(alpha: .09),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  context.tr(
+                                    done
+                                        ? 'done'
+                                        : missed
+                                        ? 'brushing_missed'
+                                        : 'inbox_due',
+                                  ),
+                                  style: TextStyle(
+                                    color: statusColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: onDelete,
+                    tooltip: context.tr('inbox_dismiss'),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: routineMuted,
+                      size: 19,
+                    ),
                   ),
                 ],
               ),
-            ),
-            const Divider(color: Colors.white12, height: 1, thickness: 1.2),
-
-            // ── Body ──
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                child:
-                    _isLoading
-                        ? Center(
-                          key: const ValueKey('loading'),
-                          child: CircularProgressIndicator(
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              kMianLoadingIndicatorYellowNormal,
-                            ),
-                          ),
-                        )
-                        : _notifications.isEmpty
-                        ? _buildEmptyState(key: const ValueKey('empty'))
-                        : ListView.builder(
-                          key: const ValueKey('list'),
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: _notifications.length,
-                          itemBuilder: (context, index) {
-                            final item = _notifications[index];
-                            if (MediaQuery.disableAnimationsOf(context)) {
-                              return _buildDismissibleCard(item, index);
-                            }
-                            return AnimateOnOpen(
-                              duration: const Duration(milliseconds: 400),
-                              delay: Duration(
-                                milliseconds: index.clamp(0, 4) * 50,
-                              ),
-                              beginOffset: const Offset(-0.05, 0.0),
-                              child: _buildDismissibleCard(item, index),
-                            );
-                          },
-                        ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState({required Key key}) {
-    return Container(
-      key: key,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Lovely tooth image for empty state
-          SizedBox(
-            width: 100,
-            height: 100,
-            child: Image.asset(
-              'assets/image/lovly_tooth.png',
-              fit: BoxFit.contain,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            localization.t('caught_up'),
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Inter',
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            localization.t('no_notifications'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.6),
-              fontSize: 14,
-              fontFamily: 'Poppins',
-              height: 1.4,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDismissibleCard(Map<String, dynamic> item, int index) {
-    return Dismissible(
-      key: ValueKey('${item['id']}_${item['date']}_$index'),
-      direction: DismissDirection.endToStart,
-      onDismissed: (_) => _deleteSingle(item),
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 24),
-        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-        decoration: BoxDecoration(
-          color: Colors.redAccent.withValues(alpha: 0.95),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: const Icon(
-          Icons.delete_outline_rounded,
-          color: Colors.white,
-          size: 28,
-        ),
-      ),
-      child: _buildNotificationCard(item),
-    );
-  }
-
-  Widget _buildNotificationCard(Map<String, dynamic> item) {
-    final action = ReminderAction.fromHistory(item['id']?.toString());
-    final slot = action == null ? null : reminderSlot(action);
-    final missed = item['status'] == 'missed' && slot?.isCompleted != true;
-    final done = item['status'] == 'done' || slot?.isCompleted == true;
-    final editable =
-        slot != null && action != null && action.canEdit(slot, DateTime.now());
-    final title =
-        action == null
-            ? item['title']?.toString() ?? ''
-            : context.tr(
-              action.session == 'Morning' ? 'morning_routine' : 'night_routine',
-            );
-    final label =
-        done
-            ? context.tr('done')
-            : missed
-            ? context.tr('brushing_missed')
-            : slot != null
-                ? "${context.tr('brush_alert')}  ·  ${localization.time(slot.time)}"
-                : item['body']?.toString() ?? '';
-    final color =
-        done
-            ? const Color(0xFF008568)
-            : missed
-            ? const Color(0xFFC44C35)
-            : kMainBackgroundBlueDark;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap:
-                missed && action != null && slot != null
-                    ? () {
-                      final nav = Navigator.of(context);
-                      nav.pop();
-                      nav.push(
-                        MaterialPageRoute<void>(
-                          builder:
-                              (_) => CatchUpScreen(
-                                isMorning: action.session == 'Morning',
-                                dateKey: action.dateKey,
-                              ),
-                        ),
-                      );
-                    }
-                    : null,
-            child: Row(
-              children: [
-                TweenAnimationBuilder<double>(
-                  duration:
-                      MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 750),
-                  curve: Curves.easeOutBack,
-                  tween: Tween(begin: .55, end: 1),
-                  builder:
-                      (_, v, child) => Transform.rotate(
-                        angle: (v - 1) * .45,
-                        child: Transform.scale(scale: v, child: child),
-                      ),
-                  child: CircleAvatar(
-                    radius: 25,
-                    backgroundColor: color.withValues(alpha: .1),
-                    child: Image.asset(
-                      'assets/image/${done
-                          ? 'happy'
-                          : missed
-                          ? 'sad'
-                          : 'normal'}.png',
-                      width: 41,
-                      excludeFromSemantics: true,
-                    ),
+              if (action == null && item['body'] != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 6),
+                  child: Text(
+                    item['body'].toString(),
+                    style: const TextStyle(color: routineMuted),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              if (action != null && slot?.isEnabled == true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 6),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.end,
                     children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: Color(0xFF142E58),
-                          fontSize: 15,
-                          fontFamily: 'Poppins',
-                          fontWeight: FontWeight.bold,
+                      TextButton.icon(
+                        onPressed: open,
+                        style: TextButton.styleFrom(
+                          foregroundColor: color,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                         ),
+                        icon: const Icon(Icons.arrow_outward_rounded, size: 17),
+                        label: Text(context.tr('view_app')),
                       ),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                      if (editable)
+                        FilledButton.icon(
+                          onPressed:
+                              () => Navigator.pop(
+                                context,
+                                ReminderAction.brush(
+                                  action.dateKey,
+                                  action.session,
+                                  edit: true,
+                                ),
+                              ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: color,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.edit_calendar_rounded,
+                            size: 18,
+                          ),
+                          label: Text(context.tr('reschedule')),
                         ),
-                      ),
-                      Text(
-                        _formatDateStr(item['date']?.toString() ?? ''),
-                        style: const TextStyle(
-                          color: Color(0xFF526785),
-                          fontSize: 12,
-                        ),
-                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
-          if (slot != null && action != null) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              alignment: WrapAlignment.end,
-              children: [
-                if (editable)
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: kMainBackgroundBlueDark,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    onPressed:
-                        () => Navigator.pop(
-                          context,
-                          ReminderAction.brush(
-                            action.dateKey,
-                            action.session,
-                            edit: true,
-                          ),
-                        ),
-                    child: Text(context.tr('reschedule')),
-                  ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: kMainBackgroundBlueDark,
-                  ),
-                  onPressed: () => Navigator.pop(context, action),
-                  child: Text(context.tr('view_app')),
-                ),
-              ],
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

@@ -119,7 +119,14 @@ class _CatchUpScreenState extends State<CatchUpScreen>
         child: child!,
       ),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
+    final day = _dateKey.compareTo(AppUtils.dateKey(DateTime.now()));
+    if (day < 0 || (day == 0 && picked.compareTo(TimeOfDay.now()) <= 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localization.t('later_time'))),
+      );
+      return;
+    }
 
     // Validate range
     final h = picked.hour;
@@ -159,12 +166,23 @@ class _CatchUpScreenState extends State<CatchUpScreen>
     if (!mounted) return;
     final formatted = '${(picked.hourOfPeriod == 0 ? 12 : picked.hourOfPeriod).toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')} ${picked.period == DayPeriod.am ? 'AM' : 'PM'}';
     target.time = formatted;
-    HivService.updateSchedule(target);
-
-    // Reschedule notifications
-    await Notifications.scheduleDailyReminders();
-
-    setState(() => _isRescheduleLoading = false);
+    try {
+      if (target.isInBox) {
+        await target.save();
+      } else {
+        await HivService.scheduleBox.add(target);
+      }
+      await Notifications.scheduleDailyReminders();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localization.t('reminder_failed'))),
+        );
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _isRescheduleLoading = false);
+    }
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

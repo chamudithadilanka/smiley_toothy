@@ -190,7 +190,10 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
     if (saved && ToothCare.eligible(slot)) {
       // Let the completion animation land before replacing the timer.
       _washTimer = Timer(const Duration(milliseconds: 1100), () {
-        if (!mounted || _leaving || ModalRoute.of(context)?.isCurrent != true) {
+        if (!mounted ||
+            _leaving ||
+            ModalRoute.of(context)?.isCurrent != true ||
+            !ToothCare.eligible(slot)) {
           return;
         }
         Navigator.of(context).pushReplacement(

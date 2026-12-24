@@ -7,6 +7,7 @@ import '../../l10n/localization_service.dart';
 import '../../models/schedule_model.dart';
 import '../../service/tooth_care.dart';
 import '../home_screen/widgets/animated_tooth.dart';
+import 'care_builder.dart';
 import 'enamel.dart';
 import 'wash_effects.dart';
 
@@ -22,16 +23,31 @@ Future<void> openToothWash(BuildContext context, ScheduleModel slot) async {
   );
 }
 
-class ToothWashScreen extends StatefulWidget {
+class ToothWashScreen extends StatelessWidget {
   const ToothWashScreen({super.key, required this.slot});
   final ScheduleModel slot;
 
   @override
-  State<ToothWashScreen> createState() => _ToothWashScreenState();
+  Widget build(BuildContext context) => CareBuilder(
+    builder:
+        (care) => _WashGame(
+          key: ObjectKey(slot),
+          slot: slot,
+          unlocked: care.canWash(slot),
+        ),
+  );
 }
 
-class _ToothWashScreenState extends State<ToothWashScreen>
-    with TickerProviderStateMixin {
+class _WashGame extends StatefulWidget {
+  const _WashGame({super.key, required this.slot, required this.unlocked});
+  final ScheduleModel slot;
+  final bool unlocked;
+
+  @override
+  State<_WashGame> createState() => _WashGameState();
+}
+
+class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
   late final _clock = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 8),
@@ -91,13 +107,14 @@ class _ToothWashScreenState extends State<ToothWashScreen>
         await _water.forward(from: 0).orCancel;
       }
       if (!mounted) return;
-      if (!ToothCare.eligible(widget.slot)) {
-        // An old session should never wash the next day's tooth.
-        Navigator.pop(context);
+      // The active routine can change during the rinse animation.
+      final saved = await ToothCare.wash(widget.slot);
+      if (!mounted) return;
+      if (!saved) {
+        _water.reset();
+        setState(() => _washing = false);
         return;
       }
-      await ToothCare.wash(widget.slot);
-      if (!mounted) return;
       setState(() {
         _clean = true;
         _washing = false;
@@ -205,6 +222,17 @@ class _ToothWashScreenState extends State<ToothWashScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.unlocked && !_clean && !_washing) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(context.tr('wash_locked'), textAlign: TextAlign.center),
+          ),
+        ),
+      );
+    }
     final accent = _night ? const Color(0xff6251dc) : const Color(0xff1467ed);
     final status =
         _clean
@@ -347,7 +375,9 @@ class _ToothWashScreenState extends State<ToothWashScreen>
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      context.tr(_ready ? 'progress' : 'brushing'),
+                                      context.tr(
+                                        _ready ? 'progress' : 'brushing',
+                                      ),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w700,
                                         color: Color(0xff193467),

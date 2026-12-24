@@ -199,12 +199,9 @@ class HivService {
   static DateTime getOrSetAppStartDate() {
     final val = _settings.get(_appStartKey);
 
-    if (val != null) {
-      return DateTime.parse(val as String);
-    }
-
+    final saved = val is String ? DateTime.tryParse(val) : null;
+    if (saved != null) return saved;
     final now = DateTime.now();
-
     _settings.put(_appStartKey, now.toIso8601String());
 
     return now;
@@ -214,16 +211,16 @@ class HivService {
   // NOTIFICATIONS
   //──────────────────────────────────────────────
 
+  static Listenable get notificationChanges =>
+      _settings.listenable(keys: [_notificationKey, _lastSeenNotifKey]);
+
   static List<Map<String, dynamic>> getNotifications() {
     final data = _settings.get(_notificationKey);
-
-    if (data == null) {
-      return [];
-    }
-
-    return List<Map<String, dynamic>>.from(
-      (data as List).map((e) => Map<String, dynamic>.from(e)),
-    );
+    if (data is! List) return [];
+    return [
+      for (final item in data.whereType<Map>())
+        {for (final entry in item.entries) entry.key.toString(): entry.value},
+    ];
   }
 
   static Future<void> replaceNotifications(List<Map<String, dynamic>> items) =>
@@ -250,14 +247,11 @@ class HivService {
     });
 
     _settings.put(_notificationKey, notifications);
-
-    print("Saved Notification: ${notifications.length}");
   }
 
   static List<String> getDeletedNotificationIds() {
     final data = _settings.get(_deletedNotificationsKey);
-    if (data == null) return [];
-    return List<String>.from(data as List);
+    return data is List ? data.whereType<String>().toList() : [];
   }
 
   static void markNotificationDeleted(String id) {
@@ -270,44 +264,74 @@ class HivService {
 
   static DateTime? getLastClearAllTime() {
     final val = _settings.get(_lastClearAllKey);
-    if (val == null) return null;
-    return DateTime.tryParse(val as String);
+    return val is String ? DateTime.tryParse(val) : null;
   }
 
   static void setLastClearAllTime(DateTime time) {
     _settings.put(_lastClearAllKey, time.toIso8601String());
   }
 
-  static void clearNotifications() {
-    _settings.delete(_notificationKey);
-    _settings.delete(_deletedNotificationsKey);
-    setLastClearAllTime(DateTime.now());
-    print("Cleared all notifications");
-  }
+  static Future<void> clearNotifications() => _settings.putAll({
+    _notificationKey: <Map<String, dynamic>>[],
+    // A session completed ahead of its scheduled time belongs to the
+    // cleared history too, even when the scheduled time is still ahead.
+    _deletedNotificationsKey: [
+      for (final item in getNotifications())
+        if (item['status'] == 'done' && item['id'] != null)
+          item['id'].toString(),
+    ],
+    _lastClearAllKey: DateTime.now().toIso8601String(),
+  });
 
-  static void deleteNotification(Map<String, dynamic> item) {
+  static Future<void> deleteNotification(Map<String, dynamic> item) {
     final notifications = getNotifications();
-    notifications.removeWhere((e) =>
-        e['id'] == item['id'] &&
-        e['title'] == item['title'] &&
-        e['date'] == item['date']);
-    _settings.put(_notificationKey, notifications);
-
-    final id = item['id'];
-    if (id != null) {
-      markNotificationDeleted(id as String);
-    }
-
-    print("Deleted notification: ${item['title']}");
+    final index = notifications.indexWhere(
+      (e) =>
+          e['id'] == item['id'] &&
+          e['title'] == item['title'] &&
+          e['date'] == item['date'] &&
+          e['body'] == item['body'],
+    );
+    if (index == -1) return Future.value();
+    notifications.removeAt(index);
+    final id = item['id']?.toString();
+    final deleted = getDeletedNotificationIds();
+    if (id != null && !deleted.contains(id)) deleted.add(id);
+    return _settings.putAll({
+      _notificationKey: notifications,
+      _deletedNotificationsKey: deleted,
+    });
   }
 
-  static void markNotificationsSeen() {
-    _settings.put(_lastSeenNotifKey, DateTime.now().toIso8601String());
+  static Future<void> markNotificationsSeen() =>
+      _settings.put(_lastSeenNotifKey, DateTime.now().toIso8601String());
+
+  static Future<void> restoreReminders(Set<String> ids) async {
+    final deleted = getDeletedNotificationIds();
+    final remaining = deleted.where((id) => !ids.contains(id)).toList();
+    if (deleted.length != remaining.length) {
+      await _settings.put(_deletedNotificationsKey, remaining);
+    }
+  }
+
+  // Suppress just this occurrence. Moving the reminder later makes it eligible again.
+  static bool popupSeen(String session, DateTime time) {
+    final day = time.toIso8601String().split('T').first;
+    final saved = _settings.get('missed_shown_${session}_$day');
+    return saved == true || saved == time.toIso8601String();
+  }
+
+  static Future<void> markPopupSeen(String session, DateTime time) {
+    final day = time.toIso8601String().split('T').first;
+    return _settings.put(
+      'missed_shown_${session}_$day',
+      time.toIso8601String(),
+    );
   }
 
   static int getUnseenNotificationCount() {
     final val = _settings.get(_lastSeenNotifKey);
-    final lastSeen = val != null ? DateTime.tryParse(val as String) : null;
+    final lastSeen = val is String ? DateTime.tryParse(val) : null;
     final all = getNotifications();
     if (lastSeen == null) return all.length;
     return all.where((n) {

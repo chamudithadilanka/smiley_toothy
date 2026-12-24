@@ -22,22 +22,40 @@ class CareBuilder extends StatefulWidget {
 
 class _CareBuilderState extends State<CareBuilder> {
   late final _changes = ToothCare.changes;
-  late final Timer _timer;
+  Timer? _timer;
   late final AppLifecycleListener _lifecycle;
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) => _refresh());
-    _lifecycle = AppLifecycleListener(onResume: _refresh);
+    _scheduleRefresh();
+    _lifecycle = AppLifecycleListener(
+      onResume: _refresh,
+      onPause: () => _timer?.cancel(),
+    );
+  }
+
+  void _scheduleRefresh() {
+    _timer?.cancel();
+    final now = DateTime.now();
+    final next = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute + 1,
+    );
+    _timer = Timer(next.difference(now), _refresh);
   }
 
   void _refresh() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _scheduleRefresh();
+    setState(() {});
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     _lifecycle.dispose();
     super.dispose();
   }
