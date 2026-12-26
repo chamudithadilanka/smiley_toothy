@@ -1,8 +1,8 @@
+import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../color_theme/color_theme.dart';
 import '../../l10n/localization_service.dart';
 import '../../service/dental_health_service.dart';
 import '../calender_screen/schedule_details_screen.dart';
@@ -63,11 +63,13 @@ class HealthPage extends StatefulWidget {
     required this.title,
     required this.content,
     this.trackRoutine = false,
+    this.look = ProfileLook.classic,
     this.refreshMinutes = false,
   });
   final String title;
   final List<Widget> Function(BuildContext) content;
   final bool trackRoutine, refreshMinutes;
+  final ProfileLook look;
   @override
   State<HealthPage> createState() => _HealthPageState();
 }
@@ -124,9 +126,9 @@ class _HealthPageState extends State<HealthPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final children = widget.content(context);
     return Scaffold(
-      backgroundColor: kProfileBackground,
+      backgroundColor: widget.look.paper,
       appBar: AppBar(
-        backgroundColor: kMainBackgroundBlueDark,
+        backgroundColor: widget.look.header.first,
         foregroundColor: Colors.white,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         scrolledUnderElevation: 0,
@@ -154,7 +156,7 @@ class _HealthPageState extends State<HealthPage> with WidgetsBindingObserver {
         child: SingleChildScrollView(
           child: Stack(
             children: [
-              const Positioned(
+              Positioned(
                 left: 0,
                 right: 0,
                 top: 0,
@@ -164,13 +166,9 @@ class _HealthPageState extends State<HealthPage> with WidgetsBindingObserver {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        kMainBackgroundBlueDark,
-                        kMainBackgroundBlueNormal,
-                        Color(0xFF43B6FF),
-                      ],
+                      colors: widget.look.header,
                     ),
-                    borderRadius: BorderRadius.vertical(
+                    borderRadius: const BorderRadius.vertical(
                       bottom: Radius.circular(38),
                     ),
                   ),

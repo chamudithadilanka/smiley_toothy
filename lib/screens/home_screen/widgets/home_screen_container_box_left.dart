@@ -237,20 +237,19 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
           color:
               _allDone
                   ? Colors.greenAccent.withValues(alpha: 0.6)
-                  : kMainLoadingWhitContainerColor,
-          width: 3,
+                  : Colors.white38,
+          width: 1.5,
         ),
-        borderRadius: BorderRadius.circular(10),
-        color: kMainLoadingWhitContainerColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(18),
+        color: Colors.white.withValues(alpha: 0.15),
         boxShadow: [
           BoxShadow(
             color:
                 _allDone
                     ? Colors.greenAccent.withValues(alpha: 0.15)
-                    : kMainLoadingWhitContainerColor.withValues(alpha: 0.15),
-            blurRadius: 25,
-            spreadRadius: 5,
-            offset: const Offset(1, 1),
+                    : Colors.black.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'dart:math';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'dart:async';
@@ -10,7 +11,8 @@ import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 
 class BreathingTooth extends StatefulWidget {
-  const BreathingTooth({super.key});
+  final ProfileLook look;
+  const BreathingTooth({super.key, this.look = ProfileLook.classic});
 
   @override
   State<BreathingTooth> createState() => _BreathingToothState();
@@ -53,10 +55,7 @@ class _BreathingToothState extends State<BreathingTooth>
       curve: Curves.elasticOut,
     );
 
-    _bubbleOpacity = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(
+    _bubbleOpacity = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(
         parent: _bubbleController,
         curve: const Interval(0, 0.5, curve: Curves.easeIn),
@@ -64,13 +63,10 @@ class _BreathingToothState extends State<BreathingTooth>
     );
 
     _bubbleSlide = Tween<Offset>(
-      begin: const Offset(0.3, -0.2),
+      begin: const Offset(0, 0.15),
       end: Offset.zero,
     ).animate(
-      CurvedAnimation(
-        parent: _bubbleController,
-        curve: Curves.easeOutBack,
-      ),
+      CurvedAnimation(parent: _bubbleController, curve: Curves.easeOutBack),
     );
 
     // ── Shimmer ──
@@ -79,16 +75,9 @@ class _BreathingToothState extends State<BreathingTooth>
       duration: const Duration(milliseconds: 3000),
     );
 
-    _shimmer = Tween<double>(
-      begin: -1.5,
-      end: 2.5,
-    ).animate(
-      CurvedAnimation(
-        parent: _shimmerController,
-        curve: Curves.easeInOut,
-      ),
+    _shimmer = Tween<double>(begin: -1.5, end: 2.5).animate(
+      CurvedAnimation(parent: _shimmerController, curve: Curves.easeInOut),
     );
-
   }
 
   @override
@@ -158,9 +147,7 @@ class _BreathingToothState extends State<BreathingTooth>
     super.dispose();
   }
 
-  _MoodConfig _getMoodConfig(
-      ToothStatus status,
-      ) {
+  _MoodConfig _getMoodConfig(ToothStatus status) {
     switch (status) {
       case ToothStatus.happy:
         return _MoodConfig(
@@ -170,12 +157,7 @@ class _BreathingToothState extends State<BreathingTooth>
             localization.t('tooth_smile'),
             localization.t('tooth_star'),
           ],
-          gradient: [
-            const Color(0xFF43A047),
-            const Color(0xFF66BB6A),
-          ],
-          glowColor: const Color(0xFF43A047),
-          icon: '🏆',
+          icon: Icons.emoji_events_rounded,
         );
 
       case ToothStatus.crash:
@@ -185,12 +167,7 @@ class _BreathingToothState extends State<BreathingTooth>
             localization.t('tooth_plaque'),
             localization.t('tooth_now'),
           ],
-          gradient: [
-            const Color(0xFFE53935),
-            const Color(0xFFEF5350),
-          ],
-          glowColor: const Color(0xFFE53935),
-          icon: '🚨',
+          icon: Icons.notification_important_rounded,
         );
 
       case ToothStatus.sad:
@@ -200,12 +177,7 @@ class _BreathingToothState extends State<BreathingTooth>
             localization.t('tooth_ready'),
             localization.t('wash_mood'),
           ],
-          gradient: [
-            const Color(0xFF1E88E5),
-            const Color(0xFF42A5F5),
-          ],
-          glowColor: const Color(0xFF1E88E5),
-          icon: '💙',
+          icon: Icons.favorite_rounded,
         );
 
       case ToothStatus.normal:
@@ -215,12 +187,7 @@ class _BreathingToothState extends State<BreathingTooth>
             localization.t('tooth_keep'),
             localization.t('tooth_healthy'),
           ],
-          gradient: [
-            const Color(0xFF1565C0),
-            const Color(0xFF1E88E5),
-          ],
-          glowColor: const Color(0xFF1565C0),
-          icon: '💬',
+          icon: Icons.auto_awesome_rounded,
         );
     }
   }
@@ -276,9 +243,10 @@ class _BreathingToothState extends State<BreathingTooth>
     final status = care.mood;
     final pending = care.pending;
     final config = _getMoodConfig(status);
-    final message = pending != null
-        ? localization.t('wash_invite')
-        : care.bothDone && status == ToothStatus.happy
+    final message =
+        pending != null
+            ? localization.t('wash_invite')
+            : care.bothDone && status == ToothStatus.happy
             ? localization.t('tooth_both')
             : config.messages[_messageIndex % config.messages.length];
 
@@ -294,12 +262,49 @@ class _BreathingToothState extends State<BreathingTooth>
               child: AnimatedTooth(
                 status: status,
                 plaque: care.plaque,
-                onTap: () => pending != null
-                    ? openToothWash(context, pending)
-                    : _onToothTap(status),
+                look: widget.look,
+                onTap:
+                    () =>
+                        pending != null
+                            ? openToothWash(context, pending)
+                            : _onToothTap(status),
               ),
             ),
           ),
+          if (widget.look != ProfileLook.classic)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final (x, y, size) in const [
+                        (1.1, -.89, 25.0),
+                        (1.22, -.65, 11.0),
+                        (-1.14, .8, 21.0),
+                        (-1.25, .59, 10.0),
+                      ])
+                        Align(
+                          alignment: Alignment(x, y),
+                          child: Transform.rotate(
+                            angle: x * .21,
+                            child: Icon(
+                              widget.look.pink && size > 15
+                                  ? Icons.favorite_rounded
+                                  : Icons.auto_awesome_rounded,
+                              color:
+                                  size > 15
+                                      ? widget.look.nameColor
+                                      : Colors.white,
+                              size: size,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
           if (pending != null)
             Positioned(
@@ -309,20 +314,28 @@ class _BreathingToothState extends State<BreathingTooth>
               child: Center(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xff1052d6),
+                    backgroundColor: widget.look.primary,
                     foregroundColor: Colors.white,
                     elevation: 4,
                   ),
                   onPressed: () => openToothWash(context, pending),
                   icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                  label: Text(localization.t('wash_title'), textAlign: TextAlign.center),
+                  label: Text(
+                    localization.t('wash_title'),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
             ),
           if (showBubble)
             Positioned(
-              top: -90,
-              right: -70,
+              top: -MediaQuery.sizeOf(context).width * .11,
+              left: -16,
+              right: -16,
+              height: (MediaQuery.sizeOf(context).width * .135).clamp(
+                40.0,
+                58.0,
+              ),
               child: SlideTransition(
                 position: _bubbleSlide,
                 child: FadeTransition(
@@ -331,8 +344,7 @@ class _BreathingToothState extends State<BreathingTooth>
                     scale: _bubbleScale,
                     child: _PremiumBubble(
                       message: message,
-                      gradient: config.gradient,
-                      glowColor: config.glowColor,
+                      color: widget.look.primary,
                       icon: config.icon,
                       shimmer: _shimmer,
                       shimmerCtrl: _shimmerController,
@@ -380,197 +392,130 @@ class _BreathingToothState extends State<BreathingTooth>
 }
 
 class _PremiumBubble extends StatelessWidget {
-  final String message;
-  final List<Color> gradient;
-  final Color glowColor;
-  final String icon;
-  final Animation<double> shimmer;
-  final AnimationController shimmerCtrl;
-
   const _PremiumBubble({
     required this.message,
-    required this.gradient,
-    required this.glowColor,
+    required this.color,
     required this.icon,
     required this.shimmer,
     required this.shimmerCtrl,
   });
+  final String message;
+  final Color color;
+  final IconData icon;
+  final Animation<double> shimmer;
+  final AnimationController shimmerCtrl;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 185,
-      child: Column(
-        crossAxisAlignment:
-        CrossAxisAlignment.start,
-        children: [
-          AnimatedBuilder(
-            animation: shimmerCtrl,
-            builder: (_, child) {
-              return Container(
-                decoration: BoxDecoration(
-                  borderRadius:
-                  BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color:
-                      glowColor.withValues(alpha: 0.4),
-                      blurRadius: 20,
+  Widget build(BuildContext context) => Center(
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Semantics(
+        label: localization.t('tooth_says'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: color.withValues(alpha: .25),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, color: color, size: 17),
+                          const SizedBox(width: 7),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 250),
+                            child: Text(
+                              message,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: color,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: AnimatedBuilder(
+                          animation: shimmerCtrl,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Colors.transparent,
+                                  color.withValues(alpha: .1),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                          builder:
+                              (_, child) => FractionalTranslation(
+                                translation: Offset(shimmer.value, 0),
+                                child: child,
+                              ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                child: ClipRRect(
-                  borderRadius:
-                  BorderRadius.circular(20),
-                  child: Stack(
-                    children: [
-                      Container(
-                        padding:
-                        const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: gradient,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(icon),
-                                const SizedBox(width: 5),
-                                Text(
-                                  localization.t('tooth_says'),
-                                  style: TextStyle(
-                                    color:
-                                    Colors.white70,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              message,
-                              style:
-                              const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight:
-                                FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // ── Fixed shimmer ──
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: Transform.translate(
-                            offset: Offset(
-                              shimmer.value * 220,
-                              0,
-                            ),
-                            child: Container(
-                              width: 60,
-                              decoration:
-                              BoxDecoration(
-                                gradient:
-                                LinearGradient(
-                                  colors: [
-                                    Colors.white
-                                        .withValues(
-                                        alpha: 0.0),
-                                    Colors.white
-                                        .withValues(
-                                        alpha: 0.18),
-                                    Colors.white
-                                        .withValues(
-                                        alpha: 0.0),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-
-          Padding(
-            padding:
-            const EdgeInsets.only(left: 18),
-            child: CustomPaint(
-              size: const Size(22, 12),
-              painter:
-              _TailPainter(gradient: gradient),
+              ),
             ),
-          ),
-        ],
+            Transform.translate(
+              offset: const Offset(0, -1),
+              child: CustomPaint(
+                size: const Size(16, 8),
+                painter: const _TailPainter(),
+              ),
+            ),
+          ],
+        ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _TailPainter extends CustomPainter {
-  final List<Color> gradient;
-
-  _TailPainter({
-    required this.gradient,
-  });
-
+  const _TailPainter();
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..shader = LinearGradient(
-        colors: gradient,
-      ).createShader(
-        Rect.fromLTWH(
-          0,
-          0,
-          size.width,
-          size.height,
-        ),
-      );
-
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width * 0.5, size.height)
-      ..lineTo(size.width, 0)
-      ..close();
-
-    canvas.drawPath(path, paint);
+    final path =
+        Path()
+          ..lineTo(size.width / 2, size.height)
+          ..lineTo(size.width, 0)
+          ..close();
+    canvas.drawPath(path, Paint()..color = Colors.white);
   }
 
   @override
-  bool shouldRepaint(
-      covariant CustomPainter oldDelegate,
-      ) {
-    return false;
-  }
+  bool shouldRepaint(_TailPainter oldDelegate) => false;
 }
 
 class _MoodConfig {
+  const _MoodConfig({required this.messages, required this.icon});
   final List<String> messages;
-  final List<Color> gradient;
-  final Color glowColor;
-  final String icon;
-
-  _MoodConfig({
-    required this.messages,
-    required this.gradient,
-    required this.glowColor,
-    required this.icon,
-  });
+  final IconData icon;
 }
 
 class _EmojiParticle {

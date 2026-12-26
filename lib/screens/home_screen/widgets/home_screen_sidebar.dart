@@ -1,3 +1,4 @@
+import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
@@ -11,7 +12,8 @@ import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
 class HomeScreenSidebar extends StatefulWidget {
   final VoidCallback onClose;
 
-  const HomeScreenSidebar({super.key, required this.onClose});
+  final ProfileLook look;
+  const HomeScreenSidebar({super.key, required this.onClose,this.look=ProfileLook.classic});
 
   @override
   State<HomeScreenSidebar> createState() => _HomeScreenSidebarState();
@@ -65,8 +67,8 @@ class _HomeScreenSidebarState extends State<HomeScreenSidebar>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              kMainBackgroundBlueNormal.withValues(alpha: 0.95),
-              kMainBackgroundBlueDark.withValues(alpha: 0.95),
+              widget.look.background.first.withValues(alpha: 0.95),
+              widget.look.background.last.withValues(alpha: 0.95),
             ],
           ),
           boxShadow: [

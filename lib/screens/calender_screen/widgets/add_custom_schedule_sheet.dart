@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 
 class AddCustomScheduleSheet extends StatefulWidget {
+  final ProfileLook look;
   final String dateKey;
   final VoidCallback onScheduleAdded;
 
   const AddCustomScheduleSheet({
     super.key,
     required this.dateKey,
+    this.look = ProfileLook.classic,
     required this.onScheduleAdded,
   });
 
@@ -46,15 +49,19 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
     final picked = await showTimePicker(
       context: context,
       initialTime: _selectedTime,
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: ColorScheme.light(
-            primary: kMainLoadingIndicatorYellowdark,
-            onSurface: Colors.black,
+      builder:
+          (context, child) => Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: ColorScheme.light(
+                primary:
+                    widget.look.pink
+                        ? widget.look.primary
+                        : kMainLoadingIndicatorYellowdark,
+                onSurface: Colors.black,
+              ),
+            ),
+            child: child!,
           ),
-        ),
-        child: child!,
-      ),
     );
 
     if (picked != null) {
@@ -69,7 +76,9 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
           content: Text(localization.t('enter_schedule')),
           backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
       return;
@@ -97,10 +106,17 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(localization.format('schedule_added', {'title': _customTitle, 'time': localization.time(timeStr)})),
+            content: Text(
+              localization.format('schedule_added', {
+                'title': _customTitle,
+                'time': localization.time(timeStr),
+              }),
+            ),
             backgroundColor: Colors.green,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -112,7 +128,9 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
             content: Text(localization.t('save_failed')),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -126,17 +144,15 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
     final size = MediaQuery.of(context).size;
     final sw = size.width;
     final sh = size.height;
+    final highlight =
+        widget.look.pink
+            ? widget.look.nameColor
+            : kMainLoadingIndicatorYellowdark;
+    final infoColor = widget.look.pink ? widget.look.border : Colors.blue;
 
     return Container(
       decoration: BoxDecoration(
-        gradient: RadialGradient(
-          colors: [
-            kMainBackgroundBlueNormal,
-            kMainBackgroundBlueDark,
-            kMainBackgroundBlueDark,
-          ],
-          radius: 1.2,
-        ),
+        gradient: widget.look.calendarGradient(radius: 1.2),
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(32),
           topRight: Radius.circular(32),
@@ -159,21 +175,21 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    localization.t('add_custom'),
-                    style: TextStyle(
-                      color: kMainLoadingWhitContainerColor,
-                      fontSize: sw * 0.06,
-                      fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Text(
+                      localization.t('add_custom'),
+                      style: TextStyle(
+                        color: kMainLoadingWhitContainerColor,
+                        fontSize: (sw * 0.06).clamp(18.0, 26.0),
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Icon(
-                      Icons.close,
-                      color: kMainLoadingWhitContainerColor,
-                      size: sw * 0.06,
-                    ),
+                  IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).closeButtonTooltip,
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: Colors.white),
                   ),
                 ],
               ),
@@ -220,10 +236,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(
-                      color: kMainLoadingIndicatorYellowdark,
-                      width: 2,
-                    ),
+                    borderSide: BorderSide(color: highlight, width: 2),
                   ),
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: sw * 0.04,
@@ -254,25 +267,24 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: kMainLoadingIndicatorYellowdark,
-                      width: 2,
-                    ),
+                    border: Border.all(color: highlight, width: 2),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        localization.time(_formatTimeOfDay(_selectedTime)),
-                        style: TextStyle(
-                          color: kMainLoadingIndicatorYellowdark,
-                          fontSize: sw * 0.05,
-                          fontWeight: FontWeight.bold,
+                      Flexible(
+                        child: Text(
+                          localization.time(_formatTimeOfDay(_selectedTime)),
+                          style: TextStyle(
+                            color: highlight,
+                            fontSize: sw * 0.05,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                       Icon(
                         Icons.access_time,
-                        color: kMainLoadingIndicatorYellowdark,
+                        color: highlight,
                         size: sw * 0.06,
                       ),
                     ],
@@ -323,7 +335,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                         ),
                         child: Icon(
                           Icons.remove,
-                          color: kMainLoadingIndicatorYellowdark,
+                          color: highlight,
                           size: sw * 0.05,
                         ),
                       ),
@@ -351,7 +363,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                         ),
                         child: Icon(
                           Icons.add,
-                          color: kMainLoadingIndicatorYellowdark,
+                          color: highlight,
                           size: sw * 0.05,
                         ),
                       ),
@@ -366,10 +378,10 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
               Container(
                 padding: EdgeInsets.all(sw * 0.04),
                 decoration: BoxDecoration(
-                  color: Colors.blue.withValues(alpha: 0.15),
+                  color: infoColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: Colors.blue.withValues(alpha: 0.3),
+                    color: infoColor.withValues(alpha: 0.3),
                     width: 1.5,
                   ),
                 ),
@@ -392,7 +404,6 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                         fontSize: sw * 0.035,
                       ),
                     ),
-
                   ],
                 ),
               ),
@@ -437,39 +448,40 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              kMainLoadingIndicatorYellowdark,
-                              kMainLoadingIndicatorYellowdark.withValues(alpha: 0.8),
+                              highlight,
+                              highlight.withValues(alpha: 0.8),
                             ],
                           ),
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                              color: kMainLoadingIndicatorYellowdark.withValues(alpha: 0.4),
+                              color: highlight.withValues(alpha: 0.4),
                               blurRadius: 12,
                               spreadRadius: 2,
                             ),
                           ],
                         ),
                         child: Center(
-                          child: _isLoading
-                              ? SizedBox(
-                                  width: sw * 0.05,
-                                  height: sw * 0.05,
-                                  child: CircularProgressIndicator(
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.black.withValues(alpha: 0.7),
+                          child:
+                              _isLoading
+                                  ? SizedBox(
+                                    width: sw * 0.05,
+                                    height: sw * 0.05,
+                                    child: CircularProgressIndicator(
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.black.withValues(alpha: 0.7),
+                                      ),
+                                      strokeWidth: 2,
                                     ),
-                                    strokeWidth: 2,
+                                  )
+                                  : Text(
+                                    localization.t('add_schedule'),
+                                    style: TextStyle(
+                                      color: Colors.black,
+                                      fontSize: sw * 0.04,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                )
-                              : Text(
-                                  localization.t('add_schedule'),
-                                  style: TextStyle(
-                                    color: Colors.black,
-                                    fontSize: sw * 0.04,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
                         ),
                       ),
                     ),

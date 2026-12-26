@@ -1,3 +1,5 @@
+import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -205,7 +207,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const HealthDashboardScreen(),
+                    builder: (_) => HealthDashboardScreen(look: ProfileLook.from(user.gender)),
                   ),
                 ),
             child: Padding(
@@ -257,7 +259,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         FilledButton(onPressed: _register, child: Text(t('create_account'))),
     ];
     return Scaffold(
-      backgroundColor: kProfileBackground,
+      backgroundColor: ProfileLook.from(user?.gender).paper,
       body: AbsorbPointer(
         absorbing: _busy,
         child: SingleChildScrollView(

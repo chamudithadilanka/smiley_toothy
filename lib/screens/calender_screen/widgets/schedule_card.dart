@@ -6,7 +6,7 @@ import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/screens/calender_screen/schedule_details_screen.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import '../../../service/tooth_care.dart';
@@ -14,6 +14,7 @@ import '../../tooth_care/tooth_wash_screen.dart';
 import '../../catch_up_screen/catch_up_screen.dart';
 
 class BrushingTimerCard extends StatefulWidget {
+  final ProfileLook look;
   final ScheduleModel schedule;
   final VoidCallback? onChanged;
   final bool forcePastDay;
@@ -22,6 +23,7 @@ class BrushingTimerCard extends StatefulWidget {
   const BrushingTimerCard({
     super.key,
     required this.schedule,
+    this.look = ProfileLook.classic,
     this.onChanged,
     this.forcePastDay = false,
     this.heroTag,
@@ -44,15 +46,22 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
 
   Color get _cardColor {
     if (_isMorning) return const Color(0xFF4DC8F5);
+    if (widget.look.pink) {
+      if (_isNight) return const Color(0xff7137ba);
+      return const Color(0xffa62788);
+    }
     if (_isNight) return const Color(0xFF6C63FF);
     return const Color(0xFFFF6B9D);
   }
 
-  Color get _shadowColor {
-    if (_isMorning) return const Color(0xFF4DC8F5).withValues(alpha: 0.4);
-    if (_isNight) return const Color(0xFF6C63FF).withValues(alpha: 0.4);
-    return const Color(0xFFFF6B9D).withValues(alpha: 0.4);
+  Color get _cardFill {
+    if (!_isCompleted) return _cardColor;
+    // Keep the completed morning blue opaque over the pink calendar.
+    if (_isMorning && widget.look.pink) return const Color(0xFF42AFE6);
+    return _cardColor.withValues(alpha: 0.75);
   }
+
+  Color get _shadowColor => _cardColor.withValues(alpha: 0.4);
 
   bool get _isCompleted => widget.schedule.isCompleted;
 
@@ -202,7 +211,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
-              backgroundColor: kMainBackgroundBlueDark,
+              backgroundColor: widget.look.calendarAccent,
               title: Text(
                 '🎉 ${localization.t('great_job_excl')}',
                 style: TextStyle(
@@ -371,7 +380,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
-              backgroundColor: kMainBackgroundBlueDark,
+              backgroundColor: widget.look.calendarAccent,
               title: Text(
                 localization.t('delete'),
                 style: TextStyle(
@@ -516,7 +525,20 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
           ),
           constraints: BoxConstraints(minHeight: cardHeight),
           decoration: BoxDecoration(
-            color: _isCompleted ? _cardColor.withValues(alpha: 0.75) : _cardColor,
+            color: _cardFill,
+            gradient: widget.look.pink && !_isMorning
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      _isNight ? const Color(0xff9c68e7) : const Color(0xffe65bb2),
+                      _cardColor,
+                    ],
+                  )
+                : null,
+            border: widget.look.pink && !_isMorning
+                ? Border.all(color: Colors.white38, strokeAlign: BorderSide.strokeAlignOutside)
+                : null,
             borderRadius: BorderRadius.circular(sw * 0.058),
             boxShadow: [
               BoxShadow(

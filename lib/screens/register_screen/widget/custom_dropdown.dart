@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../color_theme/profile_look.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 
@@ -43,7 +44,8 @@ class _CustomDropdownState extends State<CustomDropdown> {
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
       initialValue: _currentValue,
-      dropdownColor: kMainBackgroundBlueDark, // Match the dark background
+      isExpanded: true,
+      dropdownColor: ProfileLook.from(_currentValue).background.first,
       iconEnabledColor: kMainLoadingIndicatorYellowdark,
       iconDisabledColor: Colors.white.withValues(alpha: 0.3),
       style: const TextStyle(
@@ -53,9 +55,11 @@ class _CustomDropdownState extends State<CustomDropdown> {
       ),
       decoration: InputDecoration(
         filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.08), // Match text field glassmorphism
+        fillColor: Colors.white.withValues(
+          alpha: 0.08,
+        ), // Match text field glassmorphism
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
+          horizontal: 10,
           vertical: 18,
         ),
         labelText: widget.hintText,
@@ -69,13 +73,18 @@ class _CustomDropdownState extends State<CustomDropdown> {
           fontWeight: FontWeight.w600,
           fontSize: 14,
         ),
-        prefixIcon: widget.prefixIcon != null
-            ? Icon(
-                widget.prefixIcon,
-                color: kMainLoadingIndicatorYellowdark,
-                size: 22,
-              )
-            : null,
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 34,
+          minHeight: 40,
+        ),
+        prefixIcon:
+            widget.prefixIcon != null
+                ? Icon(
+                  widget.prefixIcon,
+                  color: kMainLoadingIndicatorYellowdark,
+                  size: 22,
+                )
+                : null,
         enabledBorder: OutlineInputBorder(
           borderSide: BorderSide(
             color: Colors.white.withValues(alpha: 0.15),
@@ -91,32 +100,31 @@ class _CustomDropdownState extends State<CustomDropdown> {
           borderRadius: BorderRadius.circular(widget.borderRadius),
         ),
         errorBorder: OutlineInputBorder(
-          borderSide: const BorderSide(
-            color: Colors.redAccent,
-            width: 1.2,
-          ),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 1.2),
           borderRadius: BorderRadius.circular(widget.borderRadius),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderSide: const BorderSide(
-            color: Colors.redAccent,
-            width: 1.8,
-          ),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 1.8),
           borderRadius: BorderRadius.circular(widget.borderRadius),
         ),
       ),
-      items: ["Male", "Female"].map((item) {
-        return DropdownMenuItem(
-          value: item,
-          child: Text(
-            localization.t(item.toLowerCase()),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        );
-      }).toList(),
+      items:
+          ["Male", "Female"].map((item) {
+            return DropdownMenuItem(
+              value: item,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  localization.t(item.toLowerCase()),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
       onChanged: (value) {
         setState(() {
           _currentValue = value;

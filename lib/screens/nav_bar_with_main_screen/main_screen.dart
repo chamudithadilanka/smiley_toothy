@@ -1,3 +1,4 @@
+import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/utils/app_utils.dart';
@@ -32,6 +33,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
     CurveTween(curve: tabTransitionCurve),
   );
 
+  late final _profileChanges = HivService.profileChanges;
   late final _pages = List<Widget>.generate(3, _pageFor);
 
   Widget _pageFor(int index) {
@@ -235,9 +237,14 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
           _tab(_selectedIndex),
         ],
       ),
-      bottomNavigationBar: CustomBottomNavBar(
-        selectedIndex: _selectedIndex,
-        onItemTapped: _onItemTapped,
+      bottomNavigationBar: ListenableBuilder(
+        listenable: _profileChanges,
+        builder:
+            (_, _) => CustomBottomNavBar(
+              selectedIndex: _selectedIndex,
+              onItemTapped: _onItemTapped,
+              look: ProfileLook.from(HivService.getUser()?.gender),
+            ),
       ),
     );
   }

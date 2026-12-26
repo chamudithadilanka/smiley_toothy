@@ -23,6 +23,7 @@ class _AvatarPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = ProfileLook.from(HivService.getUser()?.gender);
     final selected = HivService.getAvatarIndex().clamp(
       0,
       kAvatarOptions.length - 1,
@@ -45,12 +46,12 @@ class _AvatarPicker extends StatelessWidget {
                     selected: selected == i,
                     label: "${localization.t('profile')} ${i + 1}",
                     child: Material(
-                      color: selected == i ? const Color(0xffdbeaff) : kProfileBackground,
+                      color: selected == i ? look.border : look.paper,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(18),
                         side:
                             selected == i
-                                ? const BorderSide(color: _blue, width: 2)
+                                ? BorderSide(color: look.primary, width: 2)
                                 : BorderSide.none,
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -64,20 +65,19 @@ class _AvatarPicker extends StatelessWidget {
                               Positioned.fill(
                                 child: Padding(
                                   padding: const EdgeInsets.all(7),
-                                  child: Image.asset(
-                                    avatarAssetForIndex(i),
-                                    fit: BoxFit.contain,
-                                    excludeFromSemantics: true,
+                                  child: ToothOutfit(
+                                    look: look,
+                                    asset: avatarAssetForIndex(i),
                                   ),
                                 ),
                               ),
                               if (selected == i)
-                                const Positioned(
+                                Positioned(
                                   bottom: 3,
                                   right: 3,
                                   child: Icon(
                                     Icons.check_circle,
-                                    color: _blue,
+                                    color: look.primary,
                                     size: 19,
                                   ),
                                 ),
@@ -198,7 +198,18 @@ class _ProfileEditorState extends State<_ProfileEditor> {
             DropdownButtonFormField<String>(
               initialValue: _gender,
               isExpanded: true,
-              decoration: decoration('gender'),
+              decoration: decoration('gender').copyWith(
+                prefixIcon: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: SizedBox.square(
+                    dimension: 36,
+                    child: ToothOutfit(
+                      look: ProfileLook.from(_gender),
+                      asset: avatarAssetForIndex(HivService.getAvatarIndex()),
+                    ),
+                  ),
+                ),
+              ),
               items: [
                 for (final value in {'Male', 'Female', widget.user.gender})
                   DropdownMenuItem(
@@ -210,7 +221,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
                   _saving
                       ? null
                       : (value) {
-                        if (value != null) _gender = value;
+                        if (value != null) setState(() => _gender = value);
                       },
             ),
             if (_failed)
@@ -219,7 +230,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
             FilledButton(
               onPressed: _saving ? null : _submit,
               style: FilledButton.styleFrom(
-                backgroundColor: _blue,
+                backgroundColor: ProfileLook.from(_gender).primary,
                 minimumSize: const Size.fromHeight(50),
               ),
               child: Text(t(_saving ? 'loading' : 'save')),

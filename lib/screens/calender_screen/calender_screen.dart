@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
@@ -17,6 +18,7 @@ class CalenderScreen extends StatefulWidget {
 }
 
 class _CalenderScreenState extends State<CalenderScreen> {
+  late final _profileChanges = HivService.profileChanges;
   final DateTime _today = DateTime.now();
   DateTime _selectedDay = DateTime.now();
   late final ScrollController _scrollController;
@@ -80,9 +82,8 @@ class _CalenderScreenState extends State<CalenderScreen> {
         _allDays.length - 1,
       );
       final day = _allDays[index];
-    if (day.month != _visibleMonth.month || day.year != _visibleMonth.year) {
-      setState(() => _visibleMonth = day);
-
+      if (day.month != _visibleMonth.month || day.year != _visibleMonth.year) {
+        setState(() => _visibleMonth = day);
       }
     });
   }
@@ -115,12 +116,10 @@ class _CalenderScreenState extends State<CalenderScreen> {
 
   String _getDayName(DateTime date) {
     return localization.weekday(date.weekday);
-
   }
 
   String _getMonthName(DateTime date) {
     return localization.date(date, 'MMMM');
-
   }
 
   bool _isSelected(DateTime date) => _dateKey(date) == _dateKey(_selectedDay);
@@ -151,7 +150,16 @@ class _CalenderScreenState extends State<CalenderScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _profileChanges,
+    builder:
+        (context, _) =>
+            _calendar(context, ProfileLook.from(HivService.getUser()?.gender)),
+  );
+
+  Widget _calendar(BuildContext context, ProfileLook look) {
+    final accent = look.calendarAccent;
+    final tint = look.pink ? look.highlight : kMainBackgroundBlueNormal;
     final mq = MediaQuery.of(context);
     final sw = mq.size.width;
     final sh = mq.size.height;
@@ -211,7 +219,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                             onTap: _toggleSidebar,
                             child: Icon(
                               Icons.menu_rounded,
-                              color: kMainBackgroundBlueDark,
+                              color: accent,
                               size: sw * 0.060,
                             ),
                           ),
@@ -234,7 +242,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                 key: ValueKey(_visibleMonthLabel),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: kMainBackgroundBlueDark,
+                                  color: accent,
                                   fontSize: monthFontSize,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -252,6 +260,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                   backgroundColor: Colors.transparent,
                                   builder:
                                       (_) => AddCustomScheduleSheet(
+                                        look: look,
                                         dateKey: _dateKey(_selectedDay),
                                         onScheduleAdded: () => setState(() {}),
                                       ),
@@ -261,7 +270,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                 width: sw * 0.096,
                                 height: sw * 0.096,
                                 decoration: BoxDecoration(
-                                  color: kMainBackgroundBlueDark,
+                                  color: accent,
                                   borderRadius: BorderRadius.circular(
                                     sw * 0.030,
                                   ),
@@ -291,7 +300,17 @@ class _CalenderScreenState extends State<CalenderScreen> {
                           itemBuilder: (context, index) {
                             final date = _allDays[index];
                             final selected = _isSelected(date);
+                            final dayInk =
+                                look.pink && !selected
+                                    ? const Color(0xff8b245c)
+                                    : Colors.white;
                             final today = _isToday(date);
+                            final dayBorder =
+                                selected
+                                    ? (look.pink ? accent : tint)
+                                    : today
+                                    ? accent.withValues(alpha: .8)
+                                    : tint.withValues(alpha: .4);
                             final status = _getDayStatus(date);
 
                             final isFirstOfMonth = date.day == 1 && index != 0;
@@ -301,8 +320,11 @@ class _CalenderScreenState extends State<CalenderScreen> {
                               children: [
                                 if (isFirstOfMonth) ...[
                                   _MonthDividerPill(
+                                    accent: accent,
                                     label:
-                                        localization.date(date, 'MMM').toUpperCase(),
+                                        localization
+                                            .date(date, 'MMM')
+                                            .toUpperCase(),
 
                                     sw: sw,
                                     sh: sh,
@@ -325,25 +347,17 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                           decoration: BoxDecoration(
                                             color:
                                                 selected
-                                                    ? kMainBackgroundBlueDark
-                                                    : kMainBackgroundBlueNormal
-                                                        .withValues(alpha: 0.4),
+                                                    ? accent
+                                                    : look.pink
+                                                    ? const Color(0xffffe6f2)
+                                                    : tint.withValues(
+                                                      alpha: 0.4,
+                                                    ),
                                             borderRadius: BorderRadius.circular(
                                               sw * 0.044,
                                             ),
                                             border: Border.all(
-                                              color:
-                                                  selected
-                                                      ? kMainBackgroundBlueNormal
-                                                      : today
-                                                      ? kMainBackgroundBlueDark
-                                                          .withValues(
-                                                            alpha: 0.8,
-                                                          )
-                                                      : kMainBackgroundBlueNormal
-                                                          .withValues(
-                                                            alpha: 0.4,
-                                                          ),
+                                              color: dayBorder,
                                               width:
                                                   today && !selected
                                                       ? 2.0
@@ -359,8 +373,9 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                                 maxLines: 1,
                                                 style: TextStyle(
                                                   height: 1.3,
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.85),
+                                                  color: dayInk.withValues(
+                                                    alpha: 0.85,
+                                                  ),
                                                   fontSize: dayFontSize,
                                                 ),
                                               ),
@@ -370,7 +385,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                                 maxLines: 1,
                                                 style: TextStyle(
                                                   height: 1.3,
-                                                  color: Colors.white,
+                                                  color: dayInk,
                                                   fontSize: dayNumFontSize,
                                                   fontWeight:
                                                       selected || today
@@ -429,7 +444,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
               final cards = Padding(
                 key: _cardsKey,
                 padding: EdgeInsets.only(bottom: mq.padding.bottom + 16),
-                child: _buildScheduleContent(schedules, sw, sh),
+                child: _buildScheduleContent(schedules, sw, sh, look),
               );
               final schedule = Container(
                 width: double.infinity,
@@ -438,13 +453,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                     topLeft: Radius.circular(40),
                     topRight: Radius.circular(40),
                   ),
-                  gradient: RadialGradient(
-                    colors: [
-                      kMainBackgroundBlueNormal,
-                      kMainBackgroundBlueDark,
-                      kMainBackgroundBlueDark,
-                    ],
-                  ),
+                  gradient: look.calendarGradient(),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -494,13 +503,19 @@ class _CalenderScreenState extends State<CalenderScreen> {
               child: Container(color: Colors.black.withValues(alpha: 0.5)),
             ),
           // ================= SIDEBAR =================
-          if (_isSidebarOpen) HomeScreenSidebar(onClose: _toggleSidebar),
+          if (_isSidebarOpen)
+            HomeScreenSidebar(onClose: _toggleSidebar, look: look),
         ],
       ),
     );
   }
 
-  Widget _buildScheduleContent(List schedules, double sw, double sh) {
+  Widget _buildScheduleContent(
+    List schedules,
+    double sw,
+    double sh,
+    ProfileLook look,
+  ) {
     // ── FUTURE ──
     if (_isFuture(_selectedDay)) {
       return Center(
@@ -572,6 +587,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                         Opacity(
                           opacity: isDone ? 0.80 : 0.55,
                           child: BrushingTimerCard(
+                            look: look,
                             schedule: schedule,
                             onChanged: () {},
                             forcePastDay: true,
@@ -612,7 +628,9 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                 ),
                                 SizedBox(width: sw * 0.010),
                                 Text(
-                                  isDone ? localization.t('done_check') : localization.t('missed_x'),
+                                  isDone
+                                      ? localization.t('done_check')
+                                      : localization.t('missed_x'),
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: sw * 0.028,
@@ -664,6 +682,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                   children: [
                     SizedBox(height: sh * 0.020),
                     BrushingTimerCard(
+                      look: look,
                       schedule: schedules[i],
                       onChanged: () => setState(() {}),
                       heroTag:
@@ -681,9 +700,11 @@ class _CalenderScreenState extends State<CalenderScreen> {
 
 // ── Month divider pill between months in the strip ──
 class _MonthDividerPill extends StatelessWidget {
+  final Color accent;
   final String label;
   final double sw, sh;
   const _MonthDividerPill({
+    required this.accent,
     required this.label,
     required this.sw,
     required this.sh,
@@ -695,25 +716,25 @@ class _MonthDividerPill extends StatelessWidget {
       width: sw * 0.090,
       height: sh * 0.092,
       decoration: BoxDecoration(
-        color: kMainBackgroundBlueDark.withValues(alpha: 0.15),
+        color: accent.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(sw * 0.030),
-        border: Border.all(
-          color: kMainBackgroundBlueDark.withValues(alpha: 0.3),
-          width: 1,
-        ),
+        border: Border.all(color: accent.withValues(alpha: 0.3), width: 1),
       ),
       child: Center(
         child: RotatedBox(
           quarterTurns: 3,
-          child: FittedBox(fit: BoxFit.scaleDown, child: Text(
-            label,
-            style: TextStyle(
-              color: kMainBackgroundBlueDark,
-              fontSize: sw * 0.022,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: accent,
+                fontSize: sw * 0.022,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+              ),
             ),
-          )),
+          ),
         ),
       ),
     );

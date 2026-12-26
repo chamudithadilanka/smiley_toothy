@@ -1,5 +1,6 @@
+import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import 'package:flutter/material.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
 import 'package:smiley_toothy/screens/register_screen/widget/custom_button.dart';
@@ -179,15 +180,12 @@ class _RegisterScreenState extends State<RegisterScreen>
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      body: Container(
+      body: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 340),
         width: double.infinity,
         height: double.infinity,
         decoration: BoxDecoration(
-          gradient: RadialGradient(
-            radius: 1.4,
-            center: const Alignment(0, -0.3),
-            colors: [kMainBackgroundBlueNormal, kMainBackgroundBlueDark],
-          ),
+          gradient: ProfileLook.from(_selectGender).dashboard,
         ),
         child: SafeArea(
           child: FadeTransition(
@@ -750,7 +748,7 @@ class _FormStep extends StatelessWidget {
                       ),
                       child: ClipOval(child: Padding(
                         padding: const EdgeInsets.all(6),
-                        child: Image.asset(kAvatarOptions[selectedAvatar]['asset'] as String, fit: BoxFit.contain),
+                        child: ToothOutfit(look: ProfileLook.from(selectGender), asset: avatarAssetForIndex(selectedAvatar)),
                       )),
                     ),
                   ],
@@ -897,7 +895,7 @@ class _FormStep extends StatelessWidget {
                       ),
                       child: ClipOval(child: Padding(
                         padding: const EdgeInsets.all(6),
-                        child: Image.asset(kAvatarOptions[selectedAvatar]['asset'] as String, fit: BoxFit.contain),
+                        child: ToothOutfit(look: ProfileLook.from(selectGender), asset: avatarAssetForIndex(selectedAvatar)),
                       )),
                     ),
                   ],

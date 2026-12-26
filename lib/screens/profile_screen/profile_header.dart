@@ -35,20 +35,24 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final user = widget.user;
+    final look = ProfileLook.from(user?.gender);
     final t = localization.t;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
       ),
-      child: Container(
+      child: AnimatedContainer(
+        duration: _motion(context, 300),
         width: double.infinity,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xff114fc8), Color(0xff1775ed), Color(0xff1b93ee)],
+            colors: look.header,
           ),
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(36),
+          ),
         ),
         child: SafeArea(
           bottom: false,
@@ -84,7 +88,7 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
                 ),
               ),
               if (user != null) ...[
-                _avatar(context),
+                _avatar(context, look),
                 const SizedBox(height: 10),
               ],
               Padding(
@@ -144,7 +148,7 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
     );
   }
 
-  Widget _avatar(BuildContext context) {
+  Widget _avatar(BuildContext context, ProfileLook look) {
     final asset = avatarAssetForIndex(HivService.getAvatarIndex());
     final status =
         ToothStatus.values.where((s) => s.asset == asset).firstOrNull;
@@ -165,7 +169,9 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
               child: AnimatedBuilder(
                 animation: _clock,
                 child: Icon(
-                  Icons.auto_awesome_rounded,
+                  look.pink && size > 15
+                      ? Icons.favorite_rounded
+                      : Icons.auto_awesome_rounded,
                   size: size,
                   color: size > 15 ? const Color(0xffffe48a) : Colors.white70,
                 ),
@@ -193,10 +199,10 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 3),
-                      gradient: const LinearGradient(
+                      gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0xffd1f3ff), Color(0xff83bdff)],
+                        colors: look.avatar,
                       ),
                       boxShadow: const [
                         BoxShadow(
@@ -231,25 +237,14 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
                                   child: child,
                                 ),
                               ),
-                          child: SizedBox.expand(
-                            key: ValueKey(asset),
+                          child: ToothOutfit(
+                            key: ValueKey((asset, look)),
+                            asset: asset,
+                            look: look,
                             child:
                                 status == null
-                                    ? Image.asset(
-                                      asset,
-                                      fit: BoxFit.contain,
-                                      excludeFromSemantics: true,
-                                    )
-                                    : Transform.scale(
-                                      scale:
-                                          status == ToothStatus.happy
-                                              ? 1.28
-                                              : 1,
-                                      child: ToothFace(
-                                        status: status,
-                                        clock: _clock,
-                                      ),
-                                    ),
+                                    ? null
+                                    : ToothFace(status: status, clock: _clock),
                           ),
                         ),
                       ),

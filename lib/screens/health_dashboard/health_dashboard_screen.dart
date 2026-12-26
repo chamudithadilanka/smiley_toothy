@@ -1,3 +1,4 @@
+import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:flutter/material.dart';
 import '../../l10n/localization_service.dart';
 import '../../service/dental_health_service.dart';
@@ -11,12 +12,14 @@ import 'progress_reports_screen.dart';
 import 'teeth_scanner_screen.dart';
 
 class HealthDashboardScreen extends StatelessWidget {
-  const HealthDashboardScreen({super.key});
+  const HealthDashboardScreen({super.key, this.look = ProfileLook.classic});
+  final ProfileLook look;
 
   @override
   Widget build(BuildContext context) => HealthPage(
     title: 'dental_health',
     trackRoutine: true,
+    look: look,
     content: (context) {
       final week = DentalHealthService.report();
       final today = week.days.last;
@@ -47,8 +50,8 @@ class HealthDashboardScreen extends StatelessWidget {
                                     value: v,
                                     strokeWidth: 8,
                                     strokeCap: StrokeCap.round,
-                                    color: done == total ? mint : blue,
-                                    backgroundColor: const Color(0xFFE6EFFF),
+                                    color: done == total ? mint : look.primary,
+                                    backgroundColor: look.border,
                                   ),
                             ),
                           ),
@@ -59,7 +62,7 @@ class HealthDashboardScreen extends StatelessWidget {
                                 '${(100 * done / total).round()}%',
                                 style: heading.copyWith(
                                   fontSize: 24,
-                                  color: done == total ? mint : blue,
+                                  color: done == total ? mint : look.primary,
                                 ),
                               ),
                             ),
@@ -80,7 +83,7 @@ class HealthDashboardScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const _Buddy(),
+                    _Buddy(look),
                   ],
                 ),
               ),
@@ -113,7 +116,10 @@ class HealthDashboardScreen extends StatelessWidget {
                           context,
                           const ProgressReportsScreen(),
                         ),
-                    icon: const Icon(Icons.arrow_forward_rounded, color: blue),
+                    icon: Icon(
+                      Icons.arrow_forward_rounded,
+                      color: look.primary,
+                    ),
                   ),
                 ],
               ),
@@ -135,7 +141,7 @@ class HealthDashboardScreen extends StatelessWidget {
                               '${day.sessions}',
                               style: tileTitle.copyWith(
                                 fontSize: 12,
-                                color: day.sessions > 0 ? blue : muted,
+                                color: day.sessions > 0 ? look.primary : muted,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -245,7 +251,8 @@ class HealthDashboardScreen extends StatelessWidget {
 }
 
 class _Buddy extends StatelessWidget {
-  const _Buddy();
+  const _Buddy(this.look);
+  final ProfileLook look;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
@@ -264,6 +271,7 @@ class _Buddy extends StatelessWidget {
           child: AnimatedTooth(
             status: care.mood,
             plaque: care.plaque,
+            look: look,
             onTap: () {
               if (slot != null) openToothWash(context, slot);
             },

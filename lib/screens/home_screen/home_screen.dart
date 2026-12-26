@@ -1,3 +1,5 @@
+import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import 'package:flutter/material.dart';
 import '../../service/hive_service.dart';
 import '../ai_agent/tooth_chat_screen.dart';
@@ -37,6 +39,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildHome(BuildContext context) {
     final user = HivService.getUser();
+    final look = ProfileLook.from(user?.gender);
+    final avatar = avatarAssetForIndex(HivService.getAvatarIndex());
 
     final size = MediaQuery.of(context).size;
     final sw = size.width;
@@ -67,19 +71,15 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          Container(
+          AnimatedContainer(
+            key: const ValueKey('home-background'),
+            duration:
+                MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 350),
             width: double.infinity,
             height: double.infinity,
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                colors: [
-                  kMainBackgroundBlueNormal,
-                  kMainBackgroundBlueDark,
-                  kMainBackgroundBlueDark,
-                ],
-                radius: 1.2,
-              ),
-            ),
+            decoration: BoxDecoration(gradient: look.dashboard),
             child: SafeArea(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -107,22 +107,27 @@ class _HomeScreenState extends State<HomeScreen> {
                                   width: avatarSize,
                                   height: avatarSize,
                                   decoration: BoxDecoration(
-                                    color: kMainLoadingWhitContainerColor,
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: look.avatar,
+                                    ),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: kMainLoadingIndicatorYellowdark,
-                                      width: 3,
+                                      color: Colors.white,
+                                      width: 2,
                                     ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8.0),
-                                    child: Image.asset(
-                                      avatarAssetForIndex(
-                                        HivService.getAvatarIndex(),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: .12,
+                                        ),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 4),
                                       ),
-                                      fit: BoxFit.contain,
-                                    ),
+                                    ],
                                   ),
+                                  child: ToothOutfit(look: look, asset: avatar),
                                 ),
                               ),
                               SizedBox(width: sw * 0.0),
@@ -154,8 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             user?.name ?? "",
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
-                                              color:
-                                                  kMainLoadingIndicatorYellowdark,
+                                              color: look.nameColor,
                                               fontSize: subtitleFont,
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -223,8 +227,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: kMainLoadingWhitContainerColor,
-                                  width: 8,
+                                  color: look.border,
+                                  width: 4,
                                 ),
                               ),
                               child: Center(
@@ -232,8 +236,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   width: innerCircle,
                                   height: innerCircle,
                                   decoration: BoxDecoration(
-                                    color: kMainLoadingWhitContainerColor
-                                        .withValues(alpha: 0.4),
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        Colors.white.withValues(alpha: .58),
+                                        look.border.withValues(alpha: .52),
+                                      ],
+                                    ),
                                     shape: BoxShape.circle,
                                     boxShadow: [
                                       BoxShadow(
@@ -244,7 +252,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ],
                                   ),
-                                  child: const BreathingTooth(),
+                                  child: BreathingTooth(look: look),
                                 ),
                               ),
                             ),
@@ -299,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.purple.withValues(
+                                        color: look.primary.withValues(
                                           alpha: 0.3,
                                         ),
                                         blurRadius: 16,
@@ -328,8 +336,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                           ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.blueAccent
-                                                  .withValues(alpha: 0.5),
+                                              color: look.highlight.withValues(
+                                                alpha: 0.5,
+                                              ),
                                               blurRadius: 20,
                                               spreadRadius: 10,
                                             ),
@@ -413,7 +422,8 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: _toggleSidebar,
               child: Container(color: Colors.black.withValues(alpha: 0.5)),
             ),
-          if (_isSidebarOpen) HomeScreenSidebar(onClose: _toggleSidebar),
+          if (_isSidebarOpen)
+            HomeScreenSidebar(onClose: _toggleSidebar, look: look),
         ],
       ),
     );

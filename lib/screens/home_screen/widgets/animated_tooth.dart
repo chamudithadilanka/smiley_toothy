@@ -1,3 +1,5 @@
+import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -79,9 +81,11 @@ class AnimatedTooth extends StatefulWidget {
     required this.status,
     required this.onTap,
     this.plaque = 0,
+    this.look = ProfileLook.classic,
   });
 
   final double plaque;
+  final ProfileLook look;
 
   final ToothStatus status;
   final VoidCallback onTap;
@@ -137,15 +141,19 @@ class _AnimatedToothState extends State<AnimatedTooth>
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final status = widget.status;
     final happy = status == ToothStatus.happy;
-    final face = CustomPaint(
+    final face = ToothOutfit(
       key: ValueKey(status),
-      foregroundPainter:
-          widget.plaque > 0 ? EnamelPainter(widget.plaque) : null,
-      child: ToothFace(
-        status: status,
-        clock: _idle,
-        reaction: _bounce,
-        heartBurst: happy ? _hearts : null,
+      look: widget.look,
+      asset: status.asset,
+      child: CustomPaint(
+        foregroundPainter:
+            widget.plaque > 0 ? EnamelPainter(widget.plaque) : null,
+        child: ToothFace(
+          status: status,
+          clock: _idle,
+          reaction: _bounce,
+          heartBurst: happy ? _hearts : null,
+        ),
       ),
     );
 

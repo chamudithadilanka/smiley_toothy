@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/dental_health_model.dart';
@@ -99,6 +101,10 @@ void main() {
     final user = HivService.getUser()!;
     expect(user.fullName, 'Sara Perera');
     expect(user.gender, 'Female');
+    expect(
+      tester.widget<ToothOutfit>(find.byType(ToothOutfit)).look,
+      ProfileLook.blossom,
+    );
     expect(user.age, 28);
     await tap(tester, find.byTooltip('Edit profile'));
     await tester.enterText(fields.first, 'Unsaved');
@@ -252,6 +258,39 @@ void main() {
     await tap(tester, find.byIcon(Icons.person_outline_rounded));
     await tester.pump(const Duration(seconds: 1));
   }
+
+  testWidgets(
+    'changing the saved gender refreshes the avatar, home and navigation',
+    (tester) async {
+      await openProfileTab(tester);
+      await HivService.saveAvatarIndex(4);
+      await tap(tester, find.byIcon(Icons.home_rounded));
+      for (final gender in ['Female', 'Male']) {
+        final look =
+            gender == 'Female' ? ProfileLook.blossom : ProfileLook.ocean;
+        await HivService.saveUser(
+          UserModel(name: 'Sam', lastName: 'Perera', age: 10, gender: gender),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        final home = tester.widget<AnimatedContainer>(
+          find.byKey(const ValueKey('home-background')),
+        );
+        expect((home.decoration as BoxDecoration).gradient, look.dashboard);
+        final avatars =
+            tester.widgetList<ToothOutfit>(find.byType(ToothOutfit)).toList();
+        expect(avatars.map((a) => a.look), [look, look]);
+        expect(avatars.first.asset, avatarAssetForIndex(4));
+        expect(
+          tester
+              .widget<CustomBottomNavBar>(find.byType(CustomBottomNavBar))
+              .look,
+          look,
+        );
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 
   testWidgets('Profile to Calendar keeps the header still and fades the bar', (
     tester,

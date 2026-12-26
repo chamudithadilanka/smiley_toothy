@@ -87,20 +87,19 @@ class _HomeScreenContainerBoxRightState
       decoration: BoxDecoration(
         border: Border.all(
           // Red border when expired
-          color: _isExpired ? Colors.redAccent : kMainLoadingWhitContainerColor,
-          width: _isExpired ? 2.5 : 3,
+          color: _isExpired ? Colors.redAccent : Colors.white38,
+          width: _isExpired ? 2.5 : 1.5,
         ),
-        borderRadius: BorderRadius.circular(10),
-        color: kMainLoadingWhitContainerColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(18),
+        color: Colors.white.withValues(alpha: 0.15),
         boxShadow: [
           BoxShadow(
             color:
                 _isExpired
                     ? Colors.red.withValues(alpha: 0.3)
-                    : kMainLoadingWhitContainerColor.withValues(alpha: 0.15),
-            blurRadius: 25,
-            spreadRadius: 5,
-            offset: const Offset(1, 1),
+                    : Colors.black.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -143,7 +142,7 @@ class _HomeScreenContainerBoxRightState
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.greenAccent.shade400,
+                              color: const Color(0xff007768),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
