@@ -27,6 +27,13 @@ void main() {
     await Hive.box<ScheduleModel>('scheduleBox').clear();
   });
 
+  test('female calendar and navigation end in the dashboard rose', () {
+    const look = ProfileLook.blossom;
+    expect(look.calendarGradient().colors.last, look.dashboard.colors.last);
+    expect(look.calendarBase, look.dashboard.colors.last);
+    expect(ProfileLook.ocean.calendarBase, kMainBackgroundBlueDark);
+  });
+
   testWidgets(
     'calendar updates its palette without replacing the selected day or timers',
     (tester) async {

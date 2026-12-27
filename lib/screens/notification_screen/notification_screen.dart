@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../color_theme/profile_look.dart';
 import '../../l10n/localization_service.dart';
 import '../../notifications/notifications.dart';
 import '../../notifications/reminder_action.dart';
@@ -9,12 +10,38 @@ import '../../service/hive_service.dart';
 import '../calender_screen/widgets/brushing_scene.dart';
 import '../home_screen/widgets/animated_tooth.dart';
 
-Future<void> notificationDialog(BuildContext context) async {
+extension _InboxPalette on ProfileLook {
+  Color get surface => pink ? paper : routinePaper;
+  Color get ink => pink ? const Color(0xff51213c) : routineInk;
+  Color get muted => pink ? const Color(0xff80546c) : routineMuted;
+  Color get scrim => pink ? const Color(0x99400f2c) : const Color(0x99101c43);
+  Color actionColor(bool night) => pink ? primary : routineBlue(night);
+}
+
+Future<void> notificationDialog(
+  BuildContext context, {
+  ProfileLook look = ProfileLook.classic,
+}) async {
   if (ModalRoute.of(context)?.isCurrent != true) return;
   final result = await showDialog<ReminderAction>(
     context: context,
-    barrierColor: const Color(0x99101c43),
-    builder: (_) => const NotificationDialogWidget(),
+    barrierColor: look.scrim,
+    builder: (context) {
+      final dialog = NotificationDialogWidget(look: look);
+      if (!look.pink) return dialog;
+      final theme = Theme.of(context);
+      return Theme(
+        data: theme.copyWith(
+          colorScheme: ColorScheme.fromSeed(seedColor: look.primary).copyWith(
+            primary: look.primary,
+            onSurface: look.ink,
+            onSurfaceVariant: look.muted,
+            surfaceContainerHigh: look.paper,
+          ),
+        ),
+        child: dialog,
+      );
+    },
   );
   if (result == null || !context.mounted) return;
   await openReminder(context, result);
@@ -24,7 +51,8 @@ typedef _Entry = Map<String, dynamic>;
 DateTime? _date(_Entry item) => DateTime.tryParse('${item['date']}')?.toLocal();
 
 class NotificationDialogWidget extends StatefulWidget {
-  const NotificationDialogWidget({super.key});
+  const NotificationDialogWidget({super.key, this.look = ProfileLook.classic});
+  final ProfileLook look;
   @override
   State<NotificationDialogWidget> createState() =>
       _NotificationDialogWidgetState();
@@ -86,11 +114,12 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
   Future<void> _clear() async {
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierColor: widget.look.pink ? widget.look.scrim : null,
       builder:
           (ctx) => AlertDialog(
-            icon: const Icon(
+            icon: Icon(
               Icons.notifications_off_outlined,
-              color: routineMuted,
+              color: widget.look.muted,
             ),
             title: Text(ctx.tr('inbox_clear_title')),
             content: Text(ctx.tr('inbox_clear_body')),
@@ -143,8 +172,9 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
     final items = _items;
     final now = DateTime.now();
     final access = _access;
+    final look = widget.look;
     return Dialog(
-      backgroundColor: routinePaper,
+      backgroundColor: look.surface,
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -157,7 +187,7 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const _Header(),
+            _Header(look: look),
             Flexible(
               child:
                   _error
@@ -240,6 +270,7 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                                       SizedBox.square(
                                         dimension: 122,
                                         child: AnimatedTooth(
+                                          look: look,
                                           status: ToothStatus.happy,
                                           onTap: () {},
                                         ),
@@ -247,8 +278,8 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                                       Text(
                                         context.tr('caught_up'),
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: routineInk,
+                                        style: TextStyle(
+                                          color: look.ink,
                                           fontSize: 20,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -257,9 +288,7 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                                       Text(
                                         context.tr('inbox_hint'),
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: routineMuted,
-                                        ),
+                                        style: TextStyle(color: look.muted),
                                       ),
                                     ],
                                   ),
@@ -294,8 +323,8 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                                               Flexible(
                                                 child: Text(
                                                   context.tr(group),
-                                                  style: const TextStyle(
-                                                    color: routineInk,
+                                                  style: TextStyle(
+                                                    color: look.ink,
                                                     fontSize: 15,
                                                     fontWeight: FontWeight.w700,
                                                   ),
@@ -306,8 +335,8 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                                                   child: TextButton(
                                                     onPressed: _clear,
                                                     style: TextButton.styleFrom(
-                                                      foregroundColor:
-                                                          routineBlue(false),
+                                                      foregroundColor: look
+                                                          .actionColor(false),
                                                     ),
                                                     child: Text(
                                                       context.tr(
@@ -350,6 +379,7 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
                                             ),
                                           ),
                                           child: _ReminderCard(
+                                            look: look,
                                             item: item,
                                             earlier: group == 'inbox_earlier',
                                             onDelete: () => _delete(item),
@@ -372,13 +402,17 @@ class _NotificationDialogWidgetState extends State<NotificationDialogWidget> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({required this.look});
+  final ProfileLook look;
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xff1054d6), Color(0xff287dfa)],
+          colors:
+              look.pink
+                  ? [look.background.first, look.background.last]
+                  : const [Color(0xff1054d6), Color(0xff287dfa)],
           begin: Alignment.bottomLeft,
           end: Alignment.topRight,
         ),
@@ -435,11 +469,13 @@ class _Header extends StatelessWidget {
 
 class _ReminderCard extends StatelessWidget {
   const _ReminderCard({
+    required this.look,
     required this.item,
     required this.earlier,
     required this.onDelete,
   });
   final _Entry item;
+  final ProfileLook look;
   final bool earlier;
   final VoidCallback onDelete;
 
@@ -450,7 +486,7 @@ class _ReminderCard extends StatelessWidget {
     final done = slot?.isCompleted == true || item['status'] == 'done';
     final missed = !done && item['status'] == 'missed';
     final night = action?.session == 'Night';
-    final color = routineBlue(night);
+    final color = look.actionColor(night);
     final statusColor =
         done
             ? const Color(0xff00775c)
@@ -485,7 +521,9 @@ class _ReminderCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xffdee8fa)),
+        side: BorderSide(
+          color: look.pink ? look.border : const Color(0xffdee8fa),
+        ),
       ),
       child: InkWell(
         onTap: slot?.isEnabled == true ? open : null,
@@ -503,9 +541,11 @@ class _ReminderCard extends StatelessWidget {
                       radius: 22,
                       backgroundColor:
                           action == null
-                              ? routinePaper
+                              ? look.surface
                               : night
-                              ? const Color(0xffefedff)
+                              ? (look.pink
+                                  ? look.surface
+                                  : const Color(0xffefedff))
                               : const Color(0xfffff4d7),
                       child: Icon(
                         action == null
@@ -527,9 +567,9 @@ class _ReminderCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
-                            color: routineInk,
+                            color: look.ink,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -542,10 +582,10 @@ class _ReminderCard extends StatelessWidget {
                             if (time.isNotEmpty)
                               Text(
                                 time,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,
-                                  color: routineMuted,
+                                  color: look.muted,
                                 ),
                               ),
                             if (action != null)
@@ -581,9 +621,9 @@ class _ReminderCard extends StatelessWidget {
                   IconButton(
                     onPressed: onDelete,
                     tooltip: context.tr('inbox_dismiss'),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
-                      color: routineMuted,
+                      color: look.muted,
                       size: 19,
                     ),
                   ),
@@ -594,7 +634,7 @@ class _ReminderCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8, right: 6),
                   child: Text(
                     item['body'].toString(),
-                    style: const TextStyle(color: routineMuted),
+                    style: TextStyle(color: look.muted),
                   ),
                 ),
               if (action != null && slot?.isEnabled == true)

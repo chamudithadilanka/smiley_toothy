@@ -178,7 +178,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                   return IconButton(
                                     tooltip: context.tr('notifications'),
                                     onPressed:
-                                        () => notificationDialog(context),
+                                        () => notificationDialog(
+                                          context,
+                                          look: look,
+                                        ),
                                     style: IconButton.styleFrom(
                                       backgroundColor: Colors.white.withValues(
                                         alpha: .14,
@@ -264,7 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const DailyStrikeWidget(),
+                            DailyStrikeWidget(look: look),
                             SizedBox(width: sw * 0.03),
                             AnimateOnOpen(
                               delay: const Duration(milliseconds: 450),
@@ -284,20 +287,17 @@ class _HomeScreenState extends State<HomeScreen> {
                                     vertical: sh * 0.014,
                                   ),
                                   decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        const Color.fromARGB(
-                                          255,
-                                          194,
-                                          206,
-                                          250,
-                                        ).withValues(alpha: 0.4),
-
-                                        Colors.white.withValues(alpha: 0.08),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
+                                    gradient:
+                                        look.pink
+                                            ? ProfileLook.roseCard
+                                            : const LinearGradient(
+                                              colors: [
+                                                Color(0x66c2cefa),
+                                                Color(0x14ffffff),
+                                              ],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            ),
                                     borderRadius: BorderRadius.circular(24),
                                     border: Border.all(
                                       color: Colors.white.withValues(

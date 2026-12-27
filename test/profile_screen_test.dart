@@ -11,6 +11,8 @@ import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/screens/calender_screen/calender_screen.dart';
 import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
+import 'package:smiley_toothy/screens/home_screen/home_screen.dart';
+import 'package:smiley_toothy/screens/notification_screen/notification_screen.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/custom_bottum_nav_bar.dart';
 import 'package:smiley_toothy/screens/profile_screen/profile_screen.dart';
@@ -277,6 +279,31 @@ void main() {
           find.byKey(const ValueKey('home-background')),
         );
         expect((home.decoration as BoxDecoration).gradient, look.dashboard);
+        final homeBase = look.dashboard.colors.last;
+        final navSurface =
+            find
+                .descendant(
+                  of: find.byType(CustomBottomNavBar),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first;
+        final navFill =
+            tester.widget<DecoratedBox>(navSurface).decoration as BoxDecoration;
+        expect(navFill.gradient!.colors.last, homeBase);
+        final roseCards = find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).gradient ==
+                  ProfileLook.roseCard,
+        );
+        if (gender == 'Female') {
+          expect(homeBase.r, greaterThan(homeBase.b));
+          expect(roseCards, findsNWidgets(2));
+        } else {
+          expect(homeBase.b, greaterThan(homeBase.r));
+          expect(roseCards, findsNothing);
+        }
         final avatars =
             tester.widgetList<ToothOutfit>(find.byType(ToothOutfit)).toList();
         expect(avatars.map((a) => a.look), [look, look]);
@@ -289,6 +316,57 @@ void main() {
         );
         expect(tester.takeException(), isNull);
       }
+    },
+  );
+
+  testWidgets(
+    'home bell uses the saved profile for the inbox and confirmation',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 835);
+      addTearDown(tester.view.reset);
+      final now = DateTime.now().toIso8601String();
+      await settings.put('lastCheckInDate', now);
+      final day = now.split('T').first;
+      final slot = HivService.getSchedulesForDate(day).first;
+      slot.isCompleted = true;
+      await slot.save();
+      await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+      await tester.pump(const Duration(seconds: 2));
+      for (final gender in ['Female', 'Male']) {
+        final look = ProfileLook.from(gender);
+        await HivService.saveUser(
+          UserModel(name: 'Sam', lastName: 'Perera', age: 10, gender: gender),
+        );
+        await tester.pump();
+        await tap(tester, find.byIcon(Icons.notifications));
+        final inbox = find.byType(NotificationDialogWidget);
+        expect(tester.widget<NotificationDialogWidget>(inbox).look, look);
+        final dialog = tester.widget<Dialog>(find.byType(Dialog));
+        expect(
+          dialog.backgroundColor,
+          look.pink ? look.paper : const Color(0xfff3f7ff),
+        );
+        if (look.pink) {
+          final view = tester.widget<TextButton>(
+            find
+                .ancestor(
+                  of: find.text('View app').first,
+                  matching: find.bySubtype<TextButton>(),
+                )
+                .first,
+          );
+          expect(view.style!.foregroundColor!.resolve({}), look.primary);
+          await tap(tester, find.text('Clear all'));
+          final confirm = tester.element(find.byType(AlertDialog));
+          expect(Theme.of(confirm).colorScheme.primary, look.primary);
+          await tap(tester, find.text('Cancel'));
+        }
+        Navigator.pop(tester.element(inbox));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 

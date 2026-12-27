@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../color_theme/profile_look.dart';
 import '../../../core/utils/app_utils.dart';
 import '../../../l10n/localization_service.dart';
 import '../../../service/daily_checkin_service.dart';
@@ -9,7 +10,9 @@ import '../../daily_strike_screen/daily_strike_screen.dart';
 import '../../daily_strike_screen/streak_flame.dart';
 
 class DailyStrikeWidget extends StatefulWidget {
-  const DailyStrikeWidget({super.key});
+  const DailyStrikeWidget({super.key, this.look = ProfileLook.classic});
+
+  final ProfileLook look;
 
   @override
   State<DailyStrikeWidget> createState() => _DailyStrikeWidgetState();
@@ -64,18 +67,24 @@ class _DailyStrikeWidgetState extends State<DailyStrikeWidget> {
       child: Container(
         width: width * .36,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0x55D1F3FF), Color(0x24B9DDFF)],
-          ),
+          gradient:
+              widget.look.pink
+                  ? ProfileLook.roseCard
+                  : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0x55D1F3FF), Color(0x24B9DDFF)],
+                  ),
           border: Border.all(color: Colors.white30, width: 1.5),
           borderRadius: BorderRadius.circular(24),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(
-              color: Color(0x220429AE),
+              color:
+                  widget.look.pink
+                      ? const Color(0x228c123b)
+                      : const Color(0x220429AE),
               blurRadius: 12,
-              offset: Offset(0, 4),
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -163,7 +172,10 @@ class _DailyStrikeWidgetState extends State<DailyStrikeWidget> {
                   SizedBox(height: size.height * .006),
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: const Color(0x440032AC),
+                      color:
+                          widget.look.pink
+                              ? const Color(0x668c123b)
+                              : const Color(0x440032AC),
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: Padding(

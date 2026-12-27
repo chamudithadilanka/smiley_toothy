@@ -51,13 +51,18 @@ enum ProfileLook {
           : const [Color(0xffd9faff), Color(0xff78beff)];
   List<Color> get background => switch (this) {
     ocean => const [Color(0xff0b55ce), Color(0xff1386f4), Color(0xff103db4)],
-    blossom => const [Color(0xffa62976), Color(0xffe85896), Color(0xff8036af)],
+    blossom => const [Color(0xffa62976), Color(0xffe85896), Color(0xffb42660)],
     classic => const [
       kMainBackgroundBlueDark,
       kMainBackgroundBlueNormal,
       kMainBackgroundBlueDark,
     ],
   };
+  static const roseCard = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0x55fff2f5), Color(0x24ffb9cd)],
+  );
   LinearGradient get dashboard => LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
