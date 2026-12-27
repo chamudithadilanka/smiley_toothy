@@ -5,8 +5,8 @@ import '../../color_theme/profile_look.dart';
 import '../../color_theme/smile_palette.dart';
 import '../../l10n/localization_service.dart';
 import '../../custom_widgets/tooth_outfit.dart';
-import '../home_screen/widgets/tooth_shop_icon.dart';
 import '../register_screen/register_screen.dart';
+import '../home_screen/widgets/tooth_shop_icon.dart';
 import '../daily_strike_screen/daily_streak_builder.dart';
 
 const _ink = Color(0xff20254b);
@@ -173,12 +173,21 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
     }
   }
 
-  Widget _portrait(Headwear hat, Growth stage, double size) => SizedBox.square(
+  Widget _portrait(
+    Headwear hat,
+    Growth stage,
+    double size, {
+    bool showStars = true,
+  }) => SizedBox.square(
     dimension: size,
     child: PetStyle(
       hat: hat,
       stage: stage,
-      child: ToothOutfit(look: look, asset: asset),
+      child: ToothOutfit(
+        look: look,
+        asset: asset,
+        showEvolutionStars: showStars,
+      ),
     ),
   );
 
@@ -222,7 +231,12 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
                     child: Center(
                       child: Padding(
                         padding: const EdgeInsets.all(12),
-                        child: _portrait(hat, state.stage, 152),
+                        child: _portrait(
+                          hat,
+                          state.stage,
+                          152,
+                          showStars: item is! Headwear,
+                        ),
                       ),
                     ),
                   ),
@@ -564,6 +578,7 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
                         item is Headwear ? item : state.hat,
                         state.stage,
                         84,
+                        showStars: item is! Headwear,
                       ),
                     ),
                     if (active)

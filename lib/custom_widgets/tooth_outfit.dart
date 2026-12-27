@@ -25,10 +25,12 @@ class ToothOutfit extends StatelessWidget {
     super.key,
     required this.look,
     required this.asset,
+    this.showEvolutionStars = true,
     this.child,
   });
   final ProfileLook look;
   final String asset;
+  final bool showEvolutionStars;
   final Widget? child;
 
   @override
@@ -108,7 +110,10 @@ class ToothOutfit extends StatelessWidget {
           child: Transform.scale(
             scale: scale,
             child: CustomPaint(
-              painter: stage == Growth.seed ? null : _Evolution(stage),
+              painter:
+                  stage == Growth.seed
+                      ? null
+                      : _Evolution(stage, showStars: showEvolutionStars),
               foregroundPainter:
                   hat == Headwear.original
                       ? null

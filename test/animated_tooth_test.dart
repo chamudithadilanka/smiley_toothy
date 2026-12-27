@@ -63,7 +63,7 @@ void main() {
   });
 
   // Render just the facial details in asset coordinates, excluding the
-  // floating transform. Neither sampled frame falls during a blink.
+  // floating transform.
   Future<List<int>> sample(WidgetTester tester, Rect area, Size size) async {
     final paint = tester.widget<CustomPaint>(
       find
@@ -84,12 +84,13 @@ void main() {
     return data!.buffer.asUint8List();
   }
 
-  testWidgets('both original happy hearts move without the floating trail', (
+  testWidgets('lovely tooth animates both hearts and eases into a smile', (
     tester,
   ) async {
     const status = ToothStatus.happy;
-    const upper = Rect.fromLTRB(816, 320, 990, 490);
-    const lower = Rect.fromLTRB(816, 510, 990, 680);
+    expect(status.asset, 'assets/image/lovly_tooth.png');
+    const upper = Rect.fromLTRB(855, 120, 990, 300);
+    const lower = Rect.fromLTRB(858, 335, 990, 485);
     Future<void> frame(double seconds) async {
       await tester.pumpWidget(
         MediaQuery(
@@ -117,6 +118,27 @@ void main() {
     await frame(0.5);
     expect(await sample(tester, upper, status.size), isNot(equals(top)));
     expect(await sample(tester, lower, status.size), isNot(equals(bottom)));
+
+    // Measure the average height of the lips, mouth and tongue in the
+    // centre of the smile. The enamel has a much brighter green channel.
+    Future<double> mouthHeight(double seconds) async {
+      await frame(seconds);
+      const area = Rect.fromLTRB(489, 531, 521, 656);
+      final rgba = await sample(tester, area, status.size);
+      var filled = 0;
+      for (var i = 1; i < rgba.length; i += 4) {
+        if (rgba[i] < 185) filled++;
+      }
+      return filled / area.width;
+    }
+
+    final rest = await mouthHeight(0);
+    final halfway = await mouthHeight(1.4);
+    final open = await mouthHeight(2.2);
+    expect(rest, lessThan(25));
+    expect(halfway, inExclusiveRange(rest + 5, open - 5));
+    expect(open, greaterThan(55));
+    expect(await mouthHeight(4), closeTo(rest, 1));
   });
 
   testWidgets('brows and mouth move independently of the floating tooth', (

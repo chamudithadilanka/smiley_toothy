@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import 'package:smiley_toothy/screens/shop/tooth_shop_screen.dart';
 import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:smiley_toothy/service/daily_checkin_service.dart';
@@ -234,6 +235,13 @@ void main() {
       Future<void> press(String key) => tap(tester, find.byKey(ValueKey(key)));
       final original = find.byKey(const ValueKey('shop-original'));
       final cap = find.byKey(const ValueKey('shop-cap'));
+      expect(ToothRewards.read().stage, Growth.sparkle);
+      for (final card in [original, cap]) {
+        final outfit = tester.widget<ToothOutfit>(
+          find.descendant(of: card, matching: find.byType(ToothOutfit)),
+        );
+        expect(outfit.showEvolutionStars, isFalse);
+      }
       expect(tester.getTopLeft(original).dy, tester.getTopLeft(cap).dy);
       expect(
         tester.getTopLeft(original).dx,

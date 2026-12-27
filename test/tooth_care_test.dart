@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/screens/calender_screen/schedule_details_screen.dart';
 import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
@@ -279,6 +280,14 @@ void main() {
         await tap(t, action);
         expect(buddy().plaque, 0);
         expect(buddy().status, ToothStatus.happy);
+        final outfits = find.descendant(
+          of: find.byType(AnimatedTooth),
+          matching: find.byType(ToothOutfit),
+        );
+        expect(outfits, findsWidgets);
+        for (final face in t.widgetList<ToothOutfit>(outfits)) {
+          expect(face.showEvolutionStars, isFalse);
+        }
         expect(find.text('Brush my tooth'), findsNothing);
         expect(slots.length, 2);
         expect(t.takeException(), isNull);

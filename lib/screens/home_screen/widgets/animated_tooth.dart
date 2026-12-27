@@ -10,7 +10,7 @@ import '../../tooth_care/enamel.dart';
 // Eye positions are measured in the original PNGs, including transparent padding.
 enum ToothStatus {
   normal(Size(720, 624), Offset(266, 226), Offset(453, 226), 53),
-  happy(Size(1080, 1080), Offset(383, 465), Offset(617, 465), 71),
+  happy(Size(1080, 1080), Offset(378, 454), Offset(634, 454), 77),
   sad(Size(720, 637), Offset(266, 230), Offset(446, 230), 53),
   crash(Size(720, 821), Offset(260, 343), Offset(430, 343), 51);
 
@@ -21,7 +21,8 @@ enum ToothStatus {
   final Offset rightEye;
   final double radius;
 
-  String get asset => 'assets/image/$name.png';
+  String get asset =>
+      this == happy ? 'assets/image/lovly_tooth.png' : 'assets/image/$name.png';
 }
 
 /// A face driven by its parent's clock, so it can pause with a guided step.
@@ -82,10 +83,12 @@ class AnimatedTooth extends StatefulWidget {
     required this.onTap,
     this.plaque = 0,
     this.look = ProfileLook.classic,
+    this.showEvolutionStars = true,
   });
 
   final double plaque;
   final ProfileLook look;
+  final bool showEvolutionStars;
 
   final ToothStatus status;
   final VoidCallback onTap;
@@ -145,6 +148,7 @@ class _AnimatedToothState extends State<AnimatedTooth>
       key: ValueKey(status),
       look: widget.look,
       asset: status.asset,
+      showEvolutionStars: widget.showEvolutionStars,
       child: CustomPaint(
         foregroundPainter:
             widget.plaque > 0 ? EnamelPainter(widget.plaque) : null,
@@ -225,8 +229,23 @@ double _heartbeat(double clock) {
   return 0.045 * beat(0.10) + 0.028 * beat(0.27);
 }
 
-// Original heart bounds in the 1080 x 1080 happy face.
-const _smallHeart = Rect.fromLTRB(806, 518, 927, 634);
+// The upper heart is clear of the cheek except for the bottom left of
+// its bounding box. Clip that corner out of every copy, including tap trails.
+const _upperHeart = Rect.fromLTRB(810, 139, 978, 301);
+final _upperMask =
+    Path()
+      ..moveTo(810, 139)
+      ..lineTo(978, 139)
+      ..lineTo(978, 301)
+      ..lineTo(850, 301)
+      ..lineTo(810, 215)
+      ..close();
+
+void _drawUpperHeart(Canvas canvas, ui.Image image, Paint paint) {
+  canvas.translate(-_upperHeart.center.dx, -_upperHeart.center.dy);
+  canvas.clipPath(_upperMask);
+  canvas.drawImageRect(image, _upperHeart, _upperHeart, paint);
+}
 
 class _FloatingHearts extends CustomPainter {
   _FloatingHearts(this.image, this.idle, this.burst)
@@ -280,17 +299,9 @@ class _FloatingHearts extends CustomPainter {
         ..colorFilter = pink ? _pink : null;
       canvas.save();
       canvas.translate(x, y);
-      canvas.rotate(angle - 0.48);
-      canvas.drawImageRect(
-        image,
-        _smallHeart,
-        Rect.fromCenter(
-          center: Offset.zero,
-          width: width,
-          height: width * _smallHeart.height / _smallHeart.width,
-        ),
-        paint,
-      );
+      canvas.rotate(angle - .38);
+      canvas.scale(width / _upperHeart.width);
+      _drawUpperHeart(canvas, image, paint);
       canvas.restore();
     }
 
@@ -397,91 +408,178 @@ class _FacePainter extends CustomPainter {
     canvas.restore();
   }
 
-  // The big heart overlaps the cheek. Follow the contact edge rather than
-  // lifting a rectangle of blue enamel with it.
-  static final _bigHeart =
+  // The lower heart touches the enamel. Only the red silhouette moves;
+  // the narrow strip of cheek behind it stays attached to the face.
+  static final _cheekHeart =
       Path()
-        ..moveTo(806, 336)
-        ..cubicTo(777, 352, 776, 388, 788, 425)
-        ..quadraticBezierTo(796, 453, 811, 486)
-        ..lineTo(958, 486)
-        ..lineTo(958, 356)
-        ..lineTo(880, 356)
-        ..lineTo(880, 325)
-        ..lineTo(806, 325)
+        ..moveTo(791, 377)
+        ..cubicTo(791, 337, 839, 319, 869, 366)
+        ..lineTo(880, 334)
+        ..lineTo(957, 334)
+        ..lineTo(957, 482)
+        ..lineTo(856, 482)
+        ..lineTo(846, 471)
+        ..cubicTo(832, 449, 791, 411, 791, 377)
         ..close();
+
+  static final _faceMask =
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(Offset.zero & ToothStatus.happy.size)
+        ..addPath(_upperMask, Offset.zero)
+        ..addRect(const Rect.fromLTRB(783, 333, 957, 477));
 
   void _paintHappy(Canvas canvas) {
     final paint = Paint()..filterQuality = FilterQuality.medium;
     canvas.save();
-    canvas.clipRect(
-      const Rect.fromLTRB(794, 330, 960, 485),
-      clipOp: ui.ClipOp.difference,
-      doAntiAlias: false,
-    );
-    canvas.clipRect(
-      _smallHeart,
-      clipOp: ui.ClipOp.difference,
-      doAntiAlias: false,
-    );
+    canvas.clipPath(_faceMask, doAntiAlias: false);
     canvas.drawImage(image, Offset.zero, paint);
     canvas.restore();
 
-    // Continue the cheek shading just behind the moving heart.
     canvas.drawPath(
       Path()
-        ..moveTo(765, 329)
-        ..lineTo(801, 329)
-        ..quadraticBezierTo(821, 394, 808, 486)
-        ..lineTo(765, 486)
+        ..moveTo(782, 332)
+        ..lineTo(845, 332)
+        ..quadraticBezierTo(859, 401, 843, 478)
+        ..lineTo(782, 478)
         ..close(),
       Paint()
         ..shader = const LinearGradient(
           colors: [
-            Color(0xffa1c6e6),
-            Color(0xff79ade0),
-            Color(0xff70aadb),
-            Color(0xff9ccff1),
+            Color(0xffc5e7fb),
+            Color(0xffa6d7f6),
+            Color(0xff6ab8ed),
+            Color(0xff65b1ec),
+            Color(0xffc9efff),
           ],
-          stops: [0, 0.56, 0.85, 1],
-        ).createShader(const Rect.fromLTRB(765, 329, 814, 486)),
+          stops: [0, .31, .62, .77, 1],
+        ).createShader(const Rect.fromLTRB(782, 332, 851, 478)),
     );
 
     final phase = idle.value * 8 * math.pi;
     final tap = math.sin(bounce.value * math.pi);
-    final big =
-        1 + 0.045 * math.sin(phase) + 3.5 * _heartbeat(idle.value) + 0.12 * tap;
+    final lower =
+        1 + .035 * math.sin(phase) + 2.6 * _heartbeat(idle.value) + .1 * tap;
     canvas.save();
     canvas.translate(
-      873 + 12 * math.cos(phase),
-      400 - 14 * math.sin(phase) - 16 * tap,
+      876 + 8 * math.cos(phase),
+      404 - 9 * math.sin(phase) - 10 * tap,
     );
-    canvas.rotate(0.12 * math.sin(phase));
-    canvas.scale(big);
-    canvas.translate(-863, -408);
-    canvas.clipPath(_bigHeart);
-    canvas.drawImage(image, Offset.zero, paint);
+    canvas.rotate(.075 * math.sin(phase));
+    canvas.scale(lower);
+    canvas.translate(-868, -405);
+    canvas.clipPath(_cheekHeart);
+    const bounds = Rect.fromLTRB(786, 333, 957, 478);
+    canvas.drawImageRect(image, bounds, bounds, paint);
     canvas.restore();
 
-    // Let the smaller heart answer the first beat a fraction later.
-    final following = phase - 0.85;
-    final small =
+    final following = phase - .85;
+    final upper =
         1 +
-        0.07 * math.sin(following) +
-        4 * _heartbeat(idle.value - 0.024) +
-        0.16 * tap;
+        .04 * math.sin(following) +
+        2.8 * _heartbeat(idle.value - .024) +
+        .12 * tap;
     canvas.save();
     canvas.translate(
-      875 + 16 * math.sin(following),
-      587 - 17 * math.sin(following) + 15 * tap,
+      898 + 9 * math.sin(following),
+      218 - 10 * math.sin(following) - 16 * tap,
     );
-    canvas.rotate(-0.16 * math.cos(following));
-    canvas.scale(small);
-    canvas.drawImageRect(
-      image,
-      _smallHeart,
-      _smallHeart.shift(-_smallHeart.center),
-      paint,
+    canvas.rotate(-.08 * math.cos(following));
+    canvas.scale(upper);
+    _drawUpperHeart(canvas, image, paint);
+    canvas.restore();
+  }
+
+  // A single contour for the entire smile. A slight delay between the
+  // corners and jaw lets the grin open and settle without a second lip.
+  void _lovelySmile(Canvas canvas, double seconds, double reaction) {
+    final phase = seconds * math.pi / 2;
+    final smile = .5 - .5 * math.cos(phase);
+    final lift = smile + (1 - smile) * reaction;
+    final jaw = .5 - .5 * math.cos(phase - .32);
+    final t = ((jaw - .28) / .72).clamp(0.0, 1.0);
+    final relaxed = t * t * (3 - 2 * t);
+    final open = relaxed + (1 - relaxed) * reaction;
+    final w = 73 + 17 * lift;
+    final y = 559 - 16 * lift;
+    final tilt = 1.5 + 2 * math.sin(phase);
+    final top = 604 - 26 * lift;
+    final bottom = 619 - 16 * lift + 69 * open;
+    canvas.save();
+    canvas.translate(505, 0);
+
+    // Feather out the printed smile inside the pale centre of the enamel.
+    canvas.save();
+    canvas.translate(0, 575);
+    canvas.scale(1, .54);
+    const cover = Rect.fromLTRB(-126, -126, 126, 126);
+    canvas.drawOval(
+      cover,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0xffeffaff), Color(0xffe7f7ff), Color(0x00e7f7ff)],
+          stops: [0, .73, 1],
+          radius: .5,
+        ).createShader(cover),
+    );
+    canvas.restore();
+
+    for (final side in [-1.0, 1.0]) {
+      final center = Offset(176 * side, 550 - 8 * lift);
+      final blush = Rect.fromCenter(center: center, width: 140, height: 95);
+      canvas.drawOval(
+        blush,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              const Color(0xffff6c94).withValues(alpha: .28 * lift),
+              const Color(0x00ff7494),
+            ],
+          ).createShader(blush),
+      );
+    }
+
+    final mouth =
+        Path()
+          ..moveTo(-w, y - tilt)
+          ..cubicTo(-w * .54, top, w * .55, top, w, y + tilt)
+          ..cubicTo(w * .64, bottom, -w * .63, bottom, -w, y - tilt)
+          ..close();
+    canvas.drawShadow(mouth, const Color(0xff4f9ccc), 3, false);
+    canvas.drawPath(
+      mouth,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xff270f25), Color(0xff590e2c), Color(0xff912049)],
+        ).createShader(mouth.getBounds()),
+    );
+    canvas.save();
+    canvas.clipPath(mouth);
+    // The tongue rises from the lower edge and stays inside the lips.
+    final tongue = Rect.fromCenter(
+      center: Offset(2, 639 + 5 * open),
+      width: 112,
+      height: 66,
+    );
+    canvas.drawOval(
+      tongue,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xffff9eac), Color(0xfff34470), Color(0xffd4225f)],
+        ).createShader(tongue),
+    );
+    canvas.restore();
+    canvas.drawPath(
+      mouth,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5
+        ..strokeJoin = StrokeJoin.round
+        ..color = const Color(0xff430f25),
     );
     canvas.restore();
   }
@@ -514,17 +612,9 @@ class _FacePainter extends CustomPainter {
         );
         _grin(canvas, Offset(360, 333 + 10 * amount), 43, grin);
       case ToothStatus.happy:
-        _brow(canvas, const Rect.fromLTRB(315, 326, 410, 377), arch - tilt);
-        _brow(canvas, const Rect.fromLTRB(584, 326, 679, 377), arch + tilt);
-        _mouth(
-          canvas,
-          const Rect.fromLTRB(406, 558, 593, 620),
-          amount,
-          11,
-          -13,
-          14,
-        );
-        _grin(canvas, Offset(499, 607 + 17 * amount), 66, grin);
+        _brow(canvas, const Rect.fromLTRB(304, 307, 415, 365), arch - tilt);
+        _brow(canvas, const Rect.fromLTRB(605, 307, 710, 365), arch + tilt);
+        _lovelySmile(canvas, seconds, reaction);
       case ToothStatus.sad:
         _brow(canvas, const Rect.fromLTRB(212, 132, 307, 176), arch + tilt);
         _brow(canvas, const Rect.fromLTRB(400, 132, 498, 176), arch - tilt);

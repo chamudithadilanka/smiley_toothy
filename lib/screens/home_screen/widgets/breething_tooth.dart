@@ -263,6 +263,7 @@ class _BreathingToothState extends State<BreathingTooth>
                 status: status,
                 plaque: care.plaque,
                 look: widget.look,
+                showEvolutionStars: false,
                 onTap:
                     () =>
                         pending != null
