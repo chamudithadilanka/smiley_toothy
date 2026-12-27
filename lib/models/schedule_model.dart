@@ -21,6 +21,9 @@ class ScheduleModel extends HiveObject {
   @HiveField(5)
   bool isCompleted;
 
+  @HiveField(6)
+  String? owner;
+
   ScheduleModel({
     required this.title,
     required this.time,
@@ -28,5 +31,6 @@ class ScheduleModel extends HiveObject {
     required this.isEnabled,
     required this.dateKey,
     this.isCompleted = false,
+    this.owner,
   });
 }

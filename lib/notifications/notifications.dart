@@ -452,7 +452,7 @@ class Notifications {
     if (_android != null) {
       await _alarms.invokeMethod<void>(
         'replace',
-        jsonEncode(androidPlan(HivService.scheduleBox.values, now)),
+        jsonEncode(androidPlan(HivService.schedules, now)),
       );
       // Remove only old plugin-scheduled brush alarms on upgrade.
       if (!HivService.getBool('native_brush_alarms')) {

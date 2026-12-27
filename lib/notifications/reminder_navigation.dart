@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../l10n/localization_service.dart';
 import '../models/schedule_model.dart';
 import '../screens/calender_screen/schedule_details_screen.dart';
-import '../screens/health_dashboard/dentist_reminders_screen.dart';
 import '../service/hive_service.dart';
 import 'reminder_action.dart';
 
@@ -21,33 +20,28 @@ Future<void> openReminder(
   bool startBrushing = false,
 }) async {
   final Widget page;
-  if (action.visitId != null) {
-    page = DentistRemindersScreen(
-      editVisitId: action.edit ? action.visitId : null,
-    );
-  } else {
-    final slot = reminderSlot(action);
-    if (slot == null ||
-        !slot.isEnabled ||
-        (action.edit && !action.canEdit(slot, DateTime.now())) ||
-        (startBrushing &&
-            (slot.isCompleted ||
-                !DateUtils.isSameDay(
-                  DateTime.tryParse(slot.dateKey),
-                  DateTime.now(),
-                )))) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.tr('alert_expired'))));
-      return;
-    }
-    page = ScheduleDetailsScreen(
-      schedule: slot,
-      openTimePicker: action.edit,
-      fromReminder: true,
-      startImmediately: startBrushing,
-    );
+  // Legacy appointment notifications no longer expose a management screen.
+  final slot = reminderSlot(action);
+  if (slot == null ||
+      !slot.isEnabled ||
+      (action.edit && !action.canEdit(slot, DateTime.now())) ||
+      (startBrushing &&
+          (slot.isCompleted ||
+              !DateUtils.isSameDay(
+                DateTime.tryParse(slot.dateKey),
+                DateTime.now(),
+              )))) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.tr('alert_expired'))));
+    return;
   }
+  page = ScheduleDetailsScreen(
+    schedule: slot,
+    openTimePicker: action.edit,
+    fromReminder: true,
+    startImmediately: startBrushing,
+  );
   final reduced = MediaQuery.disableAnimationsOf(context);
   await Navigator.of(context).push(
     PageRouteBuilder<void>(

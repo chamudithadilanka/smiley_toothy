@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:smiley_toothy/screens/ai_agent/tooth_chat_screen.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/dental_health_model.dart';
@@ -12,22 +12,9 @@ import 'package:smiley_toothy/screens/health_dashboard/dentist_reminders_screen.
 import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
 import 'package:smiley_toothy/screens/health_dashboard/personalized_plans_screen.dart';
 import 'package:smiley_toothy/screens/health_dashboard/progress_reports_screen.dart';
-import 'package:smiley_toothy/screens/health_dashboard/teeth_scanner_screen.dart';
 import 'package:smiley_toothy/service/dental_health_service.dart';
 import 'package:smiley_toothy/service/dentist_appointments.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
-
-class _Picker extends ImagePicker {
-  @override
-  Future<XFile?> pickImage({
-    required ImageSource source,
-    double? maxWidth,
-    double? maxHeight,
-    int? imageQuality,
-    CameraDevice preferredCameraDevice = CameraDevice.rear,
-    bool requestFullMetadata = true,
-  }) async => XFile('assets/image/happy.png');
-}
 
 void main() {
   late Box settings, visits;
@@ -64,7 +51,6 @@ void main() {
       expect(DentalHealthService.report(now: end).sessions, 0);
       expect(records, isEmpty);
       expect(HivService.scheduleBox, isEmpty);
-      await DentalHealthService.setFloss(end, true);
       await session('2026-01-01');
       await session('2026-01-01');
       await session('2025-12-31');
@@ -86,8 +72,8 @@ void main() {
       expect(week.sessions, 3);
       expect(week.seconds, 220);
       expect(week.bestRun, 2);
-      expect(week.flossDays, 1);
-      expect(week.days.last.completed(CarePlan.advanced), 3);
+      expect(week.consistency, 29);
+      expect(week.days.last.sessions, 2);
       expect(DentalHealthService.report(now: end, days: 30).sessions, 4);
       expect(DentalHealthService.report(now: end, days: 90).sessions, 5);
     },
@@ -193,43 +179,76 @@ void main() {
   }
 
   testWidgets(
-    'choosing a plan persists and updates the dashboard after returning',
+    'progress reflects distinct days and daily challenges use recorded routines',
     (tester) async {
-      await open(tester, const HealthDashboardScreen());
+      await open(tester, const MyProgressScreen());
       expect(find.text('0%'), findsOneWidget);
-      await tap(tester, find.text('Personalized Plans'));
-      await tap(tester, find.text('Premium Care'));
-      await tap(tester, find.text('Flossing'));
-      expect(DentalHealthService.plan, CarePlan.premium);
-      expect(DentalHealthService.report().flossDays, 1);
+      expect(find.text('Dentist Reminders'), findsNothing);
+      expect(find.text('Smile Photos'), findsNothing);
+      await session(AppUtils.dateKey(DateTime.now()));
+      await tester.pump();
+      expect(find.text('14%'), findsOneWidget);
+      await tap(tester, find.text('Daily Challenges'));
+      expect(find.text('1 of 3 challenges done today'), findsOneWidget);
+      await DentalHealthService.recordBrushing(
+        isMorning: false,
+        durationSeconds: 90,
+      );
+      await tester.pump();
+      expect(find.text('2 of 3 challenges done today'), findsOneWidget);
+      await settings.put('toothWashNight', DateTime.now());
+      await tester.pump();
+      expect(find.text('3 of 3 challenges done today'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('25%'), findsOneWidget);
-      await session(AppUtils.dateKey(DateTime.now()));
-      await tester.pump();
-      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('14%'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 
   testWidgets(
-    'all three report tabs use their own range and open the day log',
+    'weekly navigation uses disjoint seven day windows and opens the log',
     (tester) async {
       final now = DateTime.now();
-      for (final age in [1, 12, 50]) {
-        await session(
-          AppUtils.dateKey(DateTime(now.year, now.month, now.day - age)),
-        );
-      }
-      await open(tester, const ProgressReportsScreen());
-      expect(find.textContaining('1:50'), findsOneWidget);
-      await tap(tester, find.text('30 days'));
-      expect(find.textContaining('3:40'), findsOneWidget);
-      await tap(tester, find.text('90 days'));
-      expect(find.textContaining('5:30'), findsOneWidget);
+      await session(AppUtils.dateKey(now));
+      await session(
+        AppUtils.dateKey(DateTime(now.year, now.month, now.day - 7)),
+      );
+      await session(
+        AppUtils.dateKey(DateTime(now.year, now.month, now.day - 8)),
+      );
+      await open(tester, const WeeklyActivityScreen());
+      expect(find.text('1:50'), findsOneWidget);
+      await tap(tester, find.byTooltip('Previous week'));
+      expect(find.text('3:40'), findsOneWidget);
+      await tap(tester, find.byTooltip('Next week'));
       await tap(tester, find.text('${now.day}/${now.month}'));
-      expect(find.text('Not recorded'), findsOneWidget);
+      expect(find.text('1:50'), findsWidgets);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'friend uses local reactions and creates an extra session without overwriting routines',
+    (tester) async {
+      await open(tester, const FunToothFriendScreen());
+      await tap(tester, find.byKey(const ValueKey('friend_joke')));
+      expect(find.text(localization.t('friend_joke_0')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('friend_cheer')));
+      expect(find.text(localization.t('cheer_0')), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '15:30');
+      await tap(tester, find.text('Save'));
+      expect(HivService.scheduleBox.values.map((s) => s.title), [
+        'Morning',
+        'Night',
+        'Custom',
+      ]);
+      expect(HivService.scheduleBox.values.last.time, '3:30 PM');
+      await tester.enterText(find.byType(TextField), '7:00 AM');
+      await tap(tester, find.text('Save'));
+      expect(HivService.scheduleBox.length, 3);
+      expect(DentalHealthService.report().sessions, 0);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -260,35 +279,17 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('photo preview reads the picked image and can remove it', (
-    tester,
-  ) async {
-    await open(tester, TeethScannerScreen(picker: _Picker()));
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Gallery'));
-      for (var i = 0; i < 100; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-        await tester.pump();
-        if (find.byType(InteractiveViewer).evaluate().isNotEmpty) break;
-      }
-    });
-    await tester.pump();
-    expect(find.textContaining('Image brightness'), findsOneWidget);
-    await tap(tester, find.byTooltip('Remove photo'));
-    expect(find.byType(InteractiveViewer), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
   for (final lang in ['en', 'si', 'ta']) {
     testWidgets('health screens fit compact devices with larger $lang text', (
       tester,
     ) async {
       await localization.setLanguage(lang);
       for (final page in const <Widget>[
-        HealthDashboardScreen(),
-        ProgressReportsScreen(),
-        PersonalizedPlansScreen(),
+        MyProgressScreen(),
+        WeeklyActivityScreen(),
+        DailyChallengesScreen(),
         DentistRemindersScreen(),
-        TeethScannerScreen(),
+        FunToothFriendScreen(),
       ]) {
         await open(tester, page, compact: true);
         if (page is DentistRemindersScreen) {

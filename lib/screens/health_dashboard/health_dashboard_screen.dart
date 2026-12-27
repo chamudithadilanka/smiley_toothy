@@ -1,249 +1,162 @@
-import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:flutter/material.dart';
+import '../../color_theme/profile_look.dart';
+import '../../custom_widgets/tooth_outfit.dart';
 import '../../l10n/localization_service.dart';
 import '../../service/dental_health_service.dart';
+import '../../service/tooth_rewards.dart';
+import '../ai_agent/tooth_chat_screen.dart';
 import '../home_screen/widgets/animated_tooth.dart';
 import '../tooth_care/care_builder.dart';
 import '../tooth_care/tooth_wash_screen.dart';
-import 'dentist_reminders_screen.dart';
 import 'health_ui.dart';
 import 'personalized_plans_screen.dart';
 import 'progress_reports_screen.dart';
-import 'teeth_scanner_screen.dart';
 
-class HealthDashboardScreen extends StatelessWidget {
-  const HealthDashboardScreen({super.key, this.look = ProfileLook.classic});
+class MyProgressScreen extends StatelessWidget {
+  const MyProgressScreen({super.key, this.look = ProfileLook.classic});
   final ProfileLook look;
 
   @override
   Widget build(BuildContext context) => HealthPage(
-    title: 'dental_health',
+    title: 'my_progress',
     trackRoutine: true,
     look: look,
     content: (context) {
       final week = DentalHealthService.report();
+      final rewards = ToothRewards.read();
       final today = week.days.last;
-      final plan = DentalHealthService.plan;
-      final total = 2 + plan.index;
-      final done = today.completed(plan);
       return [
-        Panel(
-          inset: 0,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 18, 12, 12),
-                child: Row(
-                  children: [
-                    SizedBox.square(
-                      dimension: 84,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned.fill(
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0, end: done / total),
-                              duration: motion(context, 840),
-                              curve: Curves.easeOutCubic,
-                              builder:
-                                  (_, v, _) => CircularProgressIndicator(
-                                    value: v,
-                                    strokeWidth: 8,
-                                    strokeCap: StrokeCap.round,
-                                    color: done == total ? mint : look.primary,
-                                    backgroundColor: look.border,
-                                  ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: FittedBox(
-                              child: Text(
-                                '${(100 * done / total).round()}%',
-                                style: heading.copyWith(
-                                  fontSize: 24,
-                                  color: done == total ? mint : look.primary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(context.tr('today_routine'), style: heading),
-                          Text(
-                            '$done / $total  ·  ${context.tr('${plan.name}_care')}',
-                            style: detail,
-                          ),
-                        ],
-                      ),
-                    ),
-                    _Buddy(look),
-                  ],
-                ),
-              ),
-              const Divider(
-                height: 12,
-                indent: 16,
-                endIndent: 16,
-                color: Color(0xFFE6EEFA),
-              ),
-              RoutineRows(today, plan),
-            ],
-          ),
-        ),
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.tr('brushing_activity'),
-                      style: heading,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: context.tr('progress_reports'),
-                    onPressed:
-                        () => openHealthPage(
-                          context,
-                          const ProgressReportsScreen(),
-                        ),
-                    icon: Icon(
-                      Icons.arrow_forward_rounded,
-                      color: look.primary,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                '${context.tr('streak_week')}  ·  ${week.sessions} ${context.tr('sessions_label')}',
-                style: detail,
-              ),
+              Text(context.tr('consistency'), style: heading),
               const SizedBox(height: 14),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (final day in week.days)
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => showDay(context, day),
-                        child: Column(
-                          children: [
-                            Text(
-                              '${day.sessions}',
-                              style: tileTitle.copyWith(
-                                fontSize: 12,
-                                color: day.sessions > 0 ? look.primary : muted,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Container(
-                              height: 52,
-                              width: 18,
-                              alignment: Alignment.bottomCenter,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFECF2FE),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: TweenAnimationBuilder<double>(
-                                duration: motion(context, 780),
-                                curve: Curves.easeOutCubic,
-                                tween: Tween(
-                                  begin: 0,
-                                  end: 26.0 * day.sessions,
+                  SizedBox.square(
+                    dimension: 88,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned.fill(
+                          child: TweenAnimationBuilder<double>(
+                            duration: motion(context, 750),
+                            tween: Tween(begin: 0, end: week.activeDays / 7),
+                            builder:
+                                (_, v, _) => CircularProgressIndicator(
+                                  value: v,
+                                  strokeWidth: 8,
+                                  strokeCap: StrokeCap.round,
+                                  backgroundColor: look.border,
+                                  color:
+                                      week.activeDays == 7
+                                          ? mint
+                                          : look.primary,
                                 ),
-                                builder:
-                                    (_, h, _) => Container(
-                                      height: h,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(10),
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors:
-                                              day.sessions == 2
-                                                  ? const [
-                                                    Color(0xFF45DFBF),
-                                                    mint,
-                                                  ]
-                                                  : const [
-                                                    Color(0xFF63B5FF),
-                                                    blue,
-                                                  ],
-                                        ),
-                                      ),
-                                    ),
-                              ),
-                            ),
-                            const SizedBox(height: 7),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '${day.date.day}/${day.date.month}',
-                                style: detail.copyWith(fontSize: 11),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                        Padding(
+                          padding: const EdgeInsets.all(9),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${week.consistency}%',
+                              style: heading.copyWith(fontSize: 24),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          localization.format('active_seven', {
+                            'n': week.activeDays,
+                          }),
+                          style: tileTitle,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(context.tr('consistency_note'), style: detail),
+                      ],
+                    ),
+                  ),
                 ],
               ),
+              const Divider(height: 32),
+              WeekStrip(week),
             ],
           ),
         ),
-        Text(context.tr('more_features'), style: heading),
         Panel(
           inset: 0,
           child: Column(
             children: [
-              for (final (key, description, icon, color, page) in const [
-                (
-                  'dentist_reminders',
-                  'dentist_reminders_desc',
-                  Icons.calendar_month_rounded,
-                  blue,
-                  DentistRemindersScreen(),
-                ),
-                (
-                  'progress_reports',
-                  'progress_reports_desc',
-                  Icons.insights_rounded,
-                  mint,
-                  ProgressReportsScreen(),
-                ),
-                (
-                  'personalized_plans',
-                  'personalized_plans_desc',
-                  Icons.fact_check_rounded,
-                  purple,
-                  PersonalizedPlansScreen(),
-                ),
-                (
-                  'ai_teeth_scanner',
-                  'scan_teeth_desc',
-                  Icons.photo_camera_rounded,
-                  amber,
-                  TeethScannerScreen(),
-                ),
-              ])
-                HealthRow(
-                  icon,
-                  color,
-                  context.tr(key),
-                  subtitle: context.tr(description),
-                  onTap: () => openHealthPage(context, page),
-                ),
+              HealthRow(
+                Icons.flag_rounded,
+                look.primary,
+                context.tr('daily_challenges'),
+                subtitle: challengeStatus(today),
+                onTap:
+                    () => openHealthPage(
+                      context,
+                      DailyChallengesScreen(look: look),
+                    ),
+              ),
+              const Divider(height: 1, indent: 64),
+              HealthRow(
+                Icons.calendar_month_rounded,
+                mint,
+                context.tr('weekly_summary'),
+                subtitle: context.tr('week_intro'),
+                onTap:
+                    () => openHealthPage(
+                      context,
+                      WeeklyActivityScreen(look: look),
+                    ),
+              ),
             ],
           ),
+        ),
+        Panel(
+          child: Row(
+            children: [
+              PetStyle(
+                hat: rewards.hat,
+                stage: rewards.stage,
+                child: _Buddy(look),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.tr('fun_friend'), style: heading),
+                    Text(context.tr('friend_intro'), style: detail),
+                    const SizedBox(height: 6),
+                    FilledButton.tonalIcon(
+                      onPressed:
+                          () => openHealthPage(
+                            context,
+                            FunToothFriendScreen(look: look),
+                          ),
+                      icon: const Icon(Icons.waving_hand_rounded, size: 17),
+                      label: Text(context.tr('say_hello')),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          context.tr('local_activity'),
+          style: detail,
+          textAlign: TextAlign.center,
         ),
       ];
     },

@@ -23,13 +23,14 @@ class ScheduleModelAdapter extends TypeAdapter<ScheduleModel> {
       isEnabled: fields[3] as bool,
       dateKey: fields[4] as String,
       isCompleted: fields[5] as bool,
+      owner: fields[6] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ScheduleModel obj) {
     writer
-      ..writeByte(6)
+      ..writeByte(7)
       ..writeByte(0)
       ..write(obj.title)
       ..writeByte(1)
@@ -41,7 +42,9 @@ class ScheduleModelAdapter extends TypeAdapter<ScheduleModel> {
       ..writeByte(4)
       ..write(obj.dateKey)
       ..writeByte(5)
-      ..write(obj.isCompleted);
+      ..write(obj.isCompleted)
+      ..writeByte(6)
+      ..write(obj.owner);
   }
 
   @override

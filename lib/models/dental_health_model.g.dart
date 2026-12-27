@@ -22,16 +22,13 @@ class DentalHealthRecordAdapter extends TypeAdapter<DentalHealthRecord> {
       nightBrushed: fields[2] as bool,
       brushingDuration: fields[3] as int,
       flossed: fields[4] as bool,
-      healthScore: fields[5] as double,
-      riskLevel: fields[6] as String,
-      recommendations: (fields[7] as List).cast<String>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, DentalHealthRecord obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(5)
       ..writeByte(0)
       ..write(obj.dateKey)
       ..writeByte(1)
@@ -41,13 +38,7 @@ class DentalHealthRecordAdapter extends TypeAdapter<DentalHealthRecord> {
       ..writeByte(3)
       ..write(obj.brushingDuration)
       ..writeByte(4)
-      ..write(obj.flossed)
-      ..writeByte(5)
-      ..write(obj.healthScore)
-      ..writeByte(6)
-      ..write(obj.riskLevel)
-      ..writeByte(7)
-      ..write(obj.recommendations);
+      ..write(obj.flossed);
   }
 
   @override

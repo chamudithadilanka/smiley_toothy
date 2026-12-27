@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
-import 'package:smiley_toothy/service/dentist_appointments.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/screens/splash_screen/dart/splash_screen.dart';
@@ -51,10 +50,7 @@ class _MyAppState extends State<MyApp> {
     setState(() {});
     if (!HivService.isRegistered()) return;
     try {
-      await Future.wait<void>([
-        Notifications.refreshLanguage(),
-        const DentistAppointments().refreshLanguage(),
-      ]);
+      await Notifications.refreshLanguage();
     } catch (error) {
       debugPrint('Could not refresh reminder language: $error');
     }

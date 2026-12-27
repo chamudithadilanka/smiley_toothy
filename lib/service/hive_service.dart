@@ -10,15 +10,15 @@ class HivService {
   static const String _scheduleBox = 'scheduleBox';
   static const String _settingsBox = 'settingsBox';
   static const String _healthBox = 'dentalHealthBox';
-  static const String _healthProfileBox = 'dentalHealthProfileBox';
 
-  static const String _brushDateKey = 'brushStartDate';
-  static const String _appStartKey = 'appStartDate';
-  static const String _notificationKey = 'notifications';
-  static const String _deletedNotificationsKey = 'deletedNotifications';
-  static const String _lastClearAllKey = 'lastClearAllTime';
+  static String get _brushDateKey => activityKey('brushStartDate');
+  static String get _appStartKey => activityKey('appStartDate');
+  static String get _notificationKey => activityKey('notifications');
+  static String get _deletedNotificationsKey =>
+      activityKey('deletedNotifications');
+  static String get _lastClearAllKey => activityKey('lastClearAllTime');
   static const String _avatarIndexKey = 'avatarIndex';
-  static const String _lastSeenNotifKey = 'lastSeenNotifTime';
+  static String get _lastSeenNotifKey => activityKey('lastSeenNotifTime');
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -26,13 +26,15 @@ class HivService {
     Hive.registerAdapter(UserModelAdapter());
     Hive.registerAdapter(ScheduleModelAdapter());
     Hive.registerAdapter(DentalHealthRecordAdapter());
-    Hive.registerAdapter(DentalHealthProfileAdapter());
 
     await Hive.openBox<UserModel>(_userbox);
     await Hive.openBox<ScheduleModel>(_scheduleBox);
     await Hive.openBox(_settingsBox);
     await Hive.openBox<DentalHealthRecord>(_healthBox);
-    await Hive.openBox<DentalHealthProfile>(_healthProfileBox);
+    // Only the profile present during upgrade may keep the old shared history.
+    if (!_settings.containsKey('legacyRoutineOwner')) {
+      await _settings.put('legacyRoutineOwner', getUser()?.playerId ?? '');
+    }
   }
 
   //──────────────────────────────────────────────
@@ -75,19 +77,34 @@ class HivService {
   static Box<ScheduleModel> get scheduleBox =>
       Hive.box<ScheduleModel>(_scheduleBox);
 
+  static String? get _routineOwner {
+    final id = Hive.isBoxOpen(_userbox) ? getUser()?.playerId : null;
+    return id == null || _settings.get('legacyRoutineOwner') == id ? null : id;
+  }
+
+  static String activityKey(String key) {
+    final owner = _routineOwner;
+    return owner == null ? key : 'routine.$owner.$key';
+  }
+
+  static Iterable<ScheduleModel> get schedules {
+    final owner = _routineOwner;
+    return scheduleBox.values.where((s) => s.owner == owner);
+  }
+
   static List<ScheduleModel> peekSchedulesForDate(String dateKey) {
-    return scheduleBox.values.where((s) => s.dateKey == dateKey).toList();
+    return schedules.where((s) => s.dateKey == dateKey).toList();
   }
 
   static List<ScheduleModel> getSchedulesForDate(String dateKey) {
-    final all = scheduleBox.values.where((s) => s.dateKey == dateKey).toList();
+    final all = peekSchedulesForDate(dateKey);
 
     if (all.isEmpty) {
       String morningTime = '07:00 AM';
       String nightTime = '09:00 PM';
 
       final morningSchedules =
-          scheduleBox.values.where((s) => s.title == 'Morning').toList();
+          schedules.where((s) => s.title == 'Morning').toList();
 
       if (morningSchedules.isNotEmpty) {
         morningSchedules.sort((a, b) => a.dateKey.compareTo(b.dateKey));
@@ -95,7 +112,7 @@ class HivService {
       }
 
       final nightSchedules =
-          scheduleBox.values.where((s) => s.title == 'Night').toList();
+          schedules.where((s) => s.title == 'Night').toList();
 
       if (nightSchedules.isNotEmpty) {
         nightSchedules.sort((a, b) => a.dateKey.compareTo(b.dateKey));
@@ -118,8 +135,8 @@ class HivService {
         dateKey: dateKey,
       );
 
-      scheduleBox.add(morning);
-      scheduleBox.add(night);
+      saveSchedule(morning);
+      saveSchedule(night);
 
       return [morning, night];
     }
@@ -127,8 +144,9 @@ class HivService {
     return all;
   }
 
-  static void saveSchedule(ScheduleModel schedule) {
-    scheduleBox.add(schedule);
+  static Future<int> saveSchedule(ScheduleModel schedule) {
+    schedule.owner = _routineOwner;
+    return scheduleBox.add(schedule);
   }
 
   static void updateSchedule(ScheduleModel schedule) {
@@ -319,14 +337,14 @@ class HivService {
   // Suppress just this occurrence. Moving the reminder later makes it eligible again.
   static bool popupSeen(String session, DateTime time) {
     final day = time.toIso8601String().split('T').first;
-    final saved = _settings.get('missed_shown_${session}_$day');
+    final saved = _settings.get(activityKey('missed_shown_${session}_$day'));
     return saved == true || saved == time.toIso8601String();
   }
 
   static Future<void> markPopupSeen(String session, DateTime time) {
     final day = time.toIso8601String().split('T').first;
     return _settings.put(
-      'missed_shown_${session}_$day',
+      activityKey('missed_shown_${session}_$day'),
       time.toIso8601String(),
     );
   }
