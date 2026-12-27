@@ -3,6 +3,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../models/schedule_model.dart';
 import '../models/user_model.dart';
 import '../models/dental_health_model.dart';
+import 'tooth_rewards.dart';
 
 class HivService {
   static const String _userbox = 'userBox';
@@ -41,6 +42,7 @@ class HivService {
   static Box<UserModel> get userBox => Hive.box<UserModel>(_userbox);
 
   static Listenable get profileChanges => Listenable.merge([
+    ToothRewards.changes,
     userBox.listenable(keys: ['currentUser']),
     _settings.listenable(keys: [_avatarIndexKey, _brushDateKey]),
   ]);

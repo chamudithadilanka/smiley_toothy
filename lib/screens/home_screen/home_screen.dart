@@ -1,14 +1,17 @@
-import 'package:smiley_toothy/color_theme/profile_look.dart';
-import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import 'package:flutter/material.dart';
 import '../../service/hive_service.dart';
-import '../ai_agent/tooth_chat_screen.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/color_theme/smile_palette.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
+import 'package:smiley_toothy/screens/shop/tooth_shop_screen.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
 import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/tooth_shop_icon.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/daily_strike_widget.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
 import 'package:smiley_toothy/screens/notification_screen/notification_screen.dart';
@@ -40,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildHome(BuildContext context) {
     final user = HivService.getUser();
     final look = ProfileLook.from(user?.gender);
+    final rewards = ToothRewards.read();
     final avatar = avatarAssetForIndex(HivService.getAvatarIndex());
 
     final size = MediaQuery.of(context).size;
@@ -79,7 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     : const Duration(milliseconds: 350),
             width: double.infinity,
             height: double.infinity,
-            decoration: BoxDecoration(gradient: look.dashboard),
+            decoration: BoxDecoration(gradient: rewards.theme.dashboard(look)),
             child: SafeArea(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -127,7 +131,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ],
                                   ),
-                                  child: ToothOutfit(look: look, asset: avatar),
+                                  child: PetStyle(
+                                    hat: rewards.hat,
+                                    stage: rewards.stage,
+                                    child: ToothOutfit(
+                                      look: look,
+                                      asset: avatar,
+                                    ),
+                                  ),
                                 ),
                               ),
                               SizedBox(width: sw * 0.0),
@@ -255,7 +266,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ],
                                   ),
-                                  child: BreathingTooth(look: look),
+                                  child: PetStyle(
+                                    hat: rewards.hat,
+                                    stage: rewards.stage,
+                                    child: BreathingTooth(look: look),
+                                  ),
                                 ),
                               ),
                             ),
@@ -263,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         SizedBox(height: sh * 0.03),
 
-                        // ================= STRIKE + CHAT BOX =================
+                        // ================= STREAK + SHOP =================
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -271,141 +286,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             SizedBox(width: sw * 0.03),
                             AnimateOnOpen(
                               delay: const Duration(milliseconds: 450),
-                              child: GestureDetector(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    PremiumPageRoute(
-                                      page: const ToothChatScreen(),
-                                    ),
-                                  );
-                                },
-                                child: Container(
-                                  width: sw * 0.36,
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: sw * 0.025,
-                                    vertical: sh * 0.014,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    gradient:
-                                        look.pink
-                                            ? ProfileLook.roseCard
-                                            : const LinearGradient(
-                                              colors: [
-                                                Color(0x66c2cefa),
-                                                Color(0x14ffffff),
-                                              ],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                            ),
-                                    borderRadius: BorderRadius.circular(24),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.25,
-                                      ),
-                                      width: 1.5,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: look.primary.withValues(
-                                          alpha: 0.3,
-                                        ),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      // Chat icon with glow
-                                      Container(
-                                        width: sw * 0.16,
-                                        height: sw * 0.16,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          gradient: RadialGradient(
-                                            colors: [
-                                              Colors.white.withValues(
-                                                alpha: 0.3,
-                                              ),
-                                              Colors.white.withValues(
-                                                alpha: 0.1,
-                                              ),
-                                            ],
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: look.highlight.withValues(
-                                                alpha: 0.5,
-                                              ),
-                                              blurRadius: 20,
-                                              spreadRadius: 10,
-                                            ),
-                                          ],
-                                        ),
-                                        child: ClipOval(
-                                          child: Padding(
-                                            padding: EdgeInsets.all(sw * 0.015),
-                                            child: Image.asset(
-                                              'assets/image/ai_chat_bot.png',
-                                              fit: BoxFit.contain,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      SizedBox(height: sh * 0.008),
-                                      // Chat label
-                                      Text(
-                                        localization.t('chat_tooth'),
-                                        style: localization.textStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: sw * 0.027,
-                                        ),
-                                      ),
-                                      SizedBox(height: sh * 0.006),
-                                      // AI badge
-                                      Container(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: sw * 0.02,
-                                          vertical: sh * 0.004,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.2,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.auto_awesome,
-                                              color: Colors.white.withValues(
-                                                alpha: 0.8,
-                                              ),
-                                              size: sw * 0.03,
-                                            ),
-                                            SizedBox(width: sw * 0.01),
-                                            Text(
-                                              'AI',
-                                              style: TextStyle(
-                                                color: Colors.white.withValues(
-                                                  alpha: 0.8,
-                                                ),
-                                                fontSize: sw * 0.028,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                              child: _ToothShopCard(
+                                look: look,
+                                rewards: rewards,
                               ),
                             ),
                           ],
@@ -425,6 +308,150 @@ class _HomeScreenState extends State<HomeScreen> {
           if (_isSidebarOpen)
             HomeScreenSidebar(onClose: _toggleSidebar, look: look),
         ],
+      ),
+    );
+  }
+}
+
+class _ToothShopCard extends StatelessWidget {
+  const _ToothShopCard({required this.look, required this.rewards});
+
+  final ProfileLook look;
+  final ToothRewards rewards;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final sw = size.width;
+    final level = localization.format('pet_level', {
+      'n': rewards.stage.index + 1,
+    });
+    final label = context.tr('pet_shop');
+    final accent = rewards.theme.accent(look);
+    const gold = Color(0xffffdf70);
+    void open() => Navigator.of(
+      context,
+    ).push(PremiumPageRoute<void>(page: const ToothShopScreen()));
+
+    return Semantics(
+      button: true,
+      label: '$label, $level, ${rewards.coins} ${context.tr('pet_coins')}',
+      excludeSemantics: true,
+      onTap: open,
+      child: Container(
+        width: sw * .36,
+        decoration: BoxDecoration(
+          gradient:
+              look.pink
+                  ? ProfileLook.roseCard
+                  : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0x55d1f3ff), Color(0x24b9ddff)],
+                  ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white30, width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(alpha: .22),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const ValueKey('open-shop'),
+            borderRadius: BorderRadius.circular(23),
+            onTap: open,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: size.height * .014,
+                horizontal: sw * .02,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: sw * .20,
+                    height: sw * .16,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [Colors.white38, Colors.white10],
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Badge(
+                      isLabelVisible: rewards.hasGift,
+                      backgroundColor: const Color(0xffff425e),
+                      smallSize: sw * .025,
+                      child: const ToothShopIcon(),
+                    ),
+                  ),
+                  SizedBox(height: size.height * .008),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'Poppins',
+                        fontSize: sw * .03,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: size.height * .006),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .22),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: sw * .022,
+                        vertical: size.height * .004,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              level,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: sw * .028,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            Icon(
+                              Icons.monetization_on_rounded,
+                              color: gold,
+                              size: sw * .038,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              '${rewards.coins}',
+                              style: TextStyle(
+                                color: gold,
+                                fontSize: sw * .03,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

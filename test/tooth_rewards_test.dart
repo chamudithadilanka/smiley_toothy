@@ -1,0 +1,232 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:smiley_toothy/screens/shop/tooth_shop_screen.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
+import 'package:smiley_toothy/service/daily_checkin_service.dart';
+import 'package:smiley_toothy/service/tooth_care.dart';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/models/schedule_model.dart';
+import 'package:smiley_toothy/models/user_model.dart';
+import 'package:smiley_toothy/service/hive_service.dart';
+
+Future<void> tap(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pump();
+  await tester.tap(target);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump();
+}
+
+void main() {
+  late Box settings;
+  setUpAll(() async {
+    Hive.registerAdapter(UserModelAdapter());
+    Hive.registerAdapter(ScheduleModelAdapter());
+    await Hive.openBox<UserModel>('userBox', bytes: Uint8List(0));
+    await Hive.openBox<ScheduleModel>('scheduleBox', bytes: Uint8List(0));
+    settings = await Hive.openBox('settingsBox', bytes: Uint8List(0));
+  });
+  tearDownAll(Hive.close);
+  setUp(() async {
+    await settings.clear();
+    localization.init();
+    await HivService.userBox.clear();
+    await HivService.scheduleBox.clear();
+  });
+
+  UserModel profile(String id) => UserModel(
+    name: 'Ara',
+    lastName: 'Test',
+    gender: 'Female',
+    age: 20,
+    playerId: id,
+  );
+
+  test('check-in, wash and claims are unique even for repeated taps', () async {
+    final now = DateTime(2026, 1, 1, 8);
+    await HivService.saveUser(profile('a'));
+    expect(
+      await Future.wait([
+        for (var i = 0; i < 2; i++)
+          DailyCheckInService.performDailyCheckIn(now: now),
+      ]),
+      [10, 0],
+    );
+    expect(await ToothRewards.claim(Trophy.firstWash), isFalse);
+    final slot = HivService.getSchedulesForDate('2026-01-01').first;
+    expect(await ToothCare.wash(slot, at: now), isFalse);
+    slot.isCompleted = true;
+    await slot.save();
+    expect(
+      await Future.wait([
+        for (var i = 0; i < 2; i++) ToothCare.wash(slot, at: now),
+      ]),
+      [true, false],
+    );
+    expect(ToothRewards.read().xp, 15);
+    expect(
+      await Future.wait([
+        for (var i = 0; i < 2; i++) ToothRewards.claim(Trophy.firstWash),
+      ]),
+      [true, false],
+    );
+    expect(ToothRewards.read().coins, 25);
+    expect(await ToothRewards.equip(Headwear.crown), isFalse);
+    expect(
+      await ToothRewards.equip(SmileTheme.galaxy, purchase: true),
+      isFalse,
+    );
+    expect(
+      await Future.wait([
+        for (var i = 0; i < 2; i++)
+          ToothRewards.equip(Headwear.crown, purchase: true),
+      ]),
+      [true, false],
+    );
+    expect(ToothRewards.read().coins, 15);
+    expect(await ToothRewards.equip(Headwear.original), isTrue);
+    expect(await ToothRewards.equip(Headwear.crown), isTrue);
+    expect(ToothRewards.read().coins, 15);
+    expect(ToothRewards.read().xp, 15);
+    await HivService.saveUser(profile('b'));
+    expect(ToothRewards.read().coins, 0);
+    expect(ToothRewards.read().owned, isEmpty);
+    expect(ToothRewards.read().claimed, isEmpty);
+    await HivService.saveUser(profile('a'));
+    expect(ToothRewards.read().hat, Headwear.crown);
+    expect(ToothRewards.read().coins, 15);
+  });
+
+  test(
+    'existing points evolve the tooth and spending preserves lifetime progress',
+    () async {
+      await settings.putAll({'totalRewards': 25, 'strikeCount': 7});
+      expect(ToothRewards.read().stage, Growth.sparkle);
+      await settings.put('totalRewards', 70);
+      expect(ToothRewards.read().stage, Growth.wings);
+      await ToothRewards.equip(SmileTheme.lagoon, purchase: true);
+      await ToothRewards.equip(Headwear.crown, purchase: true);
+      await ToothRewards.equip(Headwear.flower, purchase: true);
+      expect(ToothRewards.read().coins, 25);
+      expect(ToothRewards.read().stage, Growth.wings);
+      expect(ToothRewards.read().ready(Trophy.collector), isTrue);
+      expect(ToothRewards.read().ready(Trophy.streak), isTrue);
+      await settings.put('totalRewards', 160);
+      expect(ToothRewards.read().stage, Growth.radiant);
+    },
+  );
+
+  test(
+    'shop saves profile, balance and equipment across a Hive restart',
+    () async {
+      final temp = await Directory.systemTemp.createTemp('toothy_store_');
+      Future<void> openStore() async {
+        await Hive.openBox<UserModel>('userBox', path: temp.path);
+        settings = await Hive.openBox('settingsBox', path: temp.path);
+      }
+
+      await HivService.userBox.close();
+      await settings.close();
+      addTearDown(() async {
+        await Hive.deleteBoxFromDisk('userBox', path: temp.path);
+        await Hive.deleteBoxFromDisk('settingsBox', path: temp.path);
+        await temp.delete();
+        await Hive.openBox<UserModel>('userBox', bytes: Uint8List(0));
+        settings = await Hive.openBox('settingsBox', bytes: Uint8List(0));
+      });
+      await openStore();
+      await HivService.saveUser(profile('saved'));
+      for (var d = 1; d <= 3; d++) {
+        await DailyCheckInService.performDailyCheckIn(
+          now: DateTime(2026, 2, d),
+        );
+      }
+      await ToothRewards.equip(Headwear.crown, purchase: true);
+      await ToothRewards.equip(SmileTheme.lagoon, purchase: true);
+      await ToothRewards.claim(Trophy.welcome);
+      await HivService.userBox.close();
+      await settings.close();
+      await openStore();
+      expect(HivService.getUser()?.playerId, 'saved');
+      final state = ToothRewards.read();
+      expect(state.coins, 15);
+      expect(state.hat, Headwear.crown);
+      expect(state.theme, SmileTheme.lagoon);
+      expect(state.owned, hasLength(2));
+      expect(await ToothRewards.claim(Trophy.welcome), isFalse);
+    },
+  );
+
+  test(
+    'legacy no-hat selection becomes Original without losing purchases',
+    () async {
+      await settings.putAll({
+        'totalRewards': 25,
+        'toothStore': {
+          'hat': 'plain',
+          'owned': ['hat.crown'],
+          'spent': 10,
+        },
+      });
+      expect(ToothRewards.read().hat, Headwear.original);
+      expect(await ToothRewards.equip(Headwear.crown), isTrue);
+      expect(ToothRewards.read().coins, 15);
+    },
+  );
+
+  testWidgets(
+    'compact shop previews, buys and reverts a theme, then claims a gift',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.reset);
+      await localization.setLanguage('si');
+      await settings.putAll({
+        'lastCheckInDate': DateTime.now().toIso8601String(),
+        'strikeCount': 3,
+        'totalRewards': 40,
+        'lastCheckInReward': 20,
+      });
+      await tester.pumpWidget(const MaterialApp(home: ToothShopScreen()));
+      Future<void> press(String key) => tap(tester, find.byKey(ValueKey(key)));
+      final original = find.byKey(const ValueKey('shop-original'));
+      final cap = find.byKey(const ValueKey('shop-cap'));
+      expect(tester.getTopLeft(original).dy, tester.getTopLeft(cap).dy);
+      expect(
+        tester.getTopLeft(original).dx,
+        lessThan(tester.getTopLeft(cap).dx),
+      );
+      expect(ToothRewards.read().hat, Headwear.original);
+      await press('shop-cap');
+      await press('shop-confirm');
+      expect(ToothRewards.read().hat, Headwear.cap);
+      await press('shop-original');
+      await press('shop-confirm');
+      expect(ToothRewards.read().hat, Headwear.original);
+      expect(ToothRewards.read().coins, 40);
+      await press('shop-crown');
+      expect(ToothRewards.read().coins, 40);
+      await press('shop-confirm');
+      expect(ToothRewards.read().hat, Headwear.crown);
+      await press('pet_themes');
+      await press('shop-lagoon');
+      await press('shop-confirm');
+      expect(ToothRewards.read().theme, SmileTheme.lagoon);
+      expect(ToothRewards.read().coins, 10);
+      await press('shop-original');
+      await press('shop-confirm');
+      expect(ToothRewards.read().theme, SmileTheme.original);
+      await press('pet_rewards');
+      await press('claim-welcome');
+      expect(ToothRewards.read().coins, 15);
+      expect(find.byKey(const ValueKey('claim-welcome')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+}

@@ -36,6 +36,7 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final user = widget.user;
     final look = ProfileLook.from(user?.gender);
+    final theme = ToothRewards.read().theme;
     final t = localization.t;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -48,7 +49,7 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: look.header,
+            colors: theme == SmileTheme.original ? look.header : theme.colors(look),
           ),
           borderRadius: const BorderRadius.vertical(
             bottom: Radius.circular(36),

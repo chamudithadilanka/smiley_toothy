@@ -5,6 +5,7 @@ import '../core/utils/app_utils.dart';
 import '../models/schedule_model.dart';
 import '../notifications/notifications.dart';
 import 'hive_service.dart';
+import 'tooth_rewards.dart';
 
 /// The virtual wash is independent of the real brushing record. Only the
 /// latest wash per session is needed, even across app restarts.
@@ -85,7 +86,10 @@ class ToothCare {
   static Future<bool> wash(ScheduleModel slot, {DateTime? at}) async {
     final now = at ?? DateTime.now();
     if (!eligible(slot, at: now)) return false;
-    await _settings.put(slot.title == 'Morning' ? _morning : _night, now);
+    await _settings.putAll({
+      (slot.title == 'Morning' ? _morning : _night): now,
+      ...ToothRewards.washCredit,
+    });
     return true;
   }
 }

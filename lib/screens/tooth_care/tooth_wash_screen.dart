@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../l10n/localization_service.dart';
 import '../../models/schedule_model.dart';
 import '../../service/tooth_care.dart';
+import '../../service/tooth_rewards.dart';
 import '../home_screen/widgets/animated_tooth.dart';
 import 'care_builder.dart';
 import 'enamel.dart';
@@ -345,6 +346,12 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
                           ),
                         ),
                         _board(side),
+                        if (_clean)
+                          Text(
+                            '+${ToothRewards.washCoins} ${context.tr('pet_coins')}  ·  +${ToothRewards.washCoins} XP',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          ),
                         Container(
                           constraints: const BoxConstraints(maxWidth: 460),
                           margin: const EdgeInsets.fromLTRB(16, 8, 16, 18),

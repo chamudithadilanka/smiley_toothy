@@ -131,6 +131,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
     try {
       await HivService.saveUser(
         UserModel(
+          playerId: widget.user.playerId,
           name: _first.text.trim(),
           lastName: _last.text.trim(),
           age: int.parse(_age.text),

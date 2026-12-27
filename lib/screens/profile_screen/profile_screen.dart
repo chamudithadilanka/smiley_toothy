@@ -1,4 +1,7 @@
 import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/color_theme/smile_palette.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
+import 'package:smiley_toothy/screens/shop/tooth_shop_screen.dart';
 import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -188,7 +191,11 @@ class _ProfileScreenState extends State<ProfileScreen>
               20,
               MediaQuery.viewInsetsOf(ctx).bottom + 24,
             ),
-            child: child,
+            child: PetStyle(
+              hat: ToothRewards.read().hat,
+              stage: ToothRewards.read().stage,
+              child: child,
+            ),
           ),
         ),
   );
@@ -197,7 +204,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   Widget build(BuildContext context) {
     final user = HivService.getUser();
     final t = localization.t;
+    final rewards = ToothRewards.read();
     final panels = [
+      if (user != null) ShopLink(look: ProfileLook.from(user.gender)),
       if (user != null) _Details(user: user, edit: () => _edit(user)),
       if (user != null) _Tracker(onPressed: _startBrush),
       if (user != null)
@@ -265,7 +274,11 @@ class _ProfileScreenState extends State<ProfileScreen>
         child: SingleChildScrollView(
           child: Column(
             children: [
-              _Header(user: user, onAvatar: _chooseAvatar),
+              PetStyle(
+                hat: rewards.hat,
+                stage: rewards.stage,
+                child: _Header(user: user, onAvatar: _chooseAvatar),
+              ),
               SafeArea(
                 top: false,
                 child: ConstrainedBox(
@@ -306,9 +319,10 @@ class _Reveal extends StatelessWidget {
       duration: const Duration(milliseconds: 700),
       child: child,
       builder: (context, value, child) {
+        final delay = math.min(index * 0.08, 0.4);
         final t = Interval(
-          index * 0.10,
-          0.60 + index * 0.10,
+          delay,
+          0.60 + delay,
           curve: Curves.easeOutCubic,
         ).transform(value);
         return Opacity(

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'player_store.dart';
 
 class DailyStreak {
   const DailyStreak({
@@ -23,14 +24,17 @@ class DailyStreak {
 }
 
 class DailyCheckInService {
-  static const _count = 'strikeCount';
-  static const _last = 'lastCheckInDate';
-  static const _points = 'totalRewards';
-  static const _recent = 'recentCheckInDays';
-  static const _award = 'lastCheckInReward';
+  static String get _count => playerKey('strikeCount');
+  static String get _last => playerKey('lastCheckInDate');
+  static String get _points => playerKey('totalRewards');
+  static String get _recent => playerKey('recentCheckInDays');
+  static String get _award => playerKey('lastCheckInReward');
+  static String get _best => playerKey('bestCheckIn');
+  static int get best =>
+      _number(_best) > _number(_count) ? _number(_best) : _number(_count);
   static Box get _settings => Hive.box('settingsBox');
   static Listenable get changes => _settings.listenable(
-    keys: const [_count, _last, _points, _recent, _award],
+    keys: [_count, _last, _points, _recent, _award, _best],
   );
 
   // Only the highest applicable reward is paid on a given day.
@@ -118,6 +122,7 @@ class DailyCheckInService {
     // Hive updates its in-memory values together before the first await.
     await _settings.putAll({
       _count: count,
+      _best: count > best ? count : best,
       _last: local.toIso8601String(),
       _points: previous.points + reward,
       _award: reward,
