@@ -79,6 +79,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() {
       _validationError = null;
       _draft = UserModel(
+        playerId: DateTime.now().microsecondsSinceEpoch.toString(),
         name: first,
         lastName: last,
         age: age,

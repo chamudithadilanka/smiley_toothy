@@ -1,6 +1,23 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../color_theme/profile_look.dart';
+import '../service/tooth_rewards.dart';
+
+part 'tooth_accessories.dart';
+
+class PetStyle extends InheritedWidget {
+  const PetStyle({
+    super.key,
+    required this.hat,
+    required this.stage,
+    required super.child,
+  });
+  final Headwear hat;
+  final Growth stage;
+  @override
+  bool updateShouldNotify(PetStyle oldWidget) =>
+      hat != oldWidget.hat || stage != oldWidget.stage;
+}
 
 /// The sprite and its accessory share one transform, including during taps.
 class ToothOutfit extends StatelessWidget {
@@ -45,7 +62,20 @@ class ToothOutfit extends StatelessWidget {
               ],
             )
             : artwork);
-    if (look == ProfileLook.classic) return face;
+    final style = context.dependOnInheritedWidgetOfExactType<PetStyle>();
+    // Registration previews keep their profile styling until a shop
+    // selection is available. Original always means no headwear.
+    final hat =
+        style?.hat ??
+        switch (look) {
+          ProfileLook.ocean => Headwear.cap,
+          ProfileLook.blossom => Headwear.bow,
+          ProfileLook.classic => Headwear.original,
+        };
+    final stage = style?.stage ?? Growth.seed;
+    if (hat == Headwear.original && stage == Growth.seed) {
+      return face;
+    }
     // Crown center, top and width in a 160 x 160 BoxFit.contain viewport.
     final (x, y, w) = switch (asset.split('/').last) {
       'happy.png' => (73.0, 37.0, 91.0),
@@ -57,7 +87,17 @@ class ToothOutfit extends StatelessWidget {
       'crash.png' => (76.0, 35.0, 87.0),
       _ => (80.0, 24.0, 105.0),
     };
-    final top = y - w * (look.pink ? .19 : .36);
+    final top =
+        y -
+        w *
+            switch (hat) {
+              Headwear.original => 0.0,
+              Headwear.cap => .36,
+              Headwear.bow => .19,
+              Headwear.wizard => .56,
+              Headwear.crown => .34,
+              _ => .25,
+            };
     final shift = math.max(0.0, 4 - top);
     final scale = 160 / (160 + shift);
     return Center(
@@ -68,17 +108,21 @@ class ToothOutfit extends StatelessWidget {
           child: Transform.scale(
             scale: scale,
             child: CustomPaint(
-              foregroundPainter: _Accessory(
-                look,
-                x,
-                y,
-                w,
-                leftBow: const {
-                  'happy.png',
-                  'lovly_tooth.png',
-                  'crash.png',
-                }.contains(asset.split('/').last),
-              ),
+              painter: stage == Growth.seed ? null : _Evolution(stage),
+              foregroundPainter:
+                  hat == Headwear.original
+                      ? null
+                      : _Accessory(
+                        hat,
+                        x,
+                        y,
+                        w,
+                        leftBow: const {
+                          'happy.png',
+                          'lovly_tooth.png',
+                          'crash.png',
+                        }.contains(asset.split('/').last),
+                      ),
               child: SizedBox.expand(child: face),
             ),
           ),
@@ -90,14 +134,14 @@ class ToothOutfit extends StatelessWidget {
 
 class _Accessory extends CustomPainter {
   const _Accessory(
-    this.look,
+    this.hat,
     this.x,
     this.y,
     this.width, {
     required this.leftBow,
   });
   final bool leftBow;
-  final ProfileLook look;
+  final Headwear hat;
   final double x, y, width;
 
   @override
@@ -106,14 +150,17 @@ class _Accessory extends CustomPainter {
     canvas.scale(size.width / 160);
     canvas.translate(x, y);
     canvas.scale(width / 100);
-    if (look.pink) {
+    if (hat == Headwear.bow) {
       canvas.translate(leftBow ? -28 : 29, 2);
       canvas.rotate(leftBow ? -.31 : .31);
       _bow(canvas);
-    } else {
+    } else if (hat == Headwear.cap) {
       canvas.translate(-5, 6);
       canvas.rotate(-.115);
       _cap(canvas);
+    } else {
+      canvas.rotate(-.09);
+      _special(canvas, hat);
     }
     canvas.restore();
   }
@@ -258,8 +305,8 @@ class _Accessory extends CustomPainter {
 
   @override
   bool shouldRepaint(_Accessory old) =>
+      hat != old.hat ||
       leftBow != old.leftBow ||
-      look != old.look ||
       x != old.x ||
       y != old.y ||
       width != old.width;

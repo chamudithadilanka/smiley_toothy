@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/color_theme/smile_palette.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
@@ -158,8 +160,10 @@ class _CalenderScreenState extends State<CalenderScreen> {
   );
 
   Widget _calendar(BuildContext context, ProfileLook look) {
-    final accent = look.calendarAccent;
-    final tint = look.pink ? look.highlight : kMainBackgroundBlueNormal;
+    final theme = ToothRewards.read().theme;
+    final custom = theme != SmileTheme.original;
+    final accent = custom ? theme.accent(look) : look.calendarAccent;
+    final tint = custom ? theme.colors(look)[1] : look.pink ? look.highlight : kMainBackgroundBlueNormal;
     final mq = MediaQuery.of(context);
     final sw = mq.size.width;
     final sh = mq.size.height;
@@ -301,7 +305,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                             final date = _allDays[index];
                             final selected = _isSelected(date);
                             final dayInk =
-                                look.pink && !selected
+                                custom && !selected ? accent : look.pink && !selected
                                     ? const Color(0xff8b245c)
                                     : Colors.white;
                             final today = _isToday(date);
@@ -348,7 +352,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                                             color:
                                                 selected
                                                     ? accent
-                                                    : look.pink
+                                                    : custom ? tint.withValues(alpha: .14) : look.pink
                                                     ? const Color(0xffffe6f2)
                                                     : tint.withValues(
                                                       alpha: 0.4,
@@ -453,7 +457,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
                     topLeft: Radius.circular(40),
                     topRight: Radius.circular(40),
                   ),
-                  gradient: look.calendarGradient(),
+                  gradient: theme.calendar(look),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

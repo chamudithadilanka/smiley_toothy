@@ -1,4 +1,6 @@
 import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/color_theme/smile_palette.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/nav_item.dart';
 
@@ -7,6 +9,7 @@ const tabTransitionCurve = Curves.easeInOut;
 
 class CustomBottomNavBar extends StatelessWidget {
   final ProfileLook look;
+  final SmileTheme theme;
   final int selectedIndex;
   final ValueChanged<int> onItemTapped;
 
@@ -15,6 +18,7 @@ class CustomBottomNavBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onItemTapped,
     this.look = ProfileLook.classic,
+    this.theme = SmileTheme.original,
   });
 
   @override
@@ -27,10 +31,12 @@ class CustomBottomNavBar extends StatelessWidget {
     final calIconSize = floatingBtnSize * (selectedIndex == 1 ? 0.48 : 0.42);
     final height = navBarHeight + overlapAmount + mq.padding.bottom;
     final backdrop = switch (selectedIndex) {
-      0 => look.background.last,
+      0 => theme.colors(look).last,
       2 => look.paper,
-      _ => look.calendarBase,
+      _ => theme.base(look),
     };
+    final primary = theme.accent(look);
+    final highlight = theme == SmileTheme.original ? look.highlight : theme.colors(look)[1];
     final duration =
         MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
@@ -83,7 +89,7 @@ class CustomBottomNavBar extends StatelessWidget {
                       index: 0,
                       selectedIndex: selectedIndex,
                       onTap: onItemTapped,
-                      primaryColor: look.primary,
+                      primaryColor: primary,
                     ),
                     // ✅ Gap scales with floating button size
                     SizedBox(width: floatingBtnSize + 12),
@@ -92,7 +98,7 @@ class CustomBottomNavBar extends StatelessWidget {
                       index: 2,
                       selectedIndex: selectedIndex,
                       onTap: onItemTapped,
-                      primaryColor: look.primary,
+                      primaryColor: primary,
                     ),
                   ],
                 ),
@@ -114,14 +120,14 @@ class CustomBottomNavBar extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
-                        colors: [look.highlight, look.primary],
+                        colors: [highlight, primary],
                         center: Alignment.topLeft,
                         radius: 1.4,
                       ),
                       border: Border.all(color: Colors.white, width: 3),
                       boxShadow: [
                         BoxShadow(
-                          color: look.primary.withValues(alpha: .25),
+                          color: primary.withValues(alpha: .25),
                           blurRadius: 14,
                           offset: const Offset(0, 5),
                         ),

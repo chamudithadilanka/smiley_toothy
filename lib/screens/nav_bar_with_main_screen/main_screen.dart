@@ -1,4 +1,5 @@
 import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/utils/app_utils.dart';
@@ -241,6 +242,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
         listenable: _profileChanges,
         builder:
             (_, _) => CustomBottomNavBar(
+              theme: ToothRewards.read().theme,
               selectedIndex: _selectedIndex,
               onItemTapped: _onItemTapped,
               look: ProfileLook.from(HivService.getUser()?.gender),

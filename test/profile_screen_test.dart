@@ -12,6 +12,8 @@ import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/screens/calender_screen/calender_screen.dart';
 import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/home_screen.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/tooth_shop_icon.dart';
+import 'package:smiley_toothy/screens/shop/tooth_shop_screen.dart';
 import 'package:smiley_toothy/screens/notification_screen/notification_screen.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/custom_bottum_nav_bar.dart';
@@ -218,7 +220,20 @@ void main() {
         ),
       );
       await tap(tester, find.text('Open profile'));
-      expect(find.image(AssetImage(avatarAssetForIndex(0))), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ToothOutfit),
+          matching: find.image(AssetImage(avatarAssetForIndex(0))),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('open-shop')),
+          matching: find.byType(ToothShopIcon),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Start tracking'), findsOneWidget);
       await tap(tester, find.byType(BackButton));
       expect(find.text('Open profile'), findsOneWidget);
@@ -318,6 +333,32 @@ void main() {
       }
     },
   );
+
+  testWidgets('Home has a single shop card beside Daily Streak', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await settings.putAll({
+      'lastCheckInDate': DateTime.now().toIso8601String(),
+      'totalRewards': 40,
+    });
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 700));
+    final shop = find.byKey(const ValueKey('open-shop'));
+    expect(shop, findsOneWidget);
+    expect(find.descendant(of: shop, matching: find.byType(ToothShopIcon)), findsOneWidget);
+    expect(find.text(localization.t('chat_tooth')), findsNothing);
+    final title = find.text(localization.t('pet_shop'));
+    final streak = find.text(localization.t('daily_strike'));
+    expect(tester.getCenter(title).dx, greaterThan(tester.getCenter(streak).dx));
+    expect(tester.getCenter(title).dy, closeTo(tester.getCenter(streak).dy, 3));
+    expect(find.descendant(of: shop, matching: find.text('40')), findsOneWidget);
+    await tap(tester, shop);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(ToothShopScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'home bell uses the saved profile for the inbox and confirmation',
