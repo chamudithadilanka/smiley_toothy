@@ -7,9 +7,16 @@ import '../models/schedule_model.dart';
 import 'hive_service.dart';
 
 class RoutineDay {
-  const RoutineDay(this.date, this.morning, this.night, this.seconds);
+  const RoutineDay(
+    this.date,
+    this.morning,
+    this.night,
+    this.seconds, {
+    this.flossed = false,
+  });
   final DateTime date;
   final bool morning, night;
+  final bool flossed;
   final int seconds;
   int get sessions => (morning ? 1 : 0) + (night ? 1 : 0);
 }
@@ -20,6 +27,10 @@ class BrushingReport {
   int get sessions => days.fold(0, (total, day) => total + day.sessions);
   int get seconds => days.fold(0, (total, day) => total + day.seconds);
   int get activeDays => days.where((day) => day.sessions > 0).length;
+
+  /// Older activity logs may include flossing, independent of brushing.
+  int get flossDays => days.where((day) => day.flossed).length;
+
   int get consistency =>
       days.isEmpty ? 0 : (100 * activeDays / days.length).round();
   int get mornings => days.where((day) => day.morning).length;
@@ -82,6 +93,7 @@ class DentalHealthService {
           done.contains('Morning') || (record?.morningBrushed ?? false),
           done.contains('Night') || (record?.nightBrushed ?? false),
           record?.brushingDuration ?? 0,
+          flossed: record?.flossed ?? false,
         );
       }),
     );

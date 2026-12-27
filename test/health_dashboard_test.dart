@@ -79,6 +79,19 @@ void main() {
     },
   );
 
+  test('flossDays reads only in-range records without adding brushes', () async {
+    final end = DateTime(2026, 1, 7);
+    expect(DentalHealthService.report(now: end).flossDays, 0);
+    for (final key in ['2025-12-31', '2026-01-01', '2026-01-07']) {
+      await records.put(key, DentalHealthRecord(dateKey: key, flossed: true));
+    }
+    await session('2026-01-07');
+    final week = DentalHealthService.report(now: end);
+    expect(week.flossDays, 2);
+    expect(week.sessions, 1);
+    expect(week.consistency, 14);
+  });
+
   final future = DateTime.now().add(const Duration(days: 4));
   test(
     'visits preserve existing appointments and cancel old alerts on changes',

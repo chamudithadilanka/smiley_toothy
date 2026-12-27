@@ -129,8 +129,9 @@ void _star(Canvas c, Offset center, double r, Color color) {
 }
 
 class _Evolution extends CustomPainter {
-  const _Evolution(this.stage);
+  const _Evolution(this.stage, {required this.showStars});
   final Growth stage;
+  final bool showStars;
   @override
   void paint(Canvas c, Size size) {
     c.save();
@@ -182,10 +183,12 @@ class _Evolution extends CustomPainter {
             ..color = Colors.white,
         );
       }
-      _star(c, Offset(16, flip ? 49 : 42), 9, const Color(0xffffd14b));
-      _star(c, Offset(27, flip ? 32 : 124), 5, Colors.white);
-      if (radiant) {
-        _star(c, const Offset(132, 117), 10, const Color(0xffffe344));
+      if (showStars) {
+        _star(c, Offset(16, flip ? 49 : 42), 9, const Color(0xffffd14b));
+        _star(c, Offset(27, flip ? 32 : 124), 5, Colors.white);
+        if (radiant) {
+          _star(c, const Offset(132, 117), 10, const Color(0xffffe344));
+        }
       }
       c.restore();
     }
@@ -193,5 +196,6 @@ class _Evolution extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Evolution oldDelegate) => oldDelegate.stage != stage;
+  bool shouldRepaint(_Evolution oldDelegate) =>
+      oldDelegate.stage != stage || oldDelegate.showStars != showStars;
 }
