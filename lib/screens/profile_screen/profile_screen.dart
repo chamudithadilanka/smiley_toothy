@@ -216,23 +216,23 @@ class _ProfileScreenState extends State<ProfileScreen>
                 () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => HealthDashboardScreen(look: ProfileLook.from(user.gender)),
+                    builder: (_) => MyProgressScreen(look: ProfileLook.from(user.gender)),
                   ),
                 ),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  const _Badge(Icons.monitor_heart_rounded, _teal),
+                  const _Badge(Icons.insights_rounded, _teal),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _Heading(t('dental_health_score')),
+                        _Heading(t('my_progress')),
                         const SizedBox(height: 4),
                         Text(
-                          t('ai_health_analysis'),
+                          t('progress_intro'),
                           style: const TextStyle(fontSize: 12, color: _muted),
                         ),
                       ],

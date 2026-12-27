@@ -18,24 +18,13 @@ class DentalHealthRecord extends HiveObject {
   @HiveField(4)
   late bool flossed;
 
-  @HiveField(5)
-  late double healthScore; // 0.0 - 100.0
-
-  @HiveField(6)
-  late String riskLevel; // 'low', 'medium', 'high'
-
-  @HiveField(7)
-  late List<String> recommendations;
-
+  // Fields 5–7 are retired. Never reuse their Hive IDs.
   DentalHealthRecord({
     required this.dateKey,
     this.morningBrushed = false,
     this.nightBrushed = false,
     this.brushingDuration = 0,
     this.flossed = false,
-    this.healthScore = 50.0,
-    this.riskLevel = 'medium',
-    this.recommendations = const [],
   });
 }
 

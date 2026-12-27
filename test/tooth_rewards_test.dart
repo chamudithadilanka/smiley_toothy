@@ -5,6 +5,8 @@ import 'package:smiley_toothy/screens/shop/tooth_shop_screen.dart';
 import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:smiley_toothy/service/daily_checkin_service.dart';
 import 'package:smiley_toothy/service/tooth_care.dart';
+import 'package:smiley_toothy/service/dental_health_service.dart';
+import 'package:smiley_toothy/models/dental_health_model.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +30,11 @@ void main() {
   setUpAll(() async {
     Hive.registerAdapter(UserModelAdapter());
     Hive.registerAdapter(ScheduleModelAdapter());
+    Hive.registerAdapter(DentalHealthRecordAdapter());
+    await Hive.openBox<DentalHealthRecord>(
+      'dentalHealthBox',
+      bytes: Uint8List(0),
+    );
     await Hive.openBox<UserModel>('userBox', bytes: Uint8List(0));
     await Hive.openBox<ScheduleModel>('scheduleBox', bytes: Uint8List(0));
     settings = await Hive.openBox('settingsBox', bytes: Uint8List(0));
@@ -46,6 +53,36 @@ void main() {
     gender: 'Female',
     age: 20,
     playerId: id,
+  );
+
+  test(
+    'upgraded profile keeps activity and a new profile starts empty',
+    () async {
+      final date = DateTime(2026, 1, 1, 8);
+      await settings.put('legacyRoutineOwner', 'first');
+      await HivService.saveUser(profile('first'));
+      final slot = HivService.getSchedulesForDate('2026-01-01').first;
+      slot.isCompleted = true;
+      await slot.save();
+      await DentalHealthService.recordBrushing(
+        isMorning: true,
+        durationSeconds: 82,
+        dateKey: slot.dateKey,
+      );
+      expect(await ToothCare.wash(slot, at: date), isTrue);
+      await HivService.logout();
+      await HivService.saveUser(profile('second'));
+      expect(DentalHealthService.report(now: date).sessions, 0);
+      expect(DentalHealthService.report(now: date).seconds, 0);
+      expect(ToothCare.washedOn(date), isFalse);
+      expect(
+        HivService.getSchedulesForDate(slot.dateKey).first.isCompleted,
+        isFalse,
+      );
+      await HivService.saveUser(profile('first'));
+      expect(DentalHealthService.report(now: date).seconds, 82);
+      expect(ToothCare.washedOn(date), isTrue);
+    },
   );
 
   test('check-in, wash and claims are unique even for repeated taps', () async {

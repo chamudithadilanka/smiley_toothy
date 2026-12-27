@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/localization_service.dart';
 import '../../service/dental_health_service.dart';
-import '../calender_screen/schedule_details_screen.dart';
+import '../../service/tooth_care.dart';
+import '../../service/tooth_rewards.dart';
+import '../../color_theme/smile_palette.dart';
 
 const ink = Color(0xFF102956);
 const muted = Color(0xFF526785);
@@ -88,7 +90,11 @@ class _HealthPageState extends State<HealthPage> with WidgetsBindingObserver {
     _timer?.cancel();
     _changes?.removeListener(_changed);
     if (widget.trackRoutine) {
-      _changes = DentalHealthService.changes..addListener(_changed);
+      _changes = Listenable.merge([
+        DentalHealthService.changes,
+        ToothCare.changes,
+        ToothRewards.changes,
+      ])..addListener(_changed);
     }
     if (widget.trackRoutine || widget.refreshMinutes) {
       final now = DateTime.now();
@@ -125,10 +131,15 @@ class _HealthPageState extends State<HealthPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final children = widget.content(context);
+    final theme = ToothRewards.read().theme;
+    final header =
+        theme == SmileTheme.original
+            ? widget.look.header
+            : theme.colors(widget.look);
     return Scaffold(
       backgroundColor: widget.look.paper,
       appBar: AppBar(
-        backgroundColor: widget.look.header.first,
+        backgroundColor: header.first,
         foregroundColor: Colors.white,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         scrolledUnderElevation: 0,
@@ -166,7 +177,7 @@ class _HealthPageState extends State<HealthPage> with WidgetsBindingObserver {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: widget.look.header,
+                      colors: header,
                     ),
                     borderRadius: const BorderRadius.vertical(
                       bottom: Radius.circular(38),
@@ -285,79 +296,4 @@ class HealthRow extends StatelessWidget {
       ),
     ),
   );
-}
-
-class RoutineRows extends StatelessWidget {
-  const RoutineRows(this.day, this.plan, {super.key});
-  final RoutineDay day;
-  final CarePlan plan;
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (final morning in [true, false]) _brush(context, morning),
-      if (plan.includesFloss)
-        _task(context, 'flossing', day.flossed, DentalHealthService.setFloss),
-      if (plan.includesTongue)
-        _task(
-          context,
-          'tongue_clean',
-          day.tongue,
-          DentalHealthService.setTongue,
-        ),
-    ],
-  );
-
-  Widget _brush(BuildContext context, bool morning) {
-    final done = morning ? day.morning : day.night;
-    final slot = DentalHealthService.slot(day.date, morning);
-    return HealthRow(
-      morning ? Icons.wb_sunny_rounded : Icons.nightlight_round,
-      morning ? amber : purple,
-      context.tr(morning ? 'morning_routine' : 'night_routine'),
-      subtitle:
-          done
-              ? context.tr('done')
-              : slot == null
-              ? context.tr('open_routine')
-              : localization.time(slot.time),
-      end: done ? const Icon(Icons.check_circle_rounded, color: mint) : null,
-      onTap:
-          done
-              ? null
-              : () {
-                final current =
-                    slot ??
-                    DentalHealthService.slot(day.date, morning, create: true)!;
-                openHealthPage(
-                  context,
-                  ScheduleDetailsScreen(schedule: current),
-                );
-              },
-    );
-  }
-
-  Widget _task(
-    BuildContext context,
-    String key,
-    bool done,
-    Future<void> Function(DateTime, bool) save,
-  ) {
-    Future<void> toggle() async {
-      try {
-        await save(day.date, !done);
-      } catch (_) {
-        if (context.mounted) message(context, 'health_save_error');
-      }
-    }
-
-    return HealthRow(
-      key == 'flossing'
-          ? Icons.gesture_rounded
-          : Icons.cleaning_services_rounded,
-      mint,
-      context.tr(key),
-      onTap: toggle,
-      end: Checkbox(value: done, activeColor: mint, onChanged: (_) => toggle()),
-    );
-  }
 }

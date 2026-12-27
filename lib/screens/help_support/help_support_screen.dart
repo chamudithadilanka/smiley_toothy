@@ -183,11 +183,27 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
 
                   AnimateOnOpen(
                     delay: const Duration(milliseconds: 650),
-                    child: _SupportCard(
-                      icon: Icons.privacy_tip_rounded,
-                      title: localization.t('privacy'),
-                      subtitle: localization.t('view_privacy'),
-                      sw: sw,
+                    child: InkWell(
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          scrollable: true,
+                          title: Text(ctx.tr('privacy')),
+                          content: Text(ctx.tr('routine_privacy')),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: Text(MaterialLocalizations.of(ctx).closeButtonLabel),
+                            ),
+                          ],
+                        ),
+                      ),
+                      child: _SupportCard(
+                        icon: Icons.privacy_tip_rounded,
+                        title: localization.t('privacy'),
+                        subtitle: localization.t('view_privacy'),
+                        sw: sw,
+                      ),
                     ),
                   ),
 

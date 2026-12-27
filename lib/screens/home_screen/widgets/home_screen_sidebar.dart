@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/screens/ai_agent/tooth_chat_screen.dart';
+import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
 import 'package:smiley_toothy/screens/brush_history_screen/brush_history_screen.dart';
 import 'package:smiley_toothy/screens/calender_screen/calender_screen.dart';
 import 'package:smiley_toothy/screens/help_support/help_support_screen.dart';
@@ -145,9 +146,15 @@ class _HomeScreenSidebarState extends State<HomeScreenSidebar>
                       sw: sw,
                     ),
                     _SidebarMenuItem(
-                      icon: Icons.bolt_rounded,
-                      label: localization.t('chat_with_tooth'),
-                      onTap: () => _navigateTo(const ToothChatScreen()),
+                      icon: Icons.insights_rounded,
+                      label: localization.t('my_progress'),
+                      onTap: () => _navigateTo(MyProgressScreen(look: widget.look)),
+                      sw: sw,
+                    ),
+                    _SidebarMenuItem(
+                      icon: Icons.emoji_emotions_rounded,
+                      label: localization.t('fun_friend'),
+                      onTap: () => _navigateTo(FunToothFriendScreen(look: widget.look)),
                       sw: sw,
                     ),
                     _SidebarMenuItem(

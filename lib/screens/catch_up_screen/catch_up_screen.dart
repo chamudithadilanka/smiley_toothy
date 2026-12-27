@@ -74,7 +74,7 @@ class _CatchUpScreenState extends State<CatchUpScreen>
       if (target.isInBox) {
         await target.save();
       } else {
-        await HivService.scheduleBox.add(target);
+        await HivService.saveSchedule(target);
       }
     } catch (_) {
       target.isCompleted = wasDone;
@@ -170,7 +170,7 @@ class _CatchUpScreenState extends State<CatchUpScreen>
       if (target.isInBox) {
         await target.save();
       } else {
-        await HivService.scheduleBox.add(target);
+        await HivService.saveSchedule(target);
       }
       await Notifications.scheduleDailyReminders();
     } catch (_) {

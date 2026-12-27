@@ -189,8 +189,8 @@ void main() {
     tester,
   ) async {
     await openProfile(tester);
-    await tap(tester, find.text('Dental Health Score'));
-    expect(find.byType(HealthDashboardScreen), findsOneWidget);
+    await tap(tester, find.text('My Progress'));
+    expect(find.byType(MyProgressScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

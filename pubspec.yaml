@@ -1,5 +1,5 @@
 name: smiley_toothy
-description: "Smiley Toothy - Dental health app with daily streaks and teeth cleaning games"
+description: "Smiley Toothy - Brushing timer, daily challenges and a playful tooth companion"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -37,20 +37,17 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   flutter_bloc: ^9.1.1
-  image_picker: ^1.2.1
   intl: ^0.20.2
   table_calendar: ^3.2.0
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   path_provider: ^2.1.5
   hive_generator: ^2.0.1
-  http: ^1.6.0
   flutter_local_notifications: ^18.0.0
   timezone: ^0.10.1
   flutter_timezone: ^5.1.0
   just_audio: ^0.9.36
   flutter_tts: ^4.0.0
-  speech_to_text: ^7.4.0
   google_fonts: ^6.2.1
 
 dev_dependencies:

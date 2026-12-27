@@ -1,3 +1,4 @@
+import '../../color_theme/profile_look.dart';
 import 'package:flutter/material.dart';
 import '../../l10n/localization_service.dart';
 import '../../service/dental_health_service.dart';
@@ -22,8 +23,6 @@ void showDay(BuildContext context, RoutineDay day) {
                 for (final (key, icon, done) in [
                   ('morning_routine', Icons.wb_sunny_rounded, day.morning),
                   ('night_routine', Icons.nightlight_round, day.night),
-                  ('flossing', Icons.gesture_rounded, day.flossed),
-                  ('tongue_clean', Icons.cleaning_services_rounded, day.tongue),
                 ])
                   HealthRow(
                     icon,
@@ -51,226 +50,189 @@ void showDay(BuildContext context, RoutineDay day) {
   );
 }
 
-class ProgressReportsScreen extends StatefulWidget {
-  const ProgressReportsScreen({super.key});
+class WeeklyActivityScreen extends StatefulWidget {
+  const WeeklyActivityScreen({super.key, this.look = ProfileLook.classic});
+  final ProfileLook look;
   @override
-  State<ProgressReportsScreen> createState() => _ProgressReportsScreenState();
+  State<WeeklyActivityScreen> createState() => _WeeklyActivityScreenState();
 }
 
-class _ProgressReportsScreenState extends State<ProgressReportsScreen> {
-  int period = 7;
-
+class _WeeklyActivityScreenState extends State<WeeklyActivityScreen> {
+  int offset = 0;
   @override
   Widget build(BuildContext context) => HealthPage(
-    title: 'progress_reports',
+    title: 'weekly_summary',
     trackRoutine: true,
+    look: widget.look,
     content: (context) {
-      final report = DentalHealthService.report(days: period);
-      final run = report.bestRun;
+      final now = DateTime.now();
+      final end = DateTime(now.year, now.month, now.day - offset * 7);
+      final report = DentalHealthService.report(now: end);
+      final start = report.days.first.date;
       return [
         Panel(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<int>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  selectedBackgroundColor: blue,
-                  selectedForegroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFFDDE6FA)),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                ),
-                segments: [
-                  for (final n in [7, 30, 90])
-                    ButtonSegment(
-                      value: n,
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          context.tr('period_days').replaceAll('{n}', '$n'),
-                        ),
-                      ),
-                    ),
-                ],
-                selected: {period},
-                onSelectionChanged: (v) => setState(() => period = v.first),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '${shortDate(report.days.first.date)} – ${shortDate(report.days.last.date)}',
-                style: detail,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _stat(context, 'total_brushes', '${report.sessions}', blue),
-                  _stat(context, 'active_days', '${report.activeDays}', mint),
-                  _stat(context, 'best_run', '$run', purple),
+                  IconButton(
+                    tooltip: context.tr('previous_week'),
+                    onPressed: () => setState(() => offset++),
+                    icon: const Icon(Icons.chevron_left_rounded),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${localization.date(start, 'd MMM')} – ${localization.date(end, 'd MMM y')}',
+                      textAlign: TextAlign.center,
+                      style: tileTitle,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: context.tr('next_week'),
+                    onPressed:
+                        offset == 0 ? null : () => setState(() => offset--),
+                    icon: const Icon(Icons.chevron_right_rounded),
+                  ),
                 ],
               ),
-              const Divider(height: 28),
-              Text(
-                "${context.tr('timed_brushing')}   ${report.seconds == 0 ? '—' : _elapsed(report.seconds)}",
-                style: tileTitle,
-              ),
-              for (final (label, count, color) in [
-                ('morning_routine', report.mornings, blue),
-                ('night_routine', report.nights, purple),
-                ('flossing', report.flossDays, mint),
-                if (report.tongueDays > 0 ||
-                    DentalHealthService.plan.includesTongue)
-                  ('tongue_clean', report.tongueDays, amber),
-              ]) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(child: Text(context.tr(label), style: detail)),
-                    Text(
-                      '$count / $period',
-                      style: tileTitle.copyWith(color: color, fontSize: 13),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: count / period),
-                  duration: motion(context),
-                  builder:
-                      (_, value, _) => LinearProgressIndicator(
-                        value: value,
-                        color: color,
-                        minHeight: 7,
-                        backgroundColor: const Color(0xFFEAF1FF),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                ),
-              ],
-              if (report.mornings != report.nights) ...[
-                const SizedBox(height: 14),
-                Text(
-                  context.tr(
-                    report.mornings < report.nights
-                        ? 'review_morning'
-                        : 'review_night',
-                  ),
-                  style: detail,
-                ),
-              ],
-            ],
-          ),
-        ),
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(context.tr('brushing_activity'), style: heading),
               const SizedBox(height: 6),
+              WeekStrip(report),
+              const SizedBox(height: 10),
               Text(
                 context.tr(report.sessions == 0 ? 'no_brushes' : 'tap_date'),
                 style: detail,
+                textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 14),
-              for (var row = 0; row < period; row += 7)
-                Row(
-                  children: [
-                    for (var i = row; i < row + 7; i++)
-                      Expanded(
-                        child:
-                            i >= period
-                                ? const SizedBox.shrink()
-                                : _date(context, report.days[i]),
-                      ),
-                  ],
+              if (offset != 0)
+                TextButton(
+                  onPressed: () => setState(() => offset = 0),
+                  child: Text(context.tr('latest_week')),
                 ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  for (var n = 0; n <= 2; n++)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircleAvatar(radius: 6, backgroundColor: _colors[n]),
-                        const SizedBox(width: 4),
-                        Text('$n', style: detail),
-                      ],
-                    ),
-                  Text(context.tr('sessions_label'), style: detail),
-                ],
-              ),
             ],
           ),
         ),
-        Text(context.tr('achievements'), style: heading),
         Panel(
           inset: 0,
           child: Column(
             children: [
-              for (final (key, n) in const [
-                ('first_brush', 1),
-                ('three_day_streak', 3),
-                ('week_warrior', 7),
-              ])
-                HealthRow(
-                  Icons.emoji_events_rounded,
-                  run >= n ? amber : muted,
-                  context.tr(key),
-                  subtitle: context.tr('${key}_desc'),
-                  end: Icon(
-                    run >= n
-                        ? Icons.check_circle_rounded
-                        : Icons.lock_outline_rounded,
-                    color: run >= n ? mint : muted,
-                  ),
+              for (final (label, value, icon, color) in [
+                (
+                  'total_brushes',
+                  '${report.sessions}',
+                  Icons.auto_awesome_rounded,
+                  blue,
                 ),
+                (
+                  'active_days',
+                  '${report.activeDays} / 7',
+                  Icons.calendar_today_rounded,
+                  mint,
+                ),
+                (
+                  'best_run',
+                  localization.format('period_days', {'n': report.bestRun}),
+                  Icons.local_fire_department_rounded,
+                  amber,
+                ),
+                (
+                  'timed_brushing',
+                  report.seconds == 0
+                      ? context.tr('not_logged')
+                      : _elapsed(report.seconds),
+                  Icons.timer_rounded,
+                  purple,
+                ),
+              ])
+                HealthRow(icon, color, context.tr(label), subtitle: value),
+            ],
+          ),
+        ),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (label, count, color) in [
+                ('morning_routine', report.mornings, blue),
+                ('night_routine', report.nights, purple),
+              ]) ...[
+                Row(
+                  children: [
+                    Expanded(child: Text(context.tr(label), style: tileTitle)),
+                    Text('$count / 7', style: detail),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                LinearProgressIndicator(
+                  value: count / 7,
+                  color: color,
+                  minHeight: 8,
+                  borderRadius: BorderRadius.circular(9),
+                  backgroundColor: color.withValues(alpha: .12),
+                ),
+                const SizedBox(height: 12),
+              ],
+              Text(context.tr('timer_note'), style: detail),
             ],
           ),
         ),
       ];
     },
   );
+}
 
-  Widget _stat(BuildContext context, String key, String value, Color color) =>
-      Expanded(
-        child: Column(
-          children: [
-            Text(value, style: heading.copyWith(fontSize: 25, color: color)),
-            Text(context.tr(key), style: detail, textAlign: TextAlign.center),
-          ],
-        ),
-      );
-
-  static const _colors = [Color(0xFFEDF2FC), blue, mint];
-  Widget _date(BuildContext context, RoutineDay day) => Padding(
-    padding: const EdgeInsets.all(2),
-    child: Material(
-      color: _colors[day.sessions],
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: () => showDay(context, day),
-        borderRadius: BorderRadius.circular(10),
-        child: SizedBox(
-          height: 44,
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '${day.date.day}/${day.date.month}',
-                semanticsLabel:
-                    '${shortDate(day.date)}, ${day.sessions} ${context.tr('sessions_label')}',
-                style: TextStyle(
-                  color: day.sessions == 0 ? muted : Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+class WeekStrip extends StatelessWidget {
+  const WeekStrip(this.report, {super.key});
+  final BrushingReport report;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final day in report.days)
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Material(
+              color: const [Color(0xffedf2fc), blue, mint][day.sessions],
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                onTap: () => showDay(context, day),
+                borderRadius: BorderRadius.circular(12),
+                child: Semantics(
+                  label:
+                      '${shortDate(day.date)}, ${day.sessions} ${context.tr("sessions_label")}',
+                  excludeSemantics: true,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 2,
+                    ),
+                    child: Column(
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${day.date.day}/${day.date.month}',
+                            style: TextStyle(
+                              color: day.sessions == 0 ? muted : Colors.white,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${day.sessions}',
+                          style: TextStyle(
+                            color: day.sessions == 0 ? muted : Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    ),
+    ],
   );
 }

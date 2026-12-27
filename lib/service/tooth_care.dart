@@ -16,14 +16,20 @@ class ToothCare {
   final ScheduleModel? pending;
   final bool bothDone;
 
-  static const _morning = 'toothWashMorning';
-  static const _night = 'toothWashNight';
+  static String get _morning => HivService.activityKey('toothWashMorning');
+  static String get _night => HivService.activityKey('toothWashNight');
   static Box get _settings => Hive.box('settingsBox');
 
   static Listenable get changes => Listenable.merge([
     HivService.scheduleBox.listenable(),
     _settings.listenable(keys: [_morning, _night]),
   ]);
+
+  static bool washedOn(DateTime date) => [_morning, _night].any((key) {
+    final at = _settings.get(key);
+    return at is DateTime &&
+        AppUtils.dateKey(at.toLocal()) == AppUtils.dateKey(date);
+  });
 
   static ToothCare today({DateTime? at}) {
     final now = at ?? DateTime.now();
