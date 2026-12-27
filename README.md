@@ -1,3 +1,3 @@
 # Smiley Toothy
 
-Game with brush app
+Game with brush apps
