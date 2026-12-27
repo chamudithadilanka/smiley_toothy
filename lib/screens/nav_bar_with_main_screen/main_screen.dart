@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/utils/app_utils.dart';
 import '../../notifications/notifications.dart';
+import '../notification_screen/foreground_reminder.dart';
 import '../notification_screen/missed_reminder_dialog.dart';
 import '../../notifications/reminder_action.dart';
 import '../../notifications/reminder_navigation.dart';
@@ -68,6 +69,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
   @override
   void dispose() {
     _clock?.cancel();
+    _banner.hide();
     _lifecycle.dispose();
     ReminderAction.pending.removeListener(_onNotification);
     _transition.dispose();
@@ -102,6 +104,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
   }
 
   Timer? _clock;
+  final _banner = ForegroundReminder();
   late final AppLifecycleListener _lifecycle;
   bool _checking = false;
   bool _popupOpen = false;
@@ -113,6 +116,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
     ReminderAction.pending.addListener(_onNotification);
     _lifecycle = AppLifecycleListener(
       onResume: _scheduleCheck,
+      onInactive: _banner.hide,
       onPause: () => _clock?.cancel(),
     );
     _scheduleCheck();
@@ -127,6 +131,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
 
   void _onNotification() {
     if (ReminderAction.pending.value == null) return;
+    _banner.hide();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_popupOpen) {
@@ -180,13 +185,22 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
       }
       await Notifications.syncPastNotifications();
       if (!mounted ||
-          ModalRoute.of(context)?.isCurrent != true ||
           WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
           ReminderAction.pending.value != null) {
         return;
       }
-      final reminder = BrushReminder.missedToday(now);
+      final reminder = BrushReminder.dueToday(now);
       if (reminder == null) return;
+      if (!reminder.missedAt(now)) {
+        _banner.check(
+          context,
+          reminder,
+          now,
+          ProfileLook.from(HivService.getUser()?.gender),
+        );
+        return;
+      }
+      if (ModalRoute.of(context)?.isCurrent != true) return;
       _popupOpen = true;
       final response = showMissedReminder(context, reminder);
       unawaited(

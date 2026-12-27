@@ -5,6 +5,7 @@ import 'dart:async';
 import 'animated_tooth.dart';
 import 'package:flutter/material.dart';
 import '../../tooth_care/care_builder.dart';
+import '../../tooth_care/bedtime_scene.dart';
 import '../../tooth_care/tooth_wash_screen.dart';
 import '../../../service/tooth_care.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
@@ -242,6 +243,17 @@ class _BreathingToothState extends State<BreathingTooth>
   Widget _companion(ToothCare care) {
     final status = care.mood;
     final pending = care.pending;
+    final playable = pending ?? care.friendSlot;
+    if (care.asleep && playable != null) {
+      return SizedBox.square(
+        dimension: 260,
+        child: BedtimeScene(
+          asleep: true,
+          label: localization.t('care_dream'),
+          onToggle: () => openToothWash(context, playable, play: true),
+        ),
+      );
+    }
     final config = _getMoodConfig(status);
     final message =
         pending != null
@@ -307,7 +319,7 @@ class _BreathingToothState extends State<BreathingTooth>
               ),
             ),
 
-          if (pending != null)
+          if (playable != null)
             Positioned(
               bottom: 0,
               left: 12,
@@ -319,10 +331,24 @@ class _BreathingToothState extends State<BreathingTooth>
                     foregroundColor: Colors.white,
                     elevation: 4,
                   ),
-                  onPressed: () => openToothWash(context, pending),
-                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                  onPressed:
+                      () => openToothWash(
+                        context,
+                        playable,
+                        play: pending == null,
+                      ),
+                  icon: Icon(
+                    pending != null
+                        ? Icons.auto_awesome_rounded
+                        : playable.title == 'Night'
+                        ? Icons.bed_rounded
+                        : Icons.favorite_rounded,
+                    size: 18,
+                  ),
                   label: Text(
-                    localization.t('wash_title'),
+                    localization.t(
+                      pending != null ? 'wash_title' : 'care_play',
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),

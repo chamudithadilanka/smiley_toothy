@@ -37,7 +37,13 @@ void scrub(List<double> left, Offset from, Offset to) {
 }
 
 class EnamelPainter extends CustomPainter {
-  EnamelPainter(this.amount, {this.residue, this.rinse = 0});
+  EnamelPainter(
+    this.amount, {
+    this.residue,
+    this.rinse = 0,
+    this.foamOnly = false,
+  });
+  final bool foamOnly;
   final double amount;
   final List<double>? residue;
   final double rinse;
@@ -66,7 +72,7 @@ class EnamelPainter extends CustomPainter {
         }
       }
       // A partially brushed spot must remain visible over the foam.
-      if (left > 0) {
+      if (!foamOnly && left > 0) {
         canvas.scale(residue == null ? math.sqrt(left) : .45 + .55 * left);
         _patch(canvas, i);
       }

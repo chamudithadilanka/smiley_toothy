@@ -41,8 +41,13 @@ class BrushReminder {
   static const grace = Duration(minutes: 10);
   bool missedAt(DateTime now) => !now.isBefore(at.add(grace));
 
-  /// Once a newer routine is due, do not prompt for the older one.
   static BrushReminder? missedToday(DateTime now) {
+    final reminder = dueToday(now);
+    return reminder != null && reminder.missedAt(now) ? reminder : null;
+  }
+
+  /// Once a newer routine is due, do not prompt for the older one.
+  static BrushReminder? dueToday(DateTime now) {
     BrushReminder? latest;
     bool completed = false;
     for (final slot in HivService.peekSchedulesForDate(AppUtils.dateKey(now))) {
@@ -53,7 +58,7 @@ class BrushReminder {
         completed = slot.isCompleted;
       }
     }
-    if (latest == null || completed || !latest.missedAt(now)) return null;
+    if (latest == null || completed) return null;
     final cleared = HivService.getLastClearAllTime();
     if (HivService.popupSeen(latest.action.session!, latest.at) ||
         (cleared != null && !latest.at.isAfter(cleared)) ||

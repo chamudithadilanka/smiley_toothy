@@ -10,19 +10,29 @@ import 'tooth_rewards.dart';
 /// The virtual wash is independent of the real brushing record. Only the
 /// latest wash per session is needed, even across app restarts.
 class ToothCare {
-  const ToothCare._(this.plaque, this.pending, this.bothDone);
+  const ToothCare._(
+    this.plaque,
+    this.pending,
+    this.bothDone, {
+    this.friendSlot,
+    this.asleep = false,
+  });
 
   final double plaque;
   final ScheduleModel? pending;
   final bool bothDone;
+  // Play is cosmetic. Only a pending wash can earn coins or clean the dashboard.
+  final ScheduleModel? friendSlot;
+  final bool asleep;
 
   static String get _morning => HivService.activityKey('toothWashMorning');
   static String get _night => HivService.activityKey('toothWashNight');
+  static String get _bedtime => HivService.activityKey('toothBedtime');
   static Box get _settings => Hive.box('settingsBox');
 
   static Listenable get changes => Listenable.merge([
     HivService.scheduleBox.listenable(),
-    _settings.listenable(keys: [_morning, _night]),
+    _settings.listenable(keys: [_morning, _night, _bedtime]),
   ]);
 
   static bool washedOn(DateTime date) => [_morning, _night].any((key) {
@@ -54,7 +64,45 @@ class ToothCare {
     if (night?.isCompleted == true) {
       return washed(_night) == null
           ? ToothCare._(1, night, amDone)
-          : ToothCare._(0, null, amDone);
+          : ToothCare._(
+            0,
+            null,
+            amDone,
+            friendSlot: night,
+            asleep: _settings.get(_bedtime) == day,
+          );
+    }
+    // Keep the previous night's bed through midnight, but never cover a
+    // new morning session. Early risers can wake the tooth themselves.
+    if (!amDone && now.hour < 6) {
+      final yesterday = AppUtils.dateKey(
+        DateTime(now.year, now.month, now.day - 1),
+      );
+      final lastWash = _settings.get(_night);
+      final sunrise = morning == null ? null : BrushReminder.from(morning)?.at;
+      if (_settings.get(_bedtime) == yesterday &&
+          lastWash is DateTime &&
+          AppUtils.dateKey(lastWash.toLocal()) == yesterday &&
+          (sunrise == null || now.isBefore(sunrise))) {
+        final previous =
+            HivService.peekSchedulesForDate(yesterday)
+                .where(
+                  (slot) =>
+                      slot.title == 'Night' &&
+                      slot.isEnabled &&
+                      slot.isCompleted,
+                )
+                .firstOrNull;
+        if (previous != null) {
+          return ToothCare._(
+            0,
+            null,
+            false,
+            friendSlot: previous,
+            asleep: true,
+          );
+        }
+      }
     }
     final nightAt = night == null ? null : BrushReminder.from(night)?.at;
     if (nightAt != null && !now.isBefore(nightAt)) {
@@ -75,7 +123,29 @@ class ToothCare {
     final evening = nightAt ?? DateTime(now.year, now.month, now.day, 21);
     final span = evening.difference(start).inMinutes.clamp(60, 1440);
     final amount = (now.difference(start).inMinutes / span).clamp(0.0, 1.0);
-    return ToothCare._(amount, null, false);
+    return ToothCare._(
+      amount,
+      null,
+      false,
+      friendSlot: amount == 0 ? morning : null,
+    );
+  }
+
+  static Future<bool> setAsleep(
+    ScheduleModel slot,
+    bool value, {
+    DateTime? at,
+  }) async {
+    final care = today(at: at);
+    if (slot.title != 'Night' || !identical(care.friendSlot, slot)) {
+      return false;
+    }
+    if (value) {
+      await _settings.put(_bedtime, slot.dateKey);
+    } else {
+      await _settings.delete(_bedtime);
+    }
+    return true;
   }
 
   // The game belongs to one saved, completed, unwashed routine. A stale

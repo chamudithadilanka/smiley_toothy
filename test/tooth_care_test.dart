@@ -16,6 +16,7 @@ import 'package:smiley_toothy/screens/tooth_care/enamel.dart';
 import 'package:smiley_toothy/screens/tooth_care/tooth_wash_screen.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/service/tooth_care.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
 
 void main() {
   late Box settings;
@@ -118,6 +119,39 @@ void main() {
       await pair.last.save();
       expect(ToothCare.today(at: hour(22)).pending, pair.last);
       expect(await ToothCare.wash(pair.first, at: hour(22)), isFalse);
+    },
+  );
+
+  test(
+    'bedtime needs a night wash and ends at sunrise or an earlier routine',
+    () async {
+      DateTime at(int hour) => DateTime(2027, 2, 3, hour);
+      final pair = HivService.getSchedulesForDate(AppUtils.dateKey(at(7)));
+      final morning = pair.first, night = pair.last;
+      morning.isCompleted = true;
+      await morning.save();
+      await ToothCare.wash(morning, at: at(7));
+      expect(ToothCare.today(at: at(8)).friendSlot, morning);
+      expect(await ToothCare.setAsleep(morning, true, at: at(8)), isFalse);
+      expect(ToothCare.today(at: at(12)).friendSlot, isNull);
+      night.isCompleted = true;
+      await night.save();
+      expect(await ToothCare.setAsleep(night, true, at: at(22)), isFalse);
+      await ToothCare.wash(night, at: at(22));
+      expect(await ToothCare.setAsleep(night, true, at: at(23)), isTrue);
+      expect(ToothCare.today(at: at(25)).asleep, isTrue);
+      expect(ToothCare.today(at: at(29)).asleep, isTrue);
+      expect(ToothCare.today(at: at(30)).asleep, isFalse);
+      expect(ToothCare.today(at: at(30)).plaque, 1);
+      final early =
+          HivService.getSchedulesForDate(AppUtils.dateKey(at(29))).first;
+      early.time = '05:00 AM';
+      await early.save();
+      expect(ToothCare.today(at: at(29)).asleep, isFalse);
+      expect(await ToothCare.setAsleep(night, true, at: at(29)), isFalse);
+      expect(await ToothCare.setAsleep(night, false, at: at(28)), isTrue);
+      expect(ToothCare.today(at: at(28)).asleep, isFalse);
+      expect(ToothCare.today(at: at(28)).friendSlot, isNull);
     },
   );
 
@@ -270,13 +304,24 @@ void main() {
         final action = find.byWidgetPredicate(
           (widget) => widget is FilledButton,
         );
-        await tap(t, action);
+        if (night) {
+          await t.ensureVisible(board);
+          await t.drag(board, const Offset(0, 120));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 600));
+        } else {
+          await tap(t, action);
+        }
         if (!night) {
           expect(ToothCare.today().pending, slot);
           await t.pump(const Duration(seconds: 1));
           await t.pump();
         }
         expect(find.text('What a bright smile!'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('care_bed')),
+          night ? findsOneWidget : findsNothing,
+        );
         await tap(t, action);
         expect(buddy().plaque, 0);
         expect(buddy().status, ToothStatus.happy);
@@ -294,6 +339,46 @@ void main() {
       },
     );
   }
+
+  testWidgets('play, rinse, tuck in, reopen and wake without a second reward', (
+    t,
+  ) async {
+    final slot = today().last..isCompleted = true;
+    await slot.save();
+    expect(await ToothCare.wash(slot), isTrue);
+    final before = ToothRewards.read().coins;
+    await show(t, const Scaffold(body: Center(child: BreathingTooth())));
+    Future<void> press(String key) => tap(t, find.byKey(ValueKey(key)));
+    await tap(t, find.text('Play with me'));
+    await press('care_brush');
+    final board = find.byKey(const ValueKey('wash-board'));
+    await t.ensureVisible(board);
+    await t.drag(board, const Offset(130, 0));
+    await t.pump();
+    await press('care_water');
+    expect(find.text('Washing away the foam…'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+    await press('care_bed');
+    final lamp = find.byKey(const ValueKey('bed-lamp'));
+    await t.ensureVisible(lamp);
+    await t.drag(lamp, const Offset(0, -120));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(ToothCare.today().asleep, isTrue);
+    await tap(t, find.text('Done'));
+    expect(lamp, findsOneWidget);
+    await press('bed-lamp');
+    expect(find.text('Sweet dreams!'), findsOneWidget);
+    await press('care_wake');
+    expect(ToothCare.today().asleep, isFalse);
+    await press('care_sleep');
+    expect(ToothCare.today().asleep, isTrue);
+    expect(ToothRewards.read().coins, before);
+    expect(ToothCare.today().plaque, 0);
+    expect(ToothCare.today().pending, isNull);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('guide launches a single wash after the done animation', (
     t,
