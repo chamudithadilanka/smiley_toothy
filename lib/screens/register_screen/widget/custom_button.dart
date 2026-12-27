@@ -6,12 +6,14 @@ class CustomButtonRegister extends StatefulWidget {
   final VoidCallback onPress;
   final String? label;
   final bool isLoading;
+  final Color foreground;
 
   const CustomButtonRegister({
     super.key,
     required this.onPress,
     this.label,
     this.isLoading = false,
+    this.foreground = const Color(0xFF0038A8),
   });
 
   @override
@@ -55,37 +57,40 @@ class _CustomButtonRegisterState extends State<CustomButtonRegister>
       child: AnimatedBuilder(
         animation: _scaleAnimation,
         builder: (context, child) {
-          return Transform.scale(
-            scale: _scaleAnimation.value,
-            child: child,
-          );
+          return Transform.scale(scale: _scaleAnimation.value, child: child);
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 300),
-          height: screenHeight * 0.065,
+          constraints: BoxConstraints(
+            minHeight: (screenHeight * .065).clamp(52, 64),
+          ),
           decoration: BoxDecoration(
-            gradient: widget.isLoading
-                ? LinearGradient(
-                    colors: [
-                      kMainLoadingIndicatorYellowdark.withValues(alpha: 0.6),
-                      kMianLoadingIndicatorYellowNormal.withValues(alpha: 0.6),
-                    ],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  )
-                : LinearGradient(
-                    colors: [
-                      kMainLoadingIndicatorYellowdark,
-                      kMianLoadingIndicatorYellowNormal,
-                    ],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
+            gradient:
+                widget.isLoading
+                    ? LinearGradient(
+                      colors: [
+                        kMainLoadingIndicatorYellowdark.withValues(alpha: 0.6),
+                        kMianLoadingIndicatorYellowNormal.withValues(
+                          alpha: 0.6,
+                        ),
+                      ],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    )
+                    : LinearGradient(
+                      colors: [
+                        kMainLoadingIndicatorYellowdark,
+                        kMianLoadingIndicatorYellowNormal,
+                      ],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    ),
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: kMainLoadingIndicatorYellowdark
-                    .withValues(alpha: widget.isLoading ? 0.15 : 0.3),
+                color: kMainLoadingIndicatorYellowdark.withValues(
+                  alpha: widget.isLoading ? 0.15 : 0.3,
+                ),
                 blurRadius: widget.isLoading ? 6 : 12,
                 offset: const Offset(0, 4),
               ),
@@ -116,28 +121,30 @@ class _CustomButtonRegisterState extends State<CustomButtonRegister>
                   ),
                 );
               },
-              child: widget.isLoading
-                  ? SizedBox(
-                      key: const ValueKey('loading'),
-                      height: 22,
-                      width: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          const Color(0xFF0038A8).withValues(alpha: 0.8),
+              child:
+                  widget.isLoading
+                      ? SizedBox(
+                        key: const ValueKey('loading'),
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            widget.foreground.withValues(alpha: 0.8),
+                          ),
+                        ),
+                      )
+                      : Text(
+                        widget.label ?? localization.t('get_started'),
+                        key: const ValueKey('label'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 18,
+                          color: widget.foreground,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
                         ),
                       ),
-                    )
-                  : Text(
-                      widget.label ?? localization.t('get_started'),
-                      key: const ValueKey('label'),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        color: Color(0xFF0038A8),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
             ),
           ),
         ),

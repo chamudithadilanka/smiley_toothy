@@ -105,7 +105,7 @@ void main() {
     await tester.pumpAndSettleForMenu();
     await tester.tap(find.text('සිංහල'));
     await tester.pumpAndSettleForMenu();
-    expect(find.textContaining('ඔබේ දත් යාළුවා'), findsOneWidget);
+    expect(find.text('ගිණුමක් සාදන්න'), findsOneWidget);
     expect(Hive.box('settingsBox').get('app_language'), 'si');
     localization.init();
     expect(localization.currentLanguage, 'si');

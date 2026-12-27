@@ -230,8 +230,7 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
 
     return Container(
       width: sw * 0.430,
-      // ✅ FIX 1: Replace fixed height with flexible constraints
-      constraints: BoxConstraints(minHeight: sh * 0.100, maxHeight: sh * 0.140),
+      constraints: BoxConstraints(minHeight: sh * 0.100),
       decoration: BoxDecoration(
         border: Border.all(
           color:

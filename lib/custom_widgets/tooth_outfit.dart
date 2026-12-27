@@ -16,9 +16,35 @@ class ToothOutfit extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final artwork = Image.asset(
+      asset,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+    );
+    // The greeting asset is lettering. Pair it with a face for the avatar.
     final face =
         child ??
-        Image.asset(asset, fit: BoxFit.contain, excludeFromSemantics: true);
+        (asset == 'assets/image/hello.png'
+            ? Stack(
+              fit: StackFit.expand,
+              children: [
+                FractionallySizedBox(
+                  alignment: Alignment.topCenter,
+                  heightFactor: .84,
+                  child: Image.asset(
+                    'assets/image/normal.png',
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+                FractionallySizedBox(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: .45,
+                  child: artwork,
+                ),
+              ],
+            )
+            : artwork);
     if (look == ProfileLook.classic) return face;
     // Crown center, top and width in a 160 x 160 BoxFit.contain viewport.
     final (x, y, w) = switch (asset.split('/').last) {
@@ -27,7 +53,7 @@ class ToothOutfit extends StatelessWidget {
       'splash_screen_teeth.png' => (80.0, 40.0, 71.0),
       'lovly_tooth.png' => (76.0, 33.0, 97.0),
       'smile_teeth_with_brush.png' => (74.0, 10.0, 111.0),
-      'hello.png' => (57.0, 51.0, 82.0),
+      'hello.png' => (80.0, 20.0, 88.0),
       'crash.png' => (76.0, 35.0, 87.0),
       _ => (80.0, 24.0, 105.0),
     };

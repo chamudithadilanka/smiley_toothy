@@ -48,7 +48,7 @@ class _CustomDropdownState extends State<CustomDropdown> {
       dropdownColor: ProfileLook.from(_currentValue).background.first,
       iconEnabledColor: kMainLoadingIndicatorYellowdark,
       iconDisabledColor: Colors.white.withValues(alpha: 0.3),
-      style: const TextStyle(
+      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
         color: Colors.white,
         fontSize: 16,
         fontWeight: FontWeight.w500,

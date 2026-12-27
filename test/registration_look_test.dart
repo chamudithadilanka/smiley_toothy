@@ -47,22 +47,72 @@ void main() {
   setUp(() async {
     await settings.clear();
     localization.init();
-    await HivService.saveUser(
-      UserModel(name: 'Amal', lastName: 'Fernando', age: 26, gender: 'Male'),
-    );
+    await HivService.userBox.clear();
+    await HivService.scheduleBox.clear();
   });
 
   testWidgets(
-    'registration previews both looks and applies the final choice on save',
+    'compact Sinhala registration validates age and saves a male avatar',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await localization.setLanguage('si');
+      await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.first, 'Amal');
+      await tester.enterText(fields.at(1), 'Perera');
+      await tester.enterText(fields.at(2), '0');
+      await tap(tester, find.byType(DropdownButtonFormField<String>));
+      await tap(tester, find.text(localization.t('male')).last);
+      await tap(tester, find.byType(CustomButtonRegister));
+      expect(find.text(localization.t('valid_age')), findsOneWidget);
+      await tester.enterText(fields.at(2), '23');
+      await tap(tester, find.byType(CustomButtonRegister));
+      expect(find.text(localization.t('choose_avatar')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('avatar-6')));
+      await tap(tester, find.byIcon(Icons.arrow_back_rounded));
+      expect(
+        tester.widget<TextFormField>(fields.first).controller!.text,
+        'Amal',
+      );
+      await tap(tester, find.byType(CustomButtonRegister));
+      expect(find.text(localization.t('avatar_hello')), findsOneWidget);
+      await settings.put('lastCheckInDate', DateTime.now().toIso8601String());
+      await tap(tester, find.byType(CustomButtonRegister));
+      await tester.pump(const Duration(seconds: 1));
+      expect(HivService.getUser()!.gender, 'Male');
+      expect(HivService.getAvatarIndex(), 6);
+      expect(
+        tester.widget<CustomBottomNavBar>(find.byType(CustomBottomNavBar)).look,
+        ProfileLook.ocean,
+      );
+    },
+  );
+
+  testWidgets(
+    'details precede the picker and back keeps the draft until confirmation',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding = const FakeViewPadding(top: 40);
       addTearDown(tester.view.reset);
       await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
       await tester.pump(const Duration(seconds: 1));
+      final language = find.byIcon(Icons.language_rounded);
+      final headerY = tester.getCenter(language).dy;
+      expect(headerY, inInclusiveRange(60, 76));
+      final fields = find.byType(TextFormField);
+      expect(fields, findsNWidgets(3));
       await tap(tester, find.byType(CustomButtonRegister));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(localization.t('fill_fields')), findsOneWidget);
+      expect(find.byKey(const ValueKey('avatar-0')), findsNothing);
+      await tester.enterText(fields.first, 'Sara');
+      await tester.enterText(fields.at(1), 'Silva');
+      await tester.enterText(fields.at(2), '12');
       for (final entry
           in {
             'Male': ProfileLook.ocean,
@@ -70,20 +120,41 @@ void main() {
           }.entries) {
         await tap(tester, find.byType(DropdownButtonFormField<String>));
         await tap(tester, find.text(entry.key).last);
+        await tester.pump(const Duration(milliseconds: 500));
         final avatar = tester.widget<ToothOutfit>(find.byType(ToothOutfit));
         expect(avatar.look, entry.value);
-        expect(avatar.asset, avatarAssetForIndex(0));
-        expect(HivService.getUser()!.gender, 'Male');
+        await tap(tester, find.byType(CustomButtonRegister));
+        expect(fields, findsNothing);
+        expect(tester.getCenter(language).dy, closeTo(headerY, 3));
+        expect(find.text(localization.t('choose_avatar')), findsOneWidget);
+        final options = tester.widgetList<ToothOutfit>(
+          find.byType(ToothOutfit),
+        );
+        expect(options, hasLength(kAvatarOptions.length + 1));
+        expect(options.every((item) => item.look == entry.value), isTrue);
+        await tap(tester, find.byKey(const ValueKey('avatar-4')));
+        expect(find.text(localization.t('avatar_lovely')), findsOneWidget);
+        expect(HivService.isRegistered(), isFalse);
+        if (entry.key == 'Male') {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(
+            tester.widget<TextFormField>(fields.first).controller!.text,
+            'Sara',
+          );
+          expect(
+            tester.widget<TextFormField>(fields.at(2)).controller!.text,
+            '12',
+          );
+        }
       }
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.first, 'Sara');
-      await tester.enterText(fields.at(1), 'Silva');
-      await tester.enterText(fields.at(2), '12');
       await settings.put('lastCheckInDate', DateTime.now().toIso8601String());
       await tap(tester, find.byType(CustomButtonRegister));
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       expect(HivService.getUser()!.gender, 'Female');
+      expect(HivService.getAvatarIndex(), 4);
+      expect(find.image(AssetImage(avatarAssetForIndex(4))), findsWidgets);
       expect(find.byType(MainScreenWithNavBar), findsOneWidget);
       expect(
         tester.widget<CustomBottomNavBar>(find.byType(CustomBottomNavBar)).look,
