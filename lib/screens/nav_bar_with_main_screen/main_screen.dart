@@ -42,7 +42,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
     // Refresh data and translations on entry, keeping state within the day.
     final day = ValueKey(DateUtils.dateOnly(DateTime.now()));
     return switch (index) {
-      0 => HomeScreen(key: day),
+      0 => HomeScreen(key: day, openCalendar: () => _onItemTapped(1)),
       1 => CalenderScreen(key: day),
       _ => const ProfileScreen(),
     };

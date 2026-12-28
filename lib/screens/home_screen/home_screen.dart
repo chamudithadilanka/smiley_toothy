@@ -19,7 +19,8 @@ import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box_left.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.openCalendar});
+  final VoidCallback? openCalendar;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -269,7 +270,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: PetStyle(
                                     hat: rewards.hat,
                                     stage: rewards.stage,
-                                    child: BreathingTooth(look: look),
+                                    child: BreathingTooth(
+                                      look: look,
+                                      openCalendar: widget.openCalendar,
+                                    ),
                                   ),
                                 ),
                               ),

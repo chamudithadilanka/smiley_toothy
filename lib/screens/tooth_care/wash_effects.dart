@@ -1,6 +1,6 @@
+import 'enamel.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'enamel.dart';
 
 /// All tool dimensions are relative to the same 360-unit board as the enamel.
 class WashEffects extends CustomPainter {
