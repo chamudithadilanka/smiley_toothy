@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/notifications/reminder_action.dart';
@@ -23,11 +24,12 @@ void main() {
   setUp(() async {
     await settings.clear();
     await HivService.scheduleBox.clear();
+    localization.init();
     ReminderAction.pending.value = null;
   });
   tearDownAll(Hive.close);
 
-  test('one reminder per slot, same ID after editing, none on completion', () {
+  test('one routine per slot, same ID after editing, none on completion', () {
     final schedule = HivService.getSchedulesForDate('2026-12-24').first;
     final now = DateTime(2026, 12, 23, 22);
     final original = Notifications.upcoming([schedule, schedule], now).single;
@@ -41,6 +43,87 @@ void main() {
     expect(Notifications.upcoming([schedule], now), isEmpty);
     expect(changed.action.canEdit(schedule, now), false);
   });
+
+  test('both sessions send two advance alerts and the due alert', () async {
+    final day = DateTime(2026, 12, 24);
+    final slots = HivService.getSchedulesForDate('2026-12-24');
+    final reminders = Notifications.upcoming(slots, day);
+    final alerts = reminders.expand((r) => r.alertsAfter(day)).toList();
+    expect(alerts.map((e) => e.at), [
+      for (final minutes in [360, 390, 420, 1200, 1230, 1260])
+        day.add(Duration(minutes: minutes)),
+    ]);
+    expect(alerts.map((e) => e.id).toSet(), hasLength(6));
+    expect(alerts[0].body, contains('1 hour'));
+    expect(alerts[1].body, contains('30 minutes'));
+    for (final language in ['en', 'si', 'ta']) {
+      await localization.setLanguage(language);
+      final plan = Notifications.androidPlan(slots, day);
+      final night = plan['days']['2026-12-24']['Night'];
+      for (final lead in [60, 30]) {
+        expect(night['before$lead'], contains(localization.time('09:00 PM')));
+        expect(
+          night['before$lead'],
+          contains(localization.t('brush_in_$lead')),
+        );
+        expect(night['before$lead'], isNot(contains('brush_in_')));
+      }
+    }
+  });
+
+  test('editing skips past leads and keeps request IDs stable', () {
+    final morning = HivService.getSchedulesForDate('2026-12-24').first;
+    final now = DateTime(2026, 12, 24, 6, 15);
+    final first = BrushReminder.from(morning)!.alertsAfter(now).toList();
+    expect(first.map((e) => e.at), [
+      DateTime(2026, 12, 24, 6, 30),
+      DateTime(2026, 12, 24, 7),
+    ]);
+    morning.time = '08:45 AM';
+    final edited = BrushReminder.from(morning)!.alertsAfter(now).toList();
+    expect(edited.skip(1).map((e) => e.id), first.map((e) => e.id));
+    expect(edited.first.at, DateTime(2026, 12, 24, 7, 45));
+    morning.isEnabled = false;
+    expect(Notifications.upcoming([morning], now), isEmpty);
+  });
+
+  test(
+    'custom schedules can cross midnight without repeating or mixing actions',
+    () async {
+      final now = DateTime(2026, 12, 23, 22);
+      final slots = [
+        for (final minute in ['10', '20'])
+          ScheduleModel(
+            title: 'Extra',
+            time: '12:$minute AM',
+            durationMinutes: 2,
+            isEnabled: true,
+            dateKey: '2026-12-24',
+          ),
+      ];
+      for (final s in slots) {
+        await HivService.saveSchedule(s);
+      }
+      final reminders = Notifications.upcoming(slots, now);
+      expect(reminders, hasLength(2));
+      expect(
+        reminders.first.alertsAfter(now).first.at,
+        DateTime(2026, 12, 23, 23, 10),
+      );
+      final plan = Notifications.androidPlan(slots, now);
+      expect(plan['customDays'], hasLength(2));
+      expect(plan['defaults'], isEmpty);
+      for (var i = 0; i < slots.length; i++) {
+        final r = reminders[i];
+        final action = ReminderAction.parse(r.action.payload, edit: true)!;
+        expect(reminderSlot(action), same(slots[i]));
+        expect(action.canEdit(slots[i], now), isTrue);
+        expect(plan['days']['2026-12-24'][action.session]['id'], r.id);
+      }
+      slots.first.isCompleted = true;
+      expect(Notifications.androidPlan(slots, now)['customDays'], hasLength(1));
+    },
+  );
 
   test('both actions foreground the app and preserve the selected target', () {
     final details = Notifications.reminderDetails('Test');

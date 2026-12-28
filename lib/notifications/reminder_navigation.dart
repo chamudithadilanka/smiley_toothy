@@ -10,7 +10,7 @@ ScheduleModel? reminderSlot(ReminderAction action) {
   if (action.dateKey == null) return null;
   return HivService.peekSchedulesForDate(
     action.dateKey!,
-  ).where((s) => s.title == action.session).firstOrNull;
+  ).where(action.matches).firstOrNull;
 }
 
 /// Use the same route for the system tray and the in-app inbox.

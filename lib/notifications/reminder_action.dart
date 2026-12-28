@@ -19,6 +19,13 @@ class ReminderAction {
   static final pending = ValueNotifier<ReminderAction?>(null);
 
   final String? dateKey, session, visitId;
+  int? get customKey =>
+      session?.startsWith('custom-') == true
+          ? int.tryParse(session!.substring(7))
+          : null;
+  bool matches(ScheduleModel slot) =>
+      dateKey == slot.dateKey &&
+      (customKey == null ? session == slot.title : slot.key == customKey);
   final bool edit;
   String get payload =>
       visitId == null ? 'brush:$dateKey:$session' : 'visit:$visitId';
@@ -40,7 +47,8 @@ class ReminderAction {
     }
     if (parts.length != 3 ||
         parts.first != 'brush' ||
-        !const ['Morning', 'Night'].contains(parts.last)) {
+        !(const ['Morning', 'Night'].contains(parts.last) ||
+            RegExp(r'^custom-[0-9]{1,9}$').hasMatch(parts.last))) {
       return null;
     }
     final date = DateTime.tryParse(parts[1]);
@@ -59,10 +67,7 @@ class ReminderAction {
   }
 
   bool canEdit(ScheduleModel slot, DateTime now) {
-    if (slot.isCompleted ||
-        !slot.isEnabled ||
-        slot.title != session ||
-        slot.dateKey != dateKey) {
+    if (slot.isCompleted || !slot.isEnabled || !matches(slot)) {
       return false;
     }
     final day = slot.dateKey.compareTo(AppUtils.dateKey(now));

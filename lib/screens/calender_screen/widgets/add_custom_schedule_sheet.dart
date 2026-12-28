@@ -97,7 +97,7 @@ class _AddCustomScheduleSheetState extends State<AddCustomScheduleSheet> {
         isCompleted: false,
       );
 
-      HivService.saveSchedule(schedule);
+      await HivService.saveSchedule(schedule);
       await Notifications.scheduleDailyReminders();
       AppUtils.playSound('assets/sounds/success.mp3');
 

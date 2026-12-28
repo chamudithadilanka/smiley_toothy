@@ -15,28 +15,56 @@ import '../service/hive_service.dart';
 import 'reminder_action.dart';
 
 class BrushReminder {
-  const BrushReminder(this.action, this.at, this.time);
+  const BrushReminder(this.action, this.at, this.time, {this.customTitle});
   final ReminderAction action;
   final DateTime at;
   final String time;
+  final String? customTitle;
+  static const customBase = 1200000000;
+  static const leads = [60, 30, 0];
 
   // Unlike a rolling index, this remains the same after a midnight refresh.
   int get id =>
-      20000 +
-      DateTime.utc(
-            at.year,
-            at.month,
-            at.day,
-          ).difference(DateTime.utc(2020)).inDays *
-          2 +
-      (action.session == 'Night' ? 1 : 0);
+      action.customKey != null
+          ? customBase + action.customKey! * 3
+          : 20000 +
+              DateTime.utc(
+                    at.year,
+                    at.month,
+                    at.day,
+                  ).difference(DateTime.utc(2020)).inDays *
+                  2 +
+              (action.session == 'Night' ? 1 : 0);
 
   String get title =>
-      action.session == 'Morning'
+      customTitle ??
+      (action.session == 'Morning'
           ? "☀️ ${localization.t('morning_routine')}"
-          : "🌙 ${localization.t('night_routine')}";
-  String get body =>
-      "${localization.t('brush_alert')}  ·  ${localization.time(time)}";
+          : "🌙 ${localization.t('night_routine')}");
+  String get body => message(0);
+  String message(int lead) =>
+      "${localization.t(lead == 0 ? 'brush_alert' : 'brush_in_$lead')}  ·  ${localization.time(time)}";
+
+  // The plugin uses a distinct request per delivery. The native Android
+  // receiver uses one visible card and separate PendingIntents instead.
+  int requestId(int lead) =>
+      id +
+      (action.customKey == null ? 20000 : 1) *
+          (lead == 0
+              ? 0
+              : lead == 30
+              ? 1
+              : 2);
+  Iterable<({int id, DateTime at, String body})> alertsAfter(
+    DateTime now,
+  ) sync* {
+    for (final lead in leads) {
+      final when = at.subtract(Duration(minutes: lead));
+      if (when.isAfter(now)) {
+        yield (id: requestId(lead), at: when, body: message(lead));
+      }
+    }
+  }
 
   static const grace = Duration(minutes: 10);
   bool missedAt(DateTime now) => !now.isBefore(at.add(grace));
@@ -70,11 +98,15 @@ class BrushReminder {
     return latest;
   }
 
-  static BrushReminder? from(ScheduleModel schedule) {
+  static BrushReminder? from(
+    ScheduleModel schedule, {
+    bool includeCustom = false,
+  }) {
     if (!schedule.isEnabled) return null;
-    final action = ReminderAction.parse(
-      'brush:${schedule.dateKey}:${schedule.title}',
-    );
+    final custom = schedule.title != 'Morning' && schedule.title != 'Night';
+    if (custom && (!includeCustom || schedule.key is! int)) return null;
+    final session = custom ? 'custom-${schedule.key}' : schedule.title;
+    final action = ReminderAction.parse('brush:${schedule.dateKey}:$session');
     if (action == null) return null;
     final date = DateTime.parse(schedule.dateKey);
     final match = RegExp(
@@ -92,6 +124,7 @@ class BrushReminder {
       action,
       DateTime(date.year, date.month, date.day, hour, minute),
       schedule.time,
+      customTitle: custom ? schedule.title : null,
     );
   }
 }
@@ -375,7 +408,7 @@ class Notifications {
     final result = <int, BrushReminder>{};
     for (final slot in slots) {
       if (slot.isCompleted) continue;
-      final reminder = BrushReminder.from(slot);
+      final reminder = BrushReminder.from(slot, includeCustom: true);
       if (reminder != null && reminder.at.isAfter(now)) {
         result[reminder.id] = reminder;
       }
@@ -402,17 +435,29 @@ class Notifications {
   ) {
     final days = <String, Map<String, Object>>{};
     final latest = <String, BrushReminder>{};
+    final customDays = <String, String>{};
     final today = AppUtils.dateKey(now);
     Map<String, Object> content(BrushReminder r) => {
       'minute': r.at.hour * 60 + r.at.minute,
       'title': r.title,
       'body': r.body,
+      for (final lead in BrushReminder.leads)
+        if (lead != 0) 'before$lead': r.message(lead),
+      if (r.action.customKey != null) 'id': r.id,
     };
     for (final slot in slots) {
       if (slot.dateKey.compareTo(today) < 0) continue;
       final day = days.putIfAbsent(slot.dateKey, () => {});
-      final reminder = BrushReminder.from(slot);
+      final reminder = BrushReminder.from(slot, includeCustom: true);
       if (reminder == null) continue;
+      if (reminder.action.customKey != null) {
+        if (!slot.isCompleted && reminder.at.isAfter(now)) {
+          final key = reminder.action.session!;
+          customDays[key] = slot.dateKey;
+          day[key] = content(reminder);
+        }
+        continue;
+      }
       final previous = latest[slot.title];
       if (previous == null || reminder.at.isAfter(previous.at)) {
         latest[slot.title] = reminder;
@@ -421,6 +466,7 @@ class Notifications {
     }
     return {
       'days': days,
+      'customDays': customDays,
       'defaults': latest.map(
         (key, reminder) => MapEntry(key, content(reminder)),
       ),
@@ -452,7 +498,8 @@ class Notifications {
     }
     final reminders = upcoming(slots, now);
     await HivService.restoreReminders({
-      for (final reminder in reminders) reminder.action.historyId,
+      for (final reminder in reminders)
+        if (reminder.action.customKey == null) reminder.action.historyId,
     });
     if (_android != null) {
       await _alarms.invokeMethod<void>(
@@ -473,7 +520,13 @@ class Notifications {
       return;
     }
     await syncPastNotifications();
-    final ids = reminders.map((e) => e.id).toSet();
+    final alerts = [
+      for (final reminder in reminders)
+        for (final alert in reminder.alertsAfter(now)) (reminder, alert),
+    ]..sort((a, b) => a.$2.at.compareTo(b.$2.at));
+    // Leave room in the iOS pending notification queue for other alerts.
+    final planned = alerts.take(60);
+    final ids = planned.map((e) => e.$2.id).toSet();
     for (final request in await _plugin.pendingNotificationRequests()) {
       final legacy = request.id >= 1001 && request.id <= 1066;
       if (legacy || (_isBrushId(request.id) && !ids.contains(request.id))) {
@@ -481,27 +534,30 @@ class Notifications {
       }
     }
     const mode = AndroidScheduleMode.exactAllowWhileIdle;
-    for (final reminder in reminders) {
-      if (!reminder.at.isAfter(DateTime.now())) continue;
+    for (final (reminder, alert) in planned) {
+      if (!alert.at.isAfter(DateTime.now())) continue;
       await _schedule(
-        reminder.id,
-        reminder.at,
+        alert.id,
+        alert.at,
         reminder.title,
-        reminder.body,
+        alert.body,
         reminder.action,
         mode,
       );
     }
   }
 
-  static bool _isBrushId(int id) => id >= 20000 && id < 100000;
+  static bool _isBrushId(int id) =>
+      (id >= 20000 && id < 100000) || id >= BrushReminder.customBase;
 
   static Future<void> finishRoutine(ScheduleModel slot) async {
-    final reminder = BrushReminder.from(slot);
+    final reminder = BrushReminder.from(slot, includeCustom: true);
     if (reminder == null) return;
     try {
       if (_android != null) await scheduleDailyReminders();
-      await _plugin.cancel(reminder.id);
+      for (final lead in BrushReminder.leads) {
+        await _plugin.cancel(reminder.requestId(lead));
+      }
     } catch (error) {
       debugPrint('Could not dismiss reminder: $error');
     }
@@ -559,7 +615,8 @@ class Notifications {
                 : completed && reminder.at.isAfter(now)
                 ? now
                 : reminder.at;
-        if (deleted.contains(id) || (cleared != null && !time.isAfter(cleared))) {
+        if (deleted.contains(id) ||
+            (cleared != null && !time.isAfter(cleared))) {
           continue;
         }
         final missed = !completed && reminder.missedAt(now);
@@ -616,7 +673,12 @@ class Notifications {
           final action = ReminderAction.fromHistory(historyId);
           if (action == null) continue;
           final at = DateTime.parse(action.dateKey!);
-          if (BrushReminder(action, at, '').id != id) continue;
+          final reminder = BrushReminder(action, at, '');
+          if (!BrushReminder.leads.any(
+            (lead) => reminder.requestId(lead) == id,
+          )) {
+            continue;
+          }
         }
         await _plugin.cancel(id);
       }

@@ -6,14 +6,18 @@ import 'animated_tooth.dart';
 import 'package:flutter/material.dart';
 import '../../tooth_care/care_builder.dart';
 import '../../tooth_care/bedtime_scene.dart';
+import '../../tooth_care/pet_room.dart';
 import '../../tooth_care/tooth_wash_screen.dart';
 import '../../../service/tooth_care.dart';
-import 'package:smiley_toothy/core/utils/app_utils.dart';
-import 'package:smiley_toothy/core/constants/app_constants.dart';
 
 class BreathingTooth extends StatefulWidget {
   final ProfileLook look;
-  const BreathingTooth({super.key, this.look = ProfileLook.classic});
+  const BreathingTooth({
+    super.key,
+    this.look = ProfileLook.classic,
+    this.openCalendar,
+  });
+  final VoidCallback? openCalendar;
 
   @override
   State<BreathingTooth> createState() => _BreathingToothState();
@@ -194,7 +198,6 @@ class _BreathingToothState extends State<BreathingTooth>
   }
 
   void _onToothTap(ToothStatus status) {
-    _playSoundForStatus(status);
     if (MediaQuery.disableAnimationsOf(context)) return;
 
     final emojis = switch (status) {
@@ -220,25 +223,20 @@ class _BreathingToothState extends State<BreathingTooth>
     });
   }
 
-  void _playSoundForStatus(ToothStatus status) {
-    switch (status) {
-      case ToothStatus.happy:
-        AppUtils.playSound(AppConstants.soundStepDone);
-        break;
-      case ToothStatus.sad:
-        AppUtils.playSound(AppConstants.soundSad);
-        break;
-      case ToothStatus.crash:
-        AppUtils.playSound(AppConstants.soundCrash);
-        break;
-      case ToothStatus.normal:
-        AppUtils.playSound(AppConstants.soundLovely);
-        break;
-    }
-  }
-
   @override
   Widget build(BuildContext context) => CareBuilder(builder: _companion);
+
+  void _visit(ToothCare care) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    if (!care.asleep) _onToothTap(care.mood);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder:
+            (_) =>
+                PetRoom(look: widget.look, openCalendar: widget.openCalendar),
+      ),
+    );
+  }
 
   Widget _companion(ToothCare care) {
     final status = care.mood;
@@ -250,7 +248,7 @@ class _BreathingToothState extends State<BreathingTooth>
         child: BedtimeScene(
           asleep: true,
           label: localization.t('care_dream'),
-          onToggle: () => openToothWash(context, playable, play: true),
+          onToggle: () => _visit(care),
         ),
       );
     }
@@ -276,11 +274,7 @@ class _BreathingToothState extends State<BreathingTooth>
                 plaque: care.plaque,
                 look: widget.look,
                 showEvolutionStars: false,
-                onTap:
-                    () =>
-                        pending != null
-                            ? openToothWash(context, pending)
-                            : _onToothTap(status),
+                onTap: () => _visit(care),
               ),
             ),
           ),

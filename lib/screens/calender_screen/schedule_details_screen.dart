@@ -135,8 +135,8 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
           // inventing a duration or prompting the user to brush again.
           _message(localization.t('duration_save_failed'));
         }
-        await Notifications.finishRoutine(schedule);
       }
+      await Notifications.finishRoutine(schedule);
     }
     if (mounted) {
       setState(() {});
@@ -159,7 +159,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
       initialTime: _time ?? TimeOfDay.now(),
       helpText:
           widget.openTimePicker
-              ? '${localization.t('reschedule')} · ${localization.t(_night ? 'night_routine' : 'morning_routine')}'
+              ? '${localization.t('reschedule')} · ${_night || _morning ? localization.t(_night ? 'night_routine' : 'morning_routine') : schedule.title}'
               : localization.t('change_time'),
     );
     if (picked == null || !mounted || _done) return;
@@ -191,7 +191,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
       if (mounted) setState(() => _saving = false);
     }
     if (mounted) widget.onChanged?.call();
-    if (schedule.isInBox && (_morning || _night)) {
+    if (schedule.isInBox) {
       try {
         await Notifications.scheduleDailyReminders();
         if (widget.openTimePicker) {

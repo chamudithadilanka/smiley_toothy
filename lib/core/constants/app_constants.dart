@@ -49,8 +49,8 @@ class AppConstants {
   static const String soundCompletedSchedule = 'assets/sounds/completed_schedule.mp3';
   static const String soundStepDone = 'assets/sounds/quick-ting.mp3';
   static const String soundMissed = 'assets/sounds/missed.mp3';
-  static const String soundHappy = 'assets/sounds/happy.mp3';
-  static const String soundSad = 'assets/sounds/sad.mp3';
+  static const String soundHappy = 'assets/sounds/care_giggle.wav';
+  static const String soundSad = 'assets/sounds/care_sigh.wav';
   static const String soundCrash = 'assets/sounds/crash.mp3';
   static const String soundLovely = 'assets/sounds/lovely.mp3';
 

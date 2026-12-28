@@ -10,6 +10,8 @@ import '../../service/tooth_rewards.dart';
 import '../home_screen/widgets/animated_tooth.dart';
 import 'bedtime_scene.dart';
 import 'care_builder.dart';
+import 'care_sound.dart';
+import 'hand_shower.dart';
 import 'enamel.dart';
 import 'wash_effects.dart';
 
@@ -60,6 +62,11 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 1400),
   );
   final _left = List<double>.filled(spots.length, 1);
+  final _spray = CareSound.shower();
+  final _voice = MoodSounds();
+  late final AppLifecycleListener _lifecycle;
+  bool _bathing = false;
+  bool _waterAudible = false;
   bool _earned = false;
   bool _polishing = false;
   bool _inBed = false;
@@ -77,6 +84,38 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
   bool get _night => widget.slot.title == 'Night';
 
   @override
+  void initState() {
+    super.initState();
+    _spray.prepare();
+    _water.addListener(_syncSound);
+    _lifecycle = AppLifecycleListener(
+      onInactive: () {
+        _spray.stop();
+        _voice.stop();
+      },
+    );
+    if (!_asleep) _voice.react(happy: _clean);
+  }
+
+  void _syncSound() {
+    final active = _bathing || (_water.value > 0 && _water.value < 1);
+    if (_waterAudible == active) return;
+    _waterAudible = active;
+    if (active) {
+      _voice.stop();
+      _spray.play();
+    } else {
+      _spray.stop();
+    }
+  }
+
+  void _flow(bool running) {
+    if (!mounted) return;
+    setState(() => _bathing = running);
+    _syncSound();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -88,6 +127,9 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _spray.dispose();
+    _voice.dispose();
     _clock.dispose();
     _water.dispose();
     super.dispose();
@@ -111,6 +153,7 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
 
   Future<void> _wash() async {
     if (!_ready || _washing || _clean) return;
+    if (_bathing) _flow(false);
     setState(() => _washing = true);
     try {
       if (!MediaQuery.disableAnimationsOf(context)) {
@@ -130,6 +173,7 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
         _washing = false;
         _water.reset();
       });
+      _voice.react(happy: true);
       if (!MediaQuery.disableAnimationsOf(context)) {
         HapticFeedback.lightImpact();
       }
@@ -147,6 +191,7 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
 
   void _polish() {
     if (_washing || _asleep) return;
+    if (_bathing) _flow(false);
     setState(() {
       _inBed = false;
       _polishing = true;
@@ -160,6 +205,7 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
   // Play rinses are visual only. They never call ToothCare.wash.
   Future<void> _splash() async {
     if (_washing || _asleep) return;
+    if (_bathing) _flow(false);
     setState(() {
       _inBed = false;
       _washing = true;
@@ -244,7 +290,7 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
             : _progress > .44
             ? ToothStatus.normal
             : ToothStatus.sad;
-    return Semantics(
+    final board = Semantics(
       label: context.tr(
         _polishing
             ? 'care_polish_hint'
@@ -315,6 +361,7 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
                     key: ValueKey(mood),
                     status: mood,
                     clock: _clock,
+                    bathing: _bathing || _washing,
                   ),
                 ),
                 builder:
@@ -349,6 +396,21 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
           ),
         ),
       ),
+    );
+    return Stack(
+      children: [
+        board,
+        if (canPour)
+          Positioned.fill(
+            child: ClipRect(
+              child: HandShower(
+                compact: true,
+                onFlow: _flow,
+                onRinsed: _ready ? (_clean ? _splash : _wash) : null,
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -469,6 +531,7 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
                   _bed
                       ? _toggleSleep
                       : () => setState(() {
+                        if (_bathing) _flow(false);
                         _polishing = false;
                         _water.reset();
                         _inBed = true;

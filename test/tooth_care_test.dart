@@ -286,6 +286,8 @@ void main() {
         expect(slot.isCompleted, true);
         expect(buddy().plaque, 1);
         await tap(t, find.byType(AnimatedTooth));
+        expect(find.byKey(const ValueKey('room-wash')), findsOneWidget);
+        await tap(t, find.byKey(const ValueKey('wash_title')));
         expect(board, findsOneWidget);
         final rect = t.getRect(board);
         for (final spot in spots) {

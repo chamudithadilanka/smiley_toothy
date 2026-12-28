@@ -10,7 +10,14 @@ enum Headwear {
   crown(10),
   flower(15),
   wizard(30),
-  halo(50);
+  halo(50),
+  kitten(80),
+  berry(110),
+  panda(150),
+  headphones(210),
+  bunny(280),
+  pirate(360),
+  dragon(500);
 
   const Headwear(this.price);
   final int price;

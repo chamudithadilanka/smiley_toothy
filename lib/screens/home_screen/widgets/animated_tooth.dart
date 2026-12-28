@@ -33,12 +33,16 @@ class ToothFace extends StatelessWidget {
     required this.clock,
     this.reaction = const AlwaysStoppedAnimation<double>(0),
     this.heartBurst,
+    this.bite,
+    this.bathing = false,
   });
 
   final ToothStatus status;
   final Animation<double> clock;
   final Animation<double> reaction;
   final Animation<double>? heartBurst;
+  final Animation<double>? bite;
+  final bool bathing;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +61,9 @@ class ToothFace extends StatelessWidget {
             child.image!,
             clock,
             reaction,
-            Listenable.merge([clock, reaction]),
+            bite,
+            bathing,
+            Listenable.merge([clock, reaction, bite]),
           ),
           // The happy face has two hearts baked into the PNG. Its painter
           // draws the base and both hearts separately to avoid static copies.
@@ -84,11 +90,15 @@ class AnimatedTooth extends StatefulWidget {
     this.plaque = 0,
     this.look = ProfileLook.classic,
     this.showEvolutionStars = true,
+    this.bite,
+    this.bathing = false,
   });
 
   final double plaque;
   final ProfileLook look;
   final bool showEvolutionStars;
+  final Animation<double>? bite;
+  final bool bathing;
 
   final ToothStatus status;
   final VoidCallback onTap;
@@ -157,6 +167,8 @@ class _AnimatedToothState extends State<AnimatedTooth>
           clock: _idle,
           reaction: _bounce,
           heartBurst: happy ? _hearts : null,
+          bite: widget.bite,
+          bathing: widget.bathing,
         ),
       ),
     );
@@ -177,7 +189,10 @@ class _AnimatedToothState extends State<AnimatedTooth>
           reducedMotion
               ? face
               : AnimatedBuilder(
-                animation: _motion,
+                animation:
+                    widget.bite == null
+                        ? _motion
+                        : Listenable.merge([_motion, widget.bite]),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 400),
                   switchInCurve: Curves.easeInOut,
@@ -188,6 +203,7 @@ class _AnimatedToothState extends State<AnimatedTooth>
                   final phase = 2 * math.pi * _idle.value;
                   final breath = math.sin(2 * phase);
                   final tap = _bounce.value;
+                  final chew = _chew(widget.bite?.value ?? 0);
                   final bounce = math.sin(2 * math.pi * tap) * (1 - tap);
                   final pulse = happy ? _heartbeat(_idle.value) : 0.0;
                   final wiggle =
@@ -198,16 +214,27 @@ class _AnimatedToothState extends State<AnimatedTooth>
                   return FractionalTranslation(
                     translation: Offset(
                       0.012 * wiggle,
-                      -0.026 * breath - 0.09 * bounce,
+                      -0.026 * breath - 0.09 * bounce + .024 * chew,
                     ),
                     child: Transform.rotate(
                       angle:
                           0.035 * math.sin(phase) +
                           0.08 * bounce +
-                          0.032 * wiggle,
+                          0.032 * wiggle +
+                          .036 * chew,
                       child: Transform.scale(
-                        scaleX: 1 + 0.009 * breath - 0.045 * bounce + pulse,
-                        scaleY: 1 + 0.022 * breath + 0.075 * bounce + pulse,
+                        scaleX:
+                            1 +
+                            0.009 * breath -
+                            0.045 * bounce +
+                            pulse +
+                            .042 * chew,
+                        scaleY:
+                            1 +
+                            0.022 * breath +
+                            0.075 * bounce +
+                            pulse -
+                            .055 * chew,
                         child: child,
                       ),
                     ),
@@ -216,6 +243,16 @@ class _AnimatedToothState extends State<AnimatedTooth>
               ),
     );
   }
+}
+
+// Three jaw closures coincide with the crunches in care_bite.wav.
+double _chew(double time) {
+  double close(double peak) {
+    final distance = ((time - peak) / .079).clamp(-1.0, 1.0);
+    return .5 + .5 * math.cos(math.pi * distance);
+  }
+
+  return close(.33) + .89 * close(.50) + .77 * close(.67);
 }
 
 // A soft double beat every two seconds. No device feedback during idle motion.
@@ -361,6 +398,8 @@ class _FacePainter extends CustomPainter {
     this.image,
     this.idle,
     this.bounce,
+    this.bite,
+    this.bathing,
     Listenable motion,
   ) : super(repaint: motion);
 
@@ -368,6 +407,8 @@ class _FacePainter extends CustomPainter {
   final ui.Image image;
   final Animation<double> idle;
   final Animation<double> bounce;
+  final Animation<double>? bite;
+  final bool bathing;
 
   late final _texture =
       Paint()
@@ -384,10 +425,11 @@ class _FacePainter extends CustomPainter {
     // Two staggered blinks per loop. Close quickly and open more slowly.
     final seconds = idle.value * 8;
     final elapsed = seconds - (seconds < 5.6 ? 2.1 : 5.6);
-    final closed = Curves.easeInOut.transform(
+    final blink = Curves.easeInOut.transform(
       (elapsed < 0.1 ? elapsed / 0.1 : (0.26 - elapsed) / 0.13).clamp(0.0, 1.0),
     );
 
+    final closed = bathing ? 1.0 : math.max(blink, _chew(bite?.value ?? 0));
     // Match Image.asset's centered BoxFit.contain for any screen size.
     final scale = math.min(
       size.width / status.size.width,
@@ -500,13 +542,22 @@ class _FacePainter extends CustomPainter {
     final t = ((jaw - .28) / .72).clamp(0.0, 1.0);
     final relaxed = t * t * (3 - 2 * t);
     final open = relaxed + (1 - relaxed) * reaction;
-    final w = 73 + 17 * lift;
-    final y = 559 - 16 * lift;
-    final tilt = 1.5 + 2 * math.sin(phase);
-    final top = 604 - 26 * lift;
-    final bottom = 619 - 16 * lift + 69 * open;
+    final progress = bite?.value ?? 0;
+    double ease(double start, double end) => Curves.easeInOut.transform(
+      ((progress - start) / (end - start)).clamp(0.0, 1.0),
+    );
+    final eating = ease(0, .17) * (1 - ease(.77, 1));
+    final squeeze = _chew(progress);
+    final gape =
+        (1 - squeeze) * (1 - .63 * ease(.27, .34) - .37 * ease(.63, .74));
+    double blend(double idle, double active) => idle + (active - idle) * eating;
+    final w = blend(73 + 17 * lift, 54 + 23 * gape);
+    final y = blend(559 - 16 * lift, 577 - 5 * gape);
+    final tilt = blend(1.5 + 2 * math.sin(phase), 0);
+    final top = blend(604 - 26 * lift, 594 - 87 * gape);
+    final bottom = blend(619 - 16 * lift + 69 * open, 603 + 75 * gape);
     canvas.save();
-    canvas.translate(505, 0);
+    canvas.translate(505 + 10 * eating * math.sin(progress * 19), 0);
 
     // Feather out the printed smile inside the pale centre of the enamel.
     canvas.save();
@@ -525,14 +576,23 @@ class _FacePainter extends CustomPainter {
     canvas.restore();
 
     for (final side in [-1.0, 1.0]) {
-      final center = Offset(176 * side, 550 - 8 * lift);
-      final blush = Rect.fromCenter(center: center, width: 140, height: 95);
+      final center = Offset(
+        (176 + 6 * squeeze) * side,
+        550 - 8 * lift + 10 * eating,
+      );
+      final blush = Rect.fromCenter(
+        center: center,
+        width: 140 + 38 * squeeze,
+        height: 95 + 24 * squeeze,
+      );
       canvas.drawOval(
         blush,
         Paint()
           ..shader = RadialGradient(
             colors: [
-              const Color(0xffff6c94).withValues(alpha: .28 * lift),
+              const Color(
+                0xffff6c94,
+              ).withValues(alpha: .28 * lift + .34 * squeeze),
               const Color(0x00ff7494),
             ],
           ).createShader(blush),
@@ -559,7 +619,7 @@ class _FacePainter extends CustomPainter {
     canvas.clipPath(mouth);
     // The tongue rises from the lower edge and stays inside the lips.
     final tongue = Rect.fromCenter(
-      center: Offset(2, 639 + 5 * open),
+      center: Offset(2, blend(639 + 5 * open, 631 + 10 * gape)),
       width: 112,
       height: 66,
     );
@@ -816,5 +876,7 @@ class _FacePainter extends CustomPainter {
       oldDelegate.status != status ||
       oldDelegate.image != image ||
       oldDelegate.idle != idle ||
-      oldDelegate.bounce != bounce;
+      oldDelegate.bounce != bounce ||
+      oldDelegate.bite != bite ||
+      oldDelegate.bathing != bathing;
 }

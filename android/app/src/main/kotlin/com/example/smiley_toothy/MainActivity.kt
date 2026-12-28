@@ -33,7 +33,7 @@ class MainActivity : FlutterActivity() {
         if (intent.action != BrushAlarms.OPEN) return
         val payload = intent.getStringExtra("payload") ?: return
         val id = intent.getIntExtra("notificationId", 0)
-        if (id !in 20000..99999 || !payload.startsWith("brush:")) return
+        if ((id !in 20000..99999 && id < 1200000000) || !payload.startsWith("brush:")) return
         NotificationManagerCompat.from(this).cancel(id)
         pendingTap = mapOf("payload" to payload, "action" to (intent.getStringExtra("actionId") ?: "view_app"))
         channel?.invokeMethod("tap", null)
