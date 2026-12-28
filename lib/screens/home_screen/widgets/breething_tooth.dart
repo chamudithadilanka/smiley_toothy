@@ -9,8 +9,6 @@ import '../../tooth_care/bedtime_scene.dart';
 import '../../tooth_care/pet_room.dart';
 import '../../tooth_care/tooth_wash_screen.dart';
 import '../../../service/tooth_care.dart';
-import 'package:smiley_toothy/core/utils/app_utils.dart';
-import 'package:smiley_toothy/core/constants/app_constants.dart';
 
 class BreathingTooth extends StatefulWidget {
   final ProfileLook look;
@@ -200,7 +198,6 @@ class _BreathingToothState extends State<BreathingTooth>
   }
 
   void _onToothTap(ToothStatus status) {
-    _playSoundForStatus(status);
     if (MediaQuery.disableAnimationsOf(context)) return;
 
     final emojis = switch (status) {
@@ -224,23 +221,6 @@ class _BreathingToothState extends State<BreathingTooth>
         ),
       );
     });
-  }
-
-  void _playSoundForStatus(ToothStatus status) {
-    switch (status) {
-      case ToothStatus.happy:
-        AppUtils.playSound(AppConstants.soundStepDone);
-        break;
-      case ToothStatus.sad:
-        AppUtils.playSound(AppConstants.soundSad);
-        break;
-      case ToothStatus.crash:
-        AppUtils.playSound(AppConstants.soundCrash);
-        break;
-      case ToothStatus.normal:
-        AppUtils.playSound(AppConstants.soundLovely);
-        break;
-    }
   }
 
   @override

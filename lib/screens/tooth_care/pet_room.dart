@@ -14,6 +14,8 @@ import '../calender_screen/calender_screen.dart';
 import '../shop/tooth_shop_screen.dart';
 import 'bedtime_scene.dart';
 import 'care_builder.dart';
+import 'care_sound.dart';
+import 'hand_shower.dart';
 import 'room_art.dart';
 import 'tooth_wash_screen.dart';
 
@@ -45,12 +47,14 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   );
   late final _bite = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 720),
+    duration: const Duration(milliseconds: 1550),
   );
-  late final _shower = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2100),
-  );
+  final _crunch = CareSound.bite();
+  final _spray = CareSound.shower();
+  final _voice = MoodSounds();
+  late final AppLifecycleListener _lifecycle;
+  bool _bathing = false;
+  bool _bitten = false;
   Treat? _treat;
   Offset? _drop;
   Timer? _reaction;
@@ -60,6 +64,8 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onInactive: _silence);
+    _bite.addListener(_biteFrame);
     final care = ToothCare.today();
     _room =
         care.asleep
@@ -67,6 +73,26 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             : care.pending != null
             ? Activity.wash
             : Activity.play;
+    if (_room == Activity.wash) _spray.prepare();
+    if (!care.asleep && care.mood != ToothStatus.normal) {
+      _voice.react(happy: care.mood == ToothStatus.happy);
+    }
+  }
+
+  void _biteFrame() {
+    if (_bitten || _bite.value < .315 || _room != Activity.feed) return;
+    _bitten = true;
+    if (_bite.value < .5) {
+      _crunch.play();
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  void _silence() {
+    _voice.stop();
+    _bitten = true;
+    _spray.stop();
+    _crunch.stop();
   }
 
   @override
@@ -83,7 +109,10 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   void dispose() {
     _float.dispose();
     _bite.dispose();
-    _shower.dispose();
+    _lifecycle.dispose();
+    _spray.dispose();
+    _voice.dispose();
+    _crunch.dispose();
     _reaction?.cancel();
     super.dispose();
   }
@@ -92,8 +121,11 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     if (_room == next || _busy) return;
     _reaction?.cancel();
     _bite.reset();
-    _shower.reset();
+    _silence();
+    if (next == Activity.feed) _crunch.prepare();
+    if (next == Activity.wash) _spray.prepare();
     setState(() {
+      _bathing = false;
       _room = next;
       _bursts.clear();
       _treat = null;
@@ -102,6 +134,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   }
 
   void _cheer({Treat? treat}) {
+    if (_bite.isAnimating && treat == null) return;
     _reaction?.cancel();
     if (!_reduced) {
       if (treat != null) _bite.forward(from: 0);
@@ -127,6 +160,9 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
       return;
     }
     _drop = drop;
+    _voice.stop();
+    _bitten = false;
+    if (_reduced) _crunch.play();
     _cheer(treat: treat);
   }
 
@@ -150,6 +186,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     final care = ToothCare.today();
     final slot = care.friendSlot;
     if (slot != null && slot.title == 'Night') {
+      _silence();
       _save(() => ToothCare.setAsleep(slot, !care.asleep));
     }
   }
@@ -162,6 +199,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
+    _silence();
     // Replace the activity picker so Done returns to the dashboard.
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
@@ -171,19 +209,22 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     );
   }
 
-  void _pour() {
-    final care = ToothCare.today();
-    if (_room != Activity.wash || care.asleep) return;
-    if (care.pending != null) {
-      _wash();
-    } else if (care.friendSlot != null) {
-      if (!_reduced) _shower.forward(from: 0);
+  void _flow(bool running) {
+    if (!mounted || _room != Activity.wash) return;
+    if (running && ToothCare.today().friendSlot == null) return;
+    setState(() => _bathing = running);
+    if (running) {
+      _voice.stop();
+      _spray.play();
       _cheer();
+    } else {
+      _spray.stop();
     }
   }
 
   void _shop() {
     if (ModalRoute.of(context)?.isCurrent == true) {
+      _silence();
       Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const ToothShopScreen()));
@@ -259,6 +300,26 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                     ),
                   ),
                   const SizedBox(width: 4),
+                  IconButton(
+                    key: const ValueKey('care-audio'),
+                    tooltip: context.tr(
+                      CareSound.muted ? 'care_unmute' : 'care_mute',
+                    ),
+                    color: ink,
+                    icon: Icon(
+                      CareSound.muted
+                          ? Icons.volume_off_rounded
+                          : Icons.volume_up_rounded,
+                    ),
+                    onPressed: () {
+                      setState(() => CareSound.muted = !CareSound.muted);
+                      if (CareSound.muted) {
+                        _silence();
+                      } else if (_bathing) {
+                        _spray.play();
+                      }
+                    },
+                  ),
                   ActionChip(
                     avatar: const Icon(
                       Icons.monetization_on_rounded,
@@ -422,16 +483,31 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
 
   Widget _stage(ToothCare care, ToothRewards rewards, Activity room) {
     final bed = room == Activity.sleep && care.friendSlot?.title == 'Night';
-    final joy = _reaction != null;
+    final joy = _reaction != null || _bathing;
+    final mouth =
+        const Offset(51, 76) +
+        ToothOutfit.fitPoint(
+          ToothStatus.happy.asset,
+          rewards.hat,
+          const Offset(140, 163),
+          298,
+        );
     final stage = PetStyle(
       hat: rewards.hat,
       stage: rewards.stage,
       child: AnimatedTooth(
         status: joy ? ToothStatus.happy : care.mood,
+        bite: room == Activity.feed ? _bite : null,
+        bathing: _bathing,
         plaque: care.plaque,
         look: widget.look,
         showEvolutionStars: false,
-        onTap: () => _cheer(),
+        onTap: () {
+          if (_bathing || _bite.isAnimating) return;
+          final sad = !joy && care.mood == ToothStatus.sad;
+          _voice.react(happy: !sad);
+          if (!sad) _cheer();
+        },
       ),
     );
     return Stack(
@@ -486,11 +562,9 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
           ),
         if (room == Activity.wash) ...[
           Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(painter: ShowerArt(_shower)),
-            ),
+            child: HandShower(enabled: care.friendSlot != null, onFlow: _flow),
           ),
-          if (care.pending != null || care.friendSlot != null)
+          if (care.pending != null)
             Positioned(
               left: 123,
               top: 20,
@@ -502,7 +576,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                 child: GestureDetector(
                   key: const ValueKey('shower-head'),
                   behavior: HitTestBehavior.opaque,
-                  onTap: _pour,
+                  onTap: _wash,
                 ),
               ),
             ),
@@ -518,22 +592,47 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             Positioned(
               top: 367,
               left: 67 + food.index * 97.0,
-              child: _food(food),
+              child:
+                  _treat == food && _bite.isAnimating
+                      ? const SizedBox.square(dimension: 72)
+                      : _food(food),
             ),
           if (_treat case final food? when !_reduced)
             AnimatedBuilder(
               animation: _bite,
               builder: (context, child) {
-                final t = Curves.easeInOutCubic.transform(_bite.value);
+                final progress = _bite.value;
+                final t = Curves.easeInOutCubic.transform(
+                  (progress / .28).clamp(0, 1),
+                );
                 final start = _drop ?? Offset(103 + food.index * 97.0, 403);
                 final pt =
-                    Offset.lerp(start, const Offset(191, 239), t)! -
+                    Offset.lerp(start, mouth, t)! -
                     Offset(0, (_drop == null ? 52 : 8) * math.sin(math.pi * t));
-                return Positioned(
-                  left: pt.dx - 34,
-                  top: pt.dy - 34,
+                final eaten = Curves.easeInOut.transform(
+                  ((progress - .24) / .09).clamp(0, 1),
+                );
+                return Positioned.fill(
                   child: IgnorePointer(
-                    child: Transform.scale(scale: 1 - t * t, child: child),
+                    child: CustomPaint(
+                      foregroundPainter: Crumbs(food, progress, mouth),
+                      child: Stack(
+                        children: [
+                          if (eaten < 1)
+                            Positioned(
+                              left: pt.dx - 36,
+                              top: pt.dy - 36,
+                              child: Transform.rotate(
+                                angle: (food.index - 1) * .45 * t,
+                                child: Transform.scale(
+                                  scale: (1 - .38 * t) * (1 - eaten),
+                                  child: child,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 );
               },
@@ -607,6 +706,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             onTap: () {
               if (!_popped.add(i)) return;
               if (!_reduced) _bursts[i] = p + _drift(i);
+              if (_popped.length == _spots.length) _voice.react(happy: true);
               _cheer();
             },
             child: SizedBox.square(
@@ -692,7 +792,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
         care.pending != null
             ? 'wash_invite'
             : playable
-            ? (_reaction != null ? 'wash_clean' : 'room_shower')
+            ? (_bathing || _reaction != null ? 'wash_clean' : 'room_shower')
             : 'wash_locked',
       Activity.sleep =>
         care.asleep

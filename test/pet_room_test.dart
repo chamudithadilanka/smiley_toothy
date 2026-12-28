@@ -9,6 +9,8 @@ import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
 import 'package:smiley_toothy/screens/tooth_care/pet_room.dart';
+import 'package:smiley_toothy/screens/tooth_care/care_sound.dart';
+import 'package:smiley_toothy/screens/tooth_care/room_art.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/service/tooth_care.dart';
 import 'package:smiley_toothy/service/tooth_rewards.dart';
@@ -103,6 +105,88 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets('bite follows the food, then the mouth returns to idle', (
+    t,
+  ) async {
+    await show(t);
+    await press(t, 'room-feed');
+    await press(t, 'snack-carrot');
+    final tooth = find.descendant(
+      of: find.byType(PetRoom),
+      matching: find.byType(AnimatedTooth),
+    );
+    final motion = t.widget<AnimatedTooth>(tooth).bite!;
+    expect(motion.value, inInclusiveRange(.28, .32));
+    expect(item('snack-carrot'), findsNothing);
+    await t.pump(const Duration(milliseconds: 320));
+    expect(motion.value, inInclusiveRange(.49, .53));
+    await t.pump(const Duration(seconds: 1));
+    expect(motion.isCompleted, isTrue);
+    expect(item('snack-carrot'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('shower follows the finger and stops on release or cancel', (
+    t,
+  ) async {
+    night.isCompleted = true;
+    await night.save();
+    await ToothCare.wash(night);
+    await show(t);
+    await press(t, 'room-wash');
+    final head = item('shower-head');
+    final start = t.getCenter(head);
+    ShowerArt spray() =>
+        t
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .map((w) => w.painter)
+            .whereType<ShowerArt>()
+            .single;
+    final g = await t.startGesture(start);
+    await g.moveBy(const Offset(-50, 30));
+    await t.pump();
+    await g.moveBy(const Offset(-21, 50));
+    await t.pump(const Duration(seconds: 3));
+    expect(spray().running, isTrue);
+    expect(t.getCenter(head).dx, lessThan(start.dx - 50));
+    expect(t.getCenter(head).dy, greaterThan(start.dy + 60));
+    await g.up();
+    await t.pump();
+    expect(spray().running, isFalse);
+    await t.pump(const Duration(milliseconds: 600));
+    expect(t.getCenter(head), start);
+    final hold = await t.startGesture(start);
+    await t.pump(const Duration(milliseconds: 350));
+    expect(spray().running, isTrue);
+    await hold.cancel();
+    await t.pump();
+    expect(spray().running, isFalse);
+    await press(t, 'shower-head');
+    expect(spray().running, isTrue);
+    await t.pump(const Duration(seconds: 2));
+    expect(spray().running, isFalse);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'care sound preference survives a visit without changing progress',
+    (t) async {
+      await show(t);
+      expect(CareSound.muted, isFalse);
+      await press(t, 'care-audio');
+      expect(CareSound.muted, isTrue);
+      await press(t, 'room-back');
+      await t.tap(find.byType(AnimatedTooth));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 520));
+      expect(find.byIcon(Icons.volume_off_rounded), findsOneWidget);
+      await press(t, 'care-audio');
+      expect(CareSound.muted, isFalse);
+      expect(ToothRewards.read().coins, 0);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   for (final language in ['si', 'ta']) {
     testWidgets('compact $language room, shower and night controls', (t) async {
       night.isCompleted = true;

@@ -277,76 +277,169 @@ class RoomArt extends CustomPainter {
   }
 }
 
-/// A press on the rain head gives an already washed buddy a splash.
 class ShowerArt extends CustomPainter {
-  ShowerArt(this.flow) : super(repaint: flow);
-  final Animation<double> flow;
+  ShowerArt(this.clock, this.center, this.scale, this.running)
+    : super(repaint: clock);
+  final Animation<double> clock;
+  final Offset center;
+  final double scale;
+  final bool running;
+
   @override
   void paint(Canvas c, Size size) {
-    final pipe =
+    final hose =
+        Path()
+          ..moveTo(size.width / 2, -165)
+          ..cubicTo(
+            size.width / 2,
+            center.dy * .55,
+            center.dx,
+            center.dy * .25,
+            center.dx,
+            center.dy - 12 * scale,
+          );
+    final pen =
         Paint()
-          ..strokeWidth = 14
-          ..color = const Color(0xff466a98);
-    c.drawLine(const Offset(200, -160), const Offset(200, 41), pipe);
-    c.drawLine(
-      const Offset(197, -160),
-      const Offset(197, 42),
-      pipe
-        ..strokeWidth = 4
-        ..color = const Color(0xffd7fcff),
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round;
+    void stroke(Path path, double width, Color color) => c.drawPath(
+      path,
+      pen
+        ..color = color
+        ..strokeWidth = width * scale,
     );
+    stroke(hose, 16, const Color(0xff376291));
+    stroke(hose, 12, const Color(0xff75b3df));
+    stroke(hose.shift(Offset(-3 * scale, 0)), 3, const Color(0xffebffff));
+
+    c.save();
+    c.translate(center.dx, center.dy);
+    c.scale(scale);
     final head =
         Path()
-          ..moveTo(128, 65)
-          ..quadraticBezierTo(200, -12, 272, 65)
+          ..moveTo(-72, 12)
+          ..quadraticBezierTo(0, -63, 72, 12)
           ..close();
+    c.drawShadow(head, const Color(0x8834588b), 5, false);
     c.drawPath(
       head,
       Paint()
         ..shader = const LinearGradient(
-          colors: [Color(0xff285cb1), Color(0xff79dfff), Color(0xff2260ac)],
+          colors: [
+            Color(0xff255597),
+            Color(0xff82e8ff),
+            Color(0xff239dd5),
+            Color(0xff184992),
+          ],
+          stops: [0, .38, .72, 1],
         ).createShader(head.getBounds()),
     );
     c.drawOval(
-      const Rect.fromLTWH(127, 55, 146, 21),
-      Paint()..color = const Color(0xffc9fcff),
+      const Rect.fromLTWH(-73, 2, 146, 21),
+      Paint()..color = const Color(0xffcafaff),
     );
     c.drawOval(
-      const Rect.fromLTWH(131, 59, 138, 15),
-      Paint()..color = const Color(0xff2d619a),
+      const Rect.fromLTWH(-69, 6, 138, 15),
+      Paint()..color = const Color(0xff24629e),
     );
-    final pen =
-        Paint()
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = 3;
+    c.drawPath(
+      Path()
+        ..moveTo(-33, -4)
+        ..quadraticBezierTo(-17, -15, 2, -16),
+      pen
+        ..strokeWidth = 4
+        ..color = Colors.white70,
+    );
+    final drop = Paint()..color = Colors.white;
+    final extent = math.max(48.0, (size.height * .85 - center.dy) / scale - 19);
     for (int i = -5; i <= 5; i++) {
-      final x = 200 + 11.0 * i;
-      c.drawCircle(Offset(x, 67), 2, pen..color = Colors.white);
-      if (flow.value == 0 || flow.value == 1) continue;
-      for (int j = 0; j < 6; j++) {
-        final t = (flow.value * 4 + j / 6 + i * .037) % 1;
-        final p = Offset(x + i * 10 * t, 75 + t * 315);
-        final opacity = math.sin(flow.value * math.pi) * (1 - t * t);
+      final x = i * 11.0;
+      c.drawCircle(Offset(x, 14), 2, drop..color = Colors.white);
+      if (!running) continue;
+      final end = Offset(x * 1.52, 19 + extent);
+      c.drawLine(
+        Offset(x, 18),
+        end,
+        pen
+          ..strokeWidth = 3
+          ..color = const Color(0x3037cfff),
+      );
+      for (int j = 0; j < 7; j++) {
+        final t = (clock.value + j / 7 + i * .037) % 1;
+        final f = t * (.5 + .5 * t);
+        final p = Offset(
+          x * (1 + .52 * f) + math.sin(i + j * 4.0) * f * 5,
+          19 + f * extent,
+        );
+        final v = Offset(i * .32, 5 + 12 * t);
         c.drawLine(
           p,
-          p + Offset(i * .42, 13),
+          p + v,
           pen
-            ..color = const Color(0xff22beff).withValues(alpha: opacity)
-            ..strokeWidth = 5,
+            ..strokeWidth = 4
+            ..color = const Color(0xc218baff),
         );
         c.drawLine(
           p,
-          p + Offset(i * .32, 8),
+          p + v * .73,
           pen
-            ..color = Colors.white.withValues(alpha: opacity)
-            ..strokeWidth = 2,
+            ..strokeWidth = 1.8
+            ..color = Colors.white,
         );
       }
+      final u = (2 * clock.value + i * .37) % 1;
+      final splash =
+          end + Offset((i.isEven ? 1 : -1) * 22 * u, -108 * u * (1 - u));
+      c.drawCircle(splash, 4 * (1 - u), drop..color = Colors.white);
+      if (i.isEven) {
+        c.drawOval(
+          Rect.fromCenter(center: end, width: 8 + u * 29, height: 3 + u * 7),
+          pen
+            ..strokeWidth = 2
+            ..color = Colors.white.withValues(alpha: 1 - u),
+        );
+      }
+    }
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(ShowerArt old) =>
+      old.clock != clock ||
+      old.center != center ||
+      old.running != running ||
+      old.scale != scale;
+}
+
+class Crumbs extends CustomPainter {
+  const Crumbs(this.food, this.progress, this.mouth);
+  final Offset mouth;
+  final Treat food;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final color = switch (food) {
+      Treat.apple => const Color(0xffea405e),
+      Treat.melon => const Color(0xffff737b),
+      Treat.carrot => const Color(0xffff9c28),
+    };
+    final paint = Paint();
+    for (int i = 0; i < 10; i++) {
+      final p = ((progress - .29 - (i % 3) * .014) / .28).clamp(0.0, 1.0);
+      if (p == 0 || p == 1) continue;
+      final x = (i.isEven ? 1 : -1) * (13 + math.sqrt(p) * (16 + 4 * i));
+      final y = p * (87 * p - 30 - (i % 4) * 16);
+      paint.color = (i % 3 == 0 ? const Color(0xffffe5a9) : color).withValues(
+        alpha: 1 - p * p,
+      );
+      canvas.drawCircle(mouth + Offset(x, y), (2 + i % 3) * (1 - p), paint);
     }
   }
 
   @override
-  bool shouldRepaint(ShowerArt old) => flow != old.flow;
+  bool shouldRepaint(Crumbs old) =>
+      old.progress != progress || old.food != food || old.mouth != mouth;
 }
 
 class FruitArt extends CustomPainter {

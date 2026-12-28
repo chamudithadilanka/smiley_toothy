@@ -218,6 +218,49 @@ void main() {
     },
   );
 
+  test('new accessories have increasing prices and only charge once', () async {
+    final items = Headwear.values.skip(Headwear.halo.index + 1);
+    final total = items.fold<int>(0, (sum, item) => sum + item.price);
+    await settings.put('totalRewards', total);
+    var balance = total;
+    var previous = Headwear.halo.price;
+    for (final item in items) {
+      expect(item.price, greaterThan(previous));
+      previous = item.price;
+      expect(await ToothRewards.equip(item), isFalse);
+      expect(await ToothRewards.equip(item, purchase: true), isTrue);
+      balance -= item.price;
+      expect(ToothRewards.read().coins, balance);
+      expect(ToothRewards.read().xp, total);
+    }
+    for (final item in items) {
+      expect(await ToothRewards.equip(item), isTrue);
+      expect(ToothRewards.read().coins, 0);
+      expect(ToothRewards.read().hat, item);
+    }
+  });
+
+  testWidgets('a locked accessory previews savings and cannot overspend', (
+    t,
+  ) async {
+    await settings.put('totalRewards', 40);
+    await localization.setLanguage('ta');
+    await t.pumpWidget(const MaterialApp(home: ToothShopScreen()));
+    await tap(t, find.byKey(const ValueKey('shop-dragon')));
+    final slider = t.widget<LinearProgressIndicator>(
+      find.byKey(const ValueKey('shop-savings')),
+    );
+    expect(slider.value, closeTo(40 / 500, .001));
+    expect(
+      t
+          .widget<FilledButton>(find.byKey(const ValueKey('shop-confirm')))
+          .onPressed,
+      isNull,
+    );
+    expect(ToothRewards.read().coins, 40);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'compact shop previews, buys and reverts a theme, then claims a gift',
     (tester) async {

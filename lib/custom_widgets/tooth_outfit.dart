@@ -33,6 +33,52 @@ class ToothOutfit extends StatelessWidget {
   final bool showEvolutionStars;
   final Widget? child;
 
+  // Accessory headroom shrinks the character around its bottom center.
+  // Keep interactions (like feeding) aligned with the same point on its face.
+  static Offset fitPoint(
+    String asset,
+    Headwear hat,
+    Offset point,
+    double side,
+  ) {
+    final pivot = Offset(side / 2, side);
+    final scale = 160 / (160 + _fit(asset, hat).$4);
+    return pivot + (point - pivot) * scale;
+  }
+
+  static (double, double, double, double) _fit(String asset, Headwear hat) {
+    // Crown center, top and width in a 160 x 160 BoxFit.contain viewport.
+    final (x, y, w) = switch (asset.split('/').last) {
+      'happy.png' => (73.0, 37.0, 91.0),
+      'sad.png' => (79.0, 21.0, 106.0),
+      'splash_screen_teeth.png' => (80.0, 40.0, 71.0),
+      'lovly_tooth.png' => (76.0, 33.0, 97.0),
+      'smile_teeth_with_brush.png' => (74.0, 10.0, 111.0),
+      'hello.png' => (80.0, 20.0, 88.0),
+      'crash.png' => (76.0, 35.0, 87.0),
+      _ => (80.0, 24.0, 105.0),
+    };
+    final top =
+        y -
+        w *
+            switch (hat) {
+              Headwear.original => 0.0,
+              Headwear.cap => .36,
+              Headwear.bow => .19,
+              Headwear.wizard => .56,
+              Headwear.crown => .34,
+              Headwear.kitten => .35,
+              Headwear.berry || Headwear.pirate => .44,
+              Headwear.headphones => .22,
+              Headwear.panda => .43,
+              Headwear.bunny => .54,
+              Headwear.dragon => .49,
+              _ => .25,
+            };
+    final shift = math.max(0.0, 4 - top);
+    return (x, y, w, shift);
+  }
+
   @override
   Widget build(BuildContext context) {
     final artwork = Image.asset(
@@ -78,29 +124,7 @@ class ToothOutfit extends StatelessWidget {
     if (hat == Headwear.original && stage == Growth.seed) {
       return face;
     }
-    // Crown center, top and width in a 160 x 160 BoxFit.contain viewport.
-    final (x, y, w) = switch (asset.split('/').last) {
-      'happy.png' => (73.0, 37.0, 91.0),
-      'sad.png' => (79.0, 21.0, 106.0),
-      'splash_screen_teeth.png' => (80.0, 40.0, 71.0),
-      'lovly_tooth.png' => (76.0, 33.0, 97.0),
-      'smile_teeth_with_brush.png' => (74.0, 10.0, 111.0),
-      'hello.png' => (80.0, 20.0, 88.0),
-      'crash.png' => (76.0, 35.0, 87.0),
-      _ => (80.0, 24.0, 105.0),
-    };
-    final top =
-        y -
-        w *
-            switch (hat) {
-              Headwear.original => 0.0,
-              Headwear.cap => .36,
-              Headwear.bow => .19,
-              Headwear.wizard => .56,
-              Headwear.crown => .34,
-              _ => .25,
-            };
-    final shift = math.max(0.0, 4 - top);
+    final (x, y, w, shift) = _fit(asset, hat);
     final scale = 160 / (160 + shift);
     return Center(
       child: AspectRatio(
@@ -164,7 +188,14 @@ class _Accessory extends CustomPainter {
       canvas.rotate(-.115);
       _cap(canvas);
     } else {
-      canvas.rotate(-.09);
+      if (const {
+        Headwear.halo,
+        Headwear.wizard,
+        Headwear.flower,
+        Headwear.crown,
+      }.contains(hat)) {
+        canvas.rotate(-.09);
+      }
       _special(canvas, hat);
     }
     canvas.restore();

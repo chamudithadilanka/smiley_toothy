@@ -1,5 +1,13 @@
 part of 'tooth_outfit.dart';
 
+Paint _stroke(Color color, double width) =>
+    Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+
 void _special(Canvas c, Headwear hat) {
   const gold = [Color(0xfffff1a2), Color(0xffffb124), Color(0xffef730a)];
   const violet = [Color(0xffaa83ff), Color(0xff5431c5), Color(0xff302175)];
@@ -32,7 +40,247 @@ void _special(Canvas c, Headwear hat) {
     );
   }
 
+  const mint = [Color(0xffaeffee), Color(0xff33dbc8), Color(0xff05788a)];
+  const peach = [Color(0xfffff7ed), Color(0xffffccba), Color(0xffdd7380)];
+  const pink = [Color(0xffffd2de), Color(0xffff72a0), Color(0xffbc2f6b)];
+  const ink = [Color(0xff526189), Color(0xff222647), Color(0xff111630)];
+  const frost = [Colors.white, Color(0xfff4faff), Color(0xff89b7dc)];
+  void oval(double x, double y, double w, double h, List<Color> colors) {
+    shape(
+      Path()
+        ..addOval(Rect.fromCenter(center: Offset(x, y), width: w, height: h)),
+      colors,
+    );
+  }
+
+  void pair(void Function() draw) {
+    for (final side in [-1.0, 1.0]) {
+      c.save();
+      c.scale(side, 1);
+      draw();
+      c.restore();
+    }
+  }
+
+  void band(List<Color> colors) {
+    shape(
+      Path()
+        ..moveTo(-44, 13)
+        ..cubicTo(-37, -22, 37, -22, 44, 13)
+        ..quadraticBezierTo(40, 17, 37, 12)
+        ..cubicTo(23, -5, -23, -5, -37, 12)
+        ..quadraticBezierTo(-40, 17, -44, 13)
+        ..close(),
+      colors,
+    );
+  }
+
   switch (hat) {
+    case Headwear.kitten:
+      pair(() {
+        shape(
+          Path()
+            ..moveTo(11, -7)
+            ..quadraticBezierTo(23, -30, 39, -33)
+            ..cubicTo(46, -33, 47, -5, 39, 9)
+            ..close(),
+          mint,
+        );
+        shape(
+          Path()
+            ..moveTo(20, -7)
+            ..quadraticBezierTo(30, -24, 37, -25)
+            ..quadraticBezierTo(40, -10, 35, 1)
+            ..close(),
+          pink,
+        );
+      });
+      band(mint);
+      gem(0, -8, 6, const Color(0xffffbe39));
+      c.drawCircle(
+        const Offset(0, -6),
+        1.6,
+        Paint()..color = const Color(0xffa8560a),
+      );
+    case Headwear.berry:
+      const berry = [Color(0xffff98a3), Color(0xffff405c), Color(0xffad1445)];
+      shape(
+        Path()
+          ..moveTo(-38, 4)
+          ..cubicTo(-38, -46, 38, -46, 38, 4)
+          ..quadraticBezierTo(0, -6, -38, 4)
+          ..close(),
+        berry,
+      );
+      for (final p in const [
+        Offset(-24, -11),
+        Offset(-11, -20),
+        Offset(0, -10),
+        Offset(11, -20),
+        Offset(24, -11),
+      ]) {
+        c.drawOval(
+          Rect.fromCenter(center: p, width: 3.4, height: 6),
+          Paint()..color = const Color(0xffffedaa),
+        );
+      }
+      for (final angle in [-1.04, 0.0, 1.04]) {
+        c.save();
+        c.translate(0, -29);
+        c.rotate(angle);
+        oval(0, -7, 9, 16, mint);
+        c.restore();
+      }
+      shape(
+        Path()
+          ..moveTo(-41, 0)
+          ..quadraticBezierTo(0, -13, 41, 0)
+          ..quadraticBezierTo(46, 6, 40, 11)
+          ..quadraticBezierTo(0, 0, -40, 11)
+          ..quadraticBezierTo(-46, 6, -41, 0)
+          ..close(),
+        pink,
+      );
+    case Headwear.panda:
+      pair(() {
+        oval(30, -26, 25, 25, ink);
+        oval(30, -26, 13, 13, pink);
+      });
+      shape(
+        Path()
+          ..moveTo(-40, 9)
+          ..cubicTo(-43, -47, 43, -47, 40, 9)
+          ..quadraticBezierTo(0, 2, -40, 9)
+          ..close(),
+        frost,
+      );
+      pair(() {
+        c.translate(15, -11);
+        c.rotate(-.45);
+        oval(0, 0, 13, 17, ink);
+        gem(-1, -1, 3.4, const Color(0xff12132a));
+        oval(10, 1, 7, 4, pink);
+      });
+      oval(0, -5, 8, 5, ink);
+      c.drawPath(
+        Path()
+          ..moveTo(-5, -2)
+          ..quadraticBezierTo(0, 3, 5, -2),
+        _stroke(const Color(0xff29335a), 1.6),
+      );
+    case Headwear.headphones:
+      final arc =
+          Path()
+            ..moveTo(-48, 28)
+            ..cubicTo(-50, -28, 50, -28, 48, 28);
+      c.drawPath(arc, _stroke(const Color(0xff33216d), 10));
+      c.drawPath(arc, _stroke(const Color(0xffa37bff), 6));
+      c.drawPath(arc, _stroke(const Color(0xff6dfff9), 2));
+      pair(() {
+        c.translate(48, 30);
+        c.rotate(-.12);
+        oval(-3, 0, 16, 34, ink);
+        oval(2, 0, 17, 30, violet);
+        oval(4, 0, 10, 19, mint);
+        c.drawPath(
+          Path()
+            ..moveTo(5, -5)
+            ..lineTo(2, 0)
+            ..lineTo(6, 0)
+            ..lineTo(3, 5),
+          _stroke(Colors.white, 1.8),
+        );
+      });
+    case Headwear.bunny:
+      pair(() {
+        c.translate(18, -4);
+        c.rotate(.29);
+        oval(0, -22, 21, 49, peach);
+        oval(0, -23, 10, 34, pink);
+      });
+      band(peach);
+      pair(() => oval(7, -7, 14, 11, pink));
+      gem(0, -7, 5, const Color(0xffffc345));
+    case Headwear.pirate:
+      shape(
+        Path()
+          ..moveTo(-37, 7)
+          ..lineTo(-46, -19)
+          ..quadraticBezierTo(-45, -25, -28, -20)
+          ..cubicTo(-15, -48, 15, -48, 28, -20)
+          ..quadraticBezierTo(45, -25, 46, -19)
+          ..lineTo(37, 7)
+          ..quadraticBezierTo(0, -2, -37, 7)
+          ..close(),
+        ink,
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(-42, -16)
+          ..lineTo(-35, 4)
+          ..quadraticBezierTo(0, -6, 35, 4)
+          ..lineTo(42, -16),
+        _stroke(const Color(0xffffc653), 4),
+      );
+      oval(0, -19, 21, 21, gold);
+      oval(0, -19, 16, 16, ink);
+      final anchor = _stroke(Colors.white, 1.8);
+      c.drawCircle(const Offset(0, -23), 1.8, anchor);
+      c.drawPath(
+        Path()
+          ..moveTo(0, -21)
+          ..lineTo(0, -14)
+          ..moveTo(-5, -18)
+          ..quadraticBezierTo(0, -10, 5, -18)
+          ..moveTo(-3, -20)
+          ..lineTo(3, -20),
+        anchor,
+      );
+    case Headwear.dragon:
+      pair(() {
+        shape(
+          Path()
+            ..moveTo(18, -15)
+            ..quadraticBezierTo(39, -23, 39, -45)
+            ..quadraticBezierTo(54, -18, 30, -4)
+            ..close(),
+          gold,
+        );
+        shape(
+          Path()
+            ..moveTo(21, -11)
+            ..lineTo(50, -19)
+            ..lineTo(43, -6)
+            ..lineTo(50, -7)
+            ..lineTo(30, 8)
+            ..close(),
+          mint,
+        );
+      });
+      shape(
+        Path()
+          ..moveTo(-39, 9)
+          ..cubicTo(-37, -39, 37, -39, 39, 9)
+          ..quadraticBezierTo(0, -1, -39, 9)
+          ..close(),
+        mint,
+      );
+      pair(() {
+        oval(19, -11, 14, 14, gold);
+        oval(19, -11, 6, 10, ink);
+        gem(17, -14, 1.5, Colors.white);
+      });
+      shape(
+        Path()
+          ..moveTo(0, -37)
+          ..lineTo(7, -22)
+          ..lineTo(0, -14)
+          ..lineTo(-7, -22)
+          ..close(),
+        gold,
+      );
+      oval(0, -2, 27, 14, mint);
+      pair(() => oval(6, -2, 3, 4, ink));
     case Headwear.crown:
       shape(
         Path()

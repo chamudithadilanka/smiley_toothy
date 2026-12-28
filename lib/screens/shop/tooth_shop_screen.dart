@@ -45,7 +45,11 @@ class ShopLink extends StatelessWidget {
               Badge(
                 isLabelVisible: state.hasGift,
                 backgroundColor: const Color(0xffff485c),
-                child: const SizedBox(width: 42, height: 34, child: ToothShopIcon()),
+                child: const SizedBox(
+                  width: 42,
+                  height: 34,
+                  child: ToothShopIcon(),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -267,6 +271,64 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
                         style: const TextStyle(color: _sub),
                       ),
                     ),
+                  if (need > 0 && item is Headwear) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.monetization_on_rounded,
+                          color: Color(0xffe7940d),
+                          size: 20,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            ctx.tr('pet_coins'),
+                            style: const TextStyle(
+                              color: _ink,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${state.coins} / $price',
+                          style: const TextStyle(
+                            color: _ink,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(
+                        begin: 0,
+                        end: (state.coins / price).clamp(0.0, 1.0),
+                      ),
+                      duration:
+                          MediaQuery.disableAnimationsOf(ctx)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 460),
+                      curve: Curves.easeOutCubic,
+                      builder:
+                          (_, value, _) => LinearProgressIndicator(
+                            key: const ValueKey('shop-savings'),
+                            value: value,
+                            color: theme.accent(look),
+                            backgroundColor: theme
+                                .accent(look)
+                                .withValues(alpha: .12),
+                            borderRadius: BorderRadius.circular(8),
+                            minHeight: 8,
+                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      ctx.tr('pet_hint'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 13, color: _sub),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   FilledButton(
                     key: const ValueKey('shop-confirm'),
