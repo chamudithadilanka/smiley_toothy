@@ -4,6 +4,7 @@ import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'dart:async';
 import 'animated_tooth.dart';
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
 import '../../tooth_care/care_builder.dart';
 import '../../tooth_care/bedtime_scene.dart';
 import '../../tooth_care/pet_room.dart';
@@ -12,8 +13,10 @@ import '../../../service/tooth_care.dart';
 
 class BreathingTooth extends StatefulWidget {
   final ProfileLook look;
+  final double diameter;
   const BreathingTooth({
     super.key,
+    this.diameter = 260,
     this.look = ProfileLook.classic,
     this.openCalendar,
   });
@@ -243,15 +246,19 @@ class _BreathingToothState extends State<BreathingTooth>
     final pending = care.pending;
     if (care.asleep) {
       return SizedBox.square(
-        dimension: 260,
-        child: BedtimeScene(
-          asleep: true,
-          label: localization.t('care_dream'),
-          onToggle: () => _visit(care),
+        dimension: widget.diameter,
+        child: Transform.scale(
+          scale: 1.32,
+          child: BedtimeScene(
+            asleep: true,
+            label: localization.t('care_dream'),
+            onToggle: () => _visit(care),
+          ),
         ),
       );
     }
     final config = _getMoodConfig(status);
+    final bubbleHeight = (widget.diameter * .17).clamp(36.0, 46.0);
     final message =
         pending != null
             ? localization.t('wash_invite')
@@ -259,144 +266,141 @@ class _BreathingToothState extends State<BreathingTooth>
             ? localization.t('tooth_both')
             : config.messages[_messageIndex % config.messages.length];
 
-    return SizedBox(
-      width: 260,
-      height: 260,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: Semantics(
-                label: localization.t('care_play'),
-                button: true,
-                child: AnimatedTooth(
-                  status: status,
-                  plaque: care.plaque,
-                  look: widget.look,
-                  showEvolutionStars: false,
-                  onTap: () => _visit(care),
-                ),
-              ),
-            ),
-          ),
-          if (widget.look != ProfileLook.classic)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ExcludeSemantics(
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (final (x, y, size) in const [
-                        (1.1, -.89, 25.0),
-                        (1.22, -.65, 11.0),
-                        (-1.14, .8, 21.0),
-                        (-1.25, .59, 10.0),
-                      ])
-                        Align(
-                          alignment: Alignment(x, y),
-                          child: Transform.rotate(
-                            angle: x * .21,
-                            child: Icon(
-                              widget.look.pink && size > 15
-                                  ? Icons.favorite_rounded
-                                  : Icons.auto_awesome_rounded,
-                              color:
-                                  size > 15
-                                      ? widget.look.nameColor
-                                      : Colors.white,
-                              size: size,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-          if (pending != null)
-            Positioned(
-              bottom: 0,
-              left: 12,
-              right: 12,
-              child: Center(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: widget.look.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 4,
-                  ),
-                  onPressed: () => openToothWash(context, pending),
-                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                  label: Text(
-                    localization.t('wash_title'),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-            ),
-          if (showBubble)
-            Positioned(
-              top: -MediaQuery.sizeOf(context).width * .11,
-              left: -16,
-              right: -16,
-              height: (MediaQuery.sizeOf(context).width * .135).clamp(
-                40.0,
-                58.0,
-              ),
-              child: SlideTransition(
-                position: _bubbleSlide,
-                child: FadeTransition(
-                  opacity: _bubbleOpacity,
-                  child: ScaleTransition(
-                    scale: _bubbleScale,
-                    child: _PremiumBubble(
-                      message: message,
-                      color: widget.look.primary,
-                      icon: config.icon,
-                      shimmer: _shimmer,
-                      shimmerCtrl: _shimmerController,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox.square(
+          dimension: widget.diameter,
+          child: Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: Semantics(
+                    label: localization.t('care_play'),
+                    button: true,
+                    child: AnimatedTooth(
+                      status: status,
+                      frame: ToothFrame.dashboard,
+                      plaque: care.plaque,
+                      look: widget.look,
+                      showEvolutionStars: false,
+                      onTap: () => _visit(care),
                     ),
                   ),
                 ),
               ),
-            ),
-          if (particles.isNotEmpty)
-            IgnorePointer(
-              child: TweenAnimationBuilder<double>(
-                key: ObjectKey(particles),
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 1400),
-                onEnd: () => setState(() => particles = []),
-                builder: (_, value, child) {
-                  final distance = Curves.easeOutCubic.transform(value);
-                  return Stack(
-                    alignment: Alignment.center,
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (final p in particles)
-                        Transform.translate(
-                          offset: Offset(p.endX, p.endY) * distance,
-                          child: Transform.rotate(
-                            angle: p.rotation * distance,
-                            child: Opacity(
-                              opacity: 1 - value,
-                              child: Text(
-                                p.emoji,
-                                style: TextStyle(fontSize: p.size),
+              if (widget.look != ProfileLook.classic)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          for (final (x, y, size) in const [
+                            (1.1, -.89, 25.0),
+                            (1.22, -.65, 11.0),
+                            (-1.14, .8, 21.0),
+                            (-1.25, .59, 10.0),
+                          ])
+                            Align(
+                              alignment: Alignment(x, y),
+                              child: Transform.rotate(
+                                angle: x * .21,
+                                child: Icon(
+                                  widget.look.pink && size > 15
+                                      ? Icons.favorite_rounded
+                                      : Icons.auto_awesome_rounded,
+                                  color:
+                                      size > 15
+                                          ? widget.look.nameColor
+                                          : Colors.white,
+                                  size: size,
+                                ),
                               ),
                             ),
-                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+              if (showBubble)
+                Positioned(
+                  top: widget.diameter * .95,
+                  left: -16,
+                  right: -16,
+                  height: bubbleHeight,
+                  child: SlideTransition(
+                    position: _bubbleSlide,
+                    child: FadeTransition(
+                      opacity: _bubbleOpacity,
+                      child: ScaleTransition(
+                        scale: _bubbleScale,
+                        child: _PremiumBubble(
+                          message: message,
+                          color: widget.look.primary,
+                          icon: config.icon,
+                          shimmer: _shimmer,
+                          shimmerCtrl: _shimmerController,
                         ),
-                    ],
-                  );
-                },
-              ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (particles.isNotEmpty)
+                IgnorePointer(
+                  child: TweenAnimationBuilder<double>(
+                    key: ObjectKey(particles),
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 1400),
+                    onEnd: () => setState(() => particles = []),
+                    builder: (_, value, child) {
+                      final distance = Curves.easeOutCubic.transform(value);
+                      return Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          for (final p in particles)
+                            Transform.translate(
+                              offset: Offset(p.endX, p.endY) * distance,
+                              child: Transform.rotate(
+                                angle: p.rotation * distance,
+                                child: Opacity(
+                                  opacity: 1 - value,
+                                  child: Text(
+                                    p.emoji,
+                                    style: TextStyle(fontSize: p.size),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (pending != null) ...[
+          SizedBox(height: bubbleHeight),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: widget.look.primary,
+              foregroundColor: Colors.white,
+              elevation: 4,
             ),
+            onPressed: () => openToothWash(context, pending),
+            icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+            label: Text(
+              localization.t('wash_title'),
+              textAlign: TextAlign.center,
+            ),
+          ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -424,6 +428,13 @@ class _PremiumBubble extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Transform.translate(
+              offset: const Offset(0, 1),
+              child: CustomPaint(
+                size: const Size(16, 8),
+                painter: const _TailPainter(),
+              ),
+            ),
             DecoratedBox(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -492,13 +503,6 @@ class _PremiumBubble extends StatelessWidget {
                 ),
               ),
             ),
-            Transform.translate(
-              offset: const Offset(0, -1),
-              child: CustomPaint(
-                size: const Size(16, 8),
-                painter: const _TailPainter(),
-              ),
-            ),
           ],
         ),
       ),
@@ -512,8 +516,9 @@ class _TailPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path =
         Path()
-          ..lineTo(size.width / 2, size.height)
-          ..lineTo(size.width, 0)
+          ..moveTo(0, size.height)
+          ..lineTo(size.width / 2, 0)
+          ..lineTo(size.width, size.height)
           ..close();
     canvas.drawPath(path, Paint()..color = Colors.white);
   }

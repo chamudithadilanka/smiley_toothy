@@ -334,6 +334,48 @@ void main() {
     },
   );
 
+  testWidgets('Home stays fixed and fits above the navigation bar', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 16);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 16);
+    addTearDown(tester.view.reset);
+    await settings.put('lastCheckInDate', DateTime.now().toIso8601String());
+    await HivService.startNewBrush();
+    for (final size in const [Size(320, 568), Size(390, 844), Size(740, 390)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          extendBody: true,
+          body: const SafeArea(bottom: false, child: HomeScreen()),
+          bottomNavigationBar: CustomBottomNavBar(
+            selectedIndex: 0,
+            onItemTapped: (_) {},
+          ),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(seconds: 1));
+      final ring = find.byKey(const ValueKey('home-ring'));
+      final reminders = find.byKey(const ValueKey('home-reminders'));
+      final shop = find.byKey(const ValueKey('open-shop'));
+      final navTop = tester.getTopLeft(find.byType(CustomBottomNavBar)).dy;
+      expect(tester.getBottomRight(shop).dy, lessThan(navTop));
+      expect(tester.getBottomRight(ring).dy, lessThan(navTop));
+      expect(shop.hitTestable(), findsOneWidget);
+      expect(find.descendant(of: find.byType(HomeScreen),
+          matching: find.byType(Scrollable)), findsNothing);
+      final position = tester.getTopLeft(ring);
+      if (size.height > size.width) {
+        expect(position.dy - tester.getBottomRight(reminders).dy, closeTo(35, .1));
+      }
+      await tester.dragFrom(tester.getCenter(ring), const Offset(0, -90));
+      await tester.pump();
+      expect(tester.getTopLeft(ring), position);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Home has a single shop card beside Daily Streak', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 568);

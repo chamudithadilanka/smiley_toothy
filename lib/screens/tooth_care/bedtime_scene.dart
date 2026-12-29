@@ -98,10 +98,10 @@ class _BedtimeSceneState extends State<BedtimeScene>
                           child: Stack(
                             children: [
                               Positioned(
-                                left: 65,
-                                top: 64 + 14 * sleep - rise * 3,
-                                width: 230,
-                                height: 200,
+                                left: 38,
+                                top: 55 + 2 * sleep - rise * 3,
+                                width: 284,
+                                height: 284 * 624 / 720,
                                 child: PorcelainTooth(
                                   child: CustomPaint(
                                     foregroundPainter: _Lids(sleep),
@@ -332,7 +332,10 @@ class _Bed extends CustomPainter {
     if (sleep > 0) {
       c.drawRRect(
         RRect.fromLTRBR(28, 87, 332, 332, const Radius.circular(50)),
-        fill(const Color(0xff202066).withValues(alpha: .13 * sleep)),
+        shade(const Rect.fromLTRB(28, 87, 332, 138), [
+          const Color(0x00202066),
+          const Color(0xff202066).withValues(alpha: .13 * sleep),
+        ]),
       );
     }
     c.drawLine(

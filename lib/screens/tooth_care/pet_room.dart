@@ -20,6 +20,7 @@ import 'food_corner.dart';
 import 'hand_shower.dart';
 import 'meal_reaction.dart';
 import 'room_art.dart';
+import 'room_meter.dart';
 import 'tooth_wash_screen.dart';
 
 class PetRoom extends StatefulWidget {
@@ -38,7 +39,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   final _bursts = <int, Offset>{};
   static const _spots = [
     Offset(57, 107),
-    Offset(180, 49),
+    Offset(142, 43),
     Offset(308, 142),
     Offset(67, 245),
     Offset(338, 285),
@@ -369,161 +370,197 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     final top =
         night
             ? const Color(0xff26265c)
+            : room == Activity.feed
+            ? const Color(0xffffdbb6)
             : Color.lerp(Colors.white, accent, .15)!;
     final ink = night ? Colors.white : const Color(0xff243358);
-    return Scaffold(
-      backgroundColor: top,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 5, 12, 6),
-              child: Row(
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 5, 12, 6),
+      child: Row(
+        children: [
+          IconButton.filledTonal(
+            key: const ValueKey('room-back'),
+            tooltip: context.tr('back'),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: accent,
+            ),
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: () => Navigator.pop(context),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconButton.filledTonal(
-                    key: const ValueKey('room-back'),
-                    tooltip: context.tr('back'),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: accent,
+                  Text(
+                    context.tr('room_title'),
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
                     ),
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: () => Navigator.pop(context),
+                    maxLines: 1,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.tr('room_title'),
-                          style: TextStyle(
-                            color: ink,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          localization.format('pet_level', {
-                            'n': rewards.stage.index + 1,
-                          }),
-                          style: TextStyle(
-                            color: ink.withValues(alpha: .8),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    localization.format('pet_level', {
+                      'n': rewards.stage.index + 1,
+                    }),
+                    style: TextStyle(
+                      color: ink.withValues(alpha: .8),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    key: const ValueKey('care-audio'),
-                    tooltip: context.tr(
-                      CareSound.muted ? 'care_unmute' : 'care_mute',
-                    ),
-                    color: ink,
-                    icon: Icon(
-                      CareSound.muted
-                          ? Icons.volume_off_rounded
-                          : Icons.volume_up_rounded,
-                    ),
-                    onPressed: () {
-                      setState(() => CareSound.muted = !CareSound.muted);
-                      if (CareSound.muted) {
-                        _silence();
-                      } else if (_bathing) {
-                        _spray.play();
-                      }
-                    },
-                  ),
-                  ActionChip(
-                    avatar: const Icon(
-                      Icons.monetization_on_rounded,
-                      color: Color(0xffed9b11),
-                      size: 22,
-                    ),
-                    label: Text(
-                      '${rewards.coins}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xff694120),
-                      ),
-                    ),
-                    tooltip: context.tr('pet_shop'),
-                    backgroundColor: Colors.white,
-                    side: BorderSide.none,
-                    shape: const StadiumBorder(),
-                    onPressed: _shop,
                   ),
                 ],
               ),
             ),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final height = math.min(
-                    box.maxWidth * 1.36,
-                    math.max(292.0, box.maxHeight - 148),
-                  );
-                  return SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        AnimatedSwitcher(
-                          duration:
-                              _reduced
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 280),
-                          child: SizedBox(
-                            key: ValueKey(room),
-                            height: height,
-                            width: box.maxWidth,
-                            child: ClipRect(
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  RepaintBoundary(
-                                    child: CustomPaint(
-                                      painter: RoomArt(room, accent),
-                                    ),
-                                  ),
-                                  FittedBox(
-                                    fit: BoxFit.contain,
-                                    alignment: Alignment.bottomCenter,
-                                    child: SizedBox(
-                                      width: 400,
-                                      height: 470,
-                                      child: _stage(care, rewards, room),
-                                    ),
-                                  ),
-                                ],
-                              ),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            key: const ValueKey('care-audio'),
+            tooltip: context.tr(CareSound.muted ? 'care_unmute' : 'care_mute'),
+            color: ink,
+            icon: Icon(
+              CareSound.muted
+                  ? Icons.volume_off_rounded
+                  : Icons.volume_up_rounded,
+            ),
+            onPressed: () {
+              setState(() => CareSound.muted = !CareSound.muted);
+              if (CareSound.muted) {
+                _silence();
+              } else if (_bathing) {
+                _spray.play();
+              }
+            },
+          ),
+          ActionChip(
+            avatar: const Icon(
+              Icons.monetization_on_rounded,
+              color: Color(0xffed9b11),
+              size: 22,
+            ),
+            label: Text(
+              '${rewards.coins}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                color: Color(0xff694120),
+              ),
+            ),
+            tooltip: context.tr('pet_shop'),
+            backgroundColor: Colors.white,
+            side: BorderSide.none,
+            shape: const StadiumBorder(),
+            onPressed: _shop,
+          ),
+        ],
+      ),
+    );
+    final controls = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: _controls(care, rewards, room, accent),
+    );
+    final safe = MediaQuery.paddingOf(context);
+    final side = math.max(safe.left, safe.right);
+    return Scaffold(
+      backgroundColor: top,
+      body: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final wide =
+                    box.maxWidth - 2 * side >= 600 &&
+                    MediaQuery.orientationOf(context) == Orientation.landscape;
+                const headerHeight = 59.0;
+                const controlsHeight = 88.0;
+                final toolbarHeight =
+                    wide ? controlsHeight : headerHeight + controlsHeight;
+                final insets = EdgeInsets.only(
+                  left: side,
+                  right: side,
+                  top: safe.top + toolbarHeight,
+                );
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: SystemUiOverlayStyle(
+                    statusBarColor: Colors.transparent,
+                    statusBarIconBrightness:
+                        night ? Brightness.light : Brightness.dark,
+                    statusBarBrightness:
+                        night ? Brightness.dark : Brightness.light,
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      AnimatedSwitcher(
+                        duration:
+                            _reduced
+                                ? Duration.zero
+                                : const Duration(milliseconds: 280),
+                        child: _scene(care, rewards, room, accent, insets),
+                      ),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                top.withValues(alpha: .82),
+                                top.withValues(alpha: .45),
+                                top.withValues(alpha: 0),
+                              ],
+                              stops: const [0, .55, 1],
+                            ),
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              side,
+                              safe.top,
+                              side,
+                              0,
+                            ),
+                            child: SizedBox(
+                              height: toolbarHeight,
+                              child:
+                                  wide
+                                      ? Row(
+                                        children: [
+                                          Expanded(child: header),
+                                          Expanded(child: controls),
+                                        ],
+                                      )
+                                      : Column(
+                                        children: [
+                                          SizedBox(
+                                            height: headerHeight,
+                                            child: header,
+                                          ),
+                                          controls,
+                                        ],
+                                      ),
                             ),
                           ),
                         ),
-                        Container(
-                          width: double.infinity,
-                          constraints: BoxConstraints(
-                            minHeight: math.max(0, box.maxHeight - height),
-                          ),
-                          color: Colors.white,
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 520),
-                            child: _controls(care, rewards, room, accent),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
-            ColoredBox(
+          ),
+          SafeArea(
+            top: false,
+            bottom: false,
+            child: ColoredBox(
               color: Colors.white,
               child: SafeArea(
                 top: false,
@@ -544,9 +581,66 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _scene(
+    ToothCare care,
+    ToothRewards rewards,
+    Activity room,
+    Color accent,
+    EdgeInsets insets,
+  ) {
+    return Stack(
+      key: ValueKey('background-${room.name}'),
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(
+          child: CustomPaint(painter: RoomArt(room, accent, insets)),
+        ),
+        Padding(
+          padding: insets,
+          child: ClipRect(
+            key: ValueKey(room),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                FittedBox(
+                  fit: BoxFit.contain,
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    width: 400,
+                    height: 470,
+                    child: _stage(care, rewards, room),
+                  ),
+                ),
+                if (room == Activity.feed && _mealReaction != null)
+                  IgnorePointer(
+                    child: LayoutBuilder(
+                      builder:
+                          (context, box) => FittedBox(
+                            fit: BoxFit.contain,
+                            alignment: Alignment.topCenter,
+                            child: SizedBox(
+                              width: 400,
+                              height: 470,
+                              child: MealBubble(
+                                reaction: _mealReaction!,
+                                motion: _mealMotion,
+                                compact: box.maxHeight < box.maxWidth * 1.27,
+                              ),
+                            ),
+                          ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -606,18 +700,13 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     final bed = room == Activity.sleep && care.friendSlot?.title == 'Night';
     final meal = room == Activity.feed ? _mealReaction : null;
     final joy = _reaction != null || _bathing || meal != null;
-    const feedingOrigin = Offset(51, 76);
+    const toothOrigin = Offset(51, 84);
     const fridgeBounds = Rect.fromLTWH(305, 137, 92, 190);
     final mood = joy ? ToothStatus.happy : care.mood;
-    // The hearts on the happy sprite offset the actual face to the left.
-    final faceOffset =
-        mood == ToothStatus.happy ? const Offset(9.5, 0) : Offset.zero;
     final mouth =
-        feedingOrigin +
-        faceOffset +
-        ToothOutfit.fitPoint(
+        toothOrigin +
+        ToothFrame.game.point(
           ToothStatus.happy.asset,
-          rewards.hat,
           const Offset(140, 163),
           298,
         );
@@ -626,6 +715,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
       stage: rewards.stage,
       child: AnimatedTooth(
         status: mood,
+        frame: ToothFrame.game,
         bite:
             room != Activity.feed
                 ? null
@@ -677,8 +767,8 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
           )
         else
           Positioned(
-            left: feedingOrigin.dx,
-            top: room == Activity.feed ? feedingOrigin.dy : 102,
+            left: toothOrigin.dx,
+            top: toothOrigin.dy,
             width: 298,
             height: 298,
             child:
@@ -689,7 +779,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                         Offset foodCenter(DragTargetDetails<Treat> details) {
                           final box = target.findRenderObject()! as RenderBox;
                           final center = details.offset + const Offset(36, 36);
-                          return box.globalToLocal(center) + feedingOrigin;
+                          return box.globalToLocal(center) + toothOrigin;
                         }
 
                         return DragTarget<Treat>(
@@ -712,24 +802,10 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                             }
                           },
                           builder:
-                              (context, waiting, _) => AnimatedScale(
-                                duration:
-                                    _reduced
-                                        ? Duration.zero
-                                        : const Duration(milliseconds: 160),
-                                scale: waiting.isEmpty || full ? 1 : 1.06,
-                                child: AnimatedSlide(
-                                  duration:
-                                      _reduced
-                                          ? Duration.zero
-                                          : const Duration(milliseconds: 300),
-                                  offset: faceOffset / 298,
-                                  child: MealMotion(
-                                    reaction: meal,
-                                    motion: _mealMotion,
-                                    child: stage,
-                                  ),
-                                ),
+                              (context, waiting, _) => MealMotion(
+                                reaction: meal,
+                                motion: _mealMotion,
+                                child: stage,
                               ),
                         );
                       },
@@ -743,7 +819,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
           if (care.pending != null)
             Positioned(
               left: 123,
-              top: 20,
+              top: 6,
               width: 154,
               height: 66,
               child: Semantics(
@@ -787,12 +863,6 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
               ),
             ),
           ),
-          if (meal != null)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: MealBubble(reaction: meal, motion: _mealMotion),
-              ),
-            ),
           if (rewards.plate.length > _pageSize)
             for (final next in [false, true])
               _plateArrow(next, _lastPage(rewards.plate)),
@@ -1055,91 +1125,135 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             : 'room_night_hint',
       Activity.style => 'pet_${rewards.hat.name}',
     };
-    if (room == Activity.feed) {
-      return MealStatus(
-        health: rewards.healthAt(DateTime.now()),
-        hint: context.tr(message),
-        open: _openFridge,
-      );
-    }
-    Widget action(String key, IconData icon, VoidCallback onTap) =>
-        FilledButton.icon(
-          key: ValueKey(key),
-          onPressed: _busy ? null : onTap,
-          style: FilledButton.styleFrom(
-            backgroundColor: accent,
-            minimumSize: const Size(0, 46),
+    Widget action(
+      String key,
+      IconData icon,
+      VoidCallback onTap, {
+      String? buttonKey,
+    }) => FilledButton(
+      key: ValueKey(buttonKey ?? key),
+      onPressed: _busy ? null : onTap,
+      style: FilledButton.styleFrom(
+        backgroundColor:
+            room == Activity.feed ? const Color(0xff058071) : accent,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimumSize: const Size(0, 40),
+        elevation: 0,
+        side: const BorderSide(color: Colors.white70, width: 1.5),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 19),
+          const SizedBox(width: 5),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                context.tr(key),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
-          icon: Icon(icon),
-          label: Text(context.tr(key), textAlign: TextAlign.center),
-        );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          context.tr(message),
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xff25325b),
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (room == Activity.play)
-          if (finished)
-            action(
-              'room_again',
-              Icons.replay_rounded,
-              () => setState(() {
-                _popped.clear();
-                _bursts.clear();
-              }),
-            )
-          else
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+        ],
+      ),
+    );
+    final control = switch (room) {
+      Activity.play when !finished => BubbleMeter(
+        count: _popped.length,
+        total: _spots.length,
+        accent: accent,
+      ),
+      Activity.play => action(
+        'room_again',
+        Icons.replay_rounded,
+        () => setState(() {
+          _popped.clear();
+          _bursts.clear();
+        }),
+      ),
+      Activity.feed => action(
+        'food_fridge',
+        Icons.kitchen_rounded,
+        _openFridge,
+        buttonKey: 'fridge-button',
+      ),
+      Activity.wash when playable => action(
+        care.pending == null ? 'wash_rinse' : 'wash_title',
+        Icons.water_drop_rounded,
+        _wash,
+      ),
+      Activity.sleep when canSleep => action(
+        care.asleep ? 'care_wake' : 'care_sleep',
+        care.asleep ? Icons.wb_sunny_rounded : Icons.bedtime_rounded,
+        _sleep,
+      ),
+      Activity.sleep when care.pending?.title == 'Night' => action(
+        'wash_title',
+        Icons.water_drop_rounded,
+        _wash,
+      ),
+      Activity.style => _wardrobe(rewards, accent),
+      _ => action('room_schedule', Icons.calendar_month_rounded, _schedule),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 48,
+            child: Row(
               children: [
-                for (int i = 0; i < _spots.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: Icon(
-                      i < _popped.length
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      color:
-                          i < _popped.length
-                              ? const Color(0xffe74781)
-                              : const Color(0xffc1c9df),
-                      size: 24,
+                Expanded(
+                  flex: 44,
+                  child: RoomHealthMeter(
+                    health: rewards.healthAt(DateTime.now()),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(flex: 56, child: control),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 40,
+            child: LayoutBuilder(
+              builder:
+                  (context, box) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Container(
+                      constraints: BoxConstraints(maxWidth: box.maxWidth),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            room == Activity.sleep
+                                ? const Color(0xe626265c)
+                                : const Color(0xe6ffffff),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Text(
+                        context.tr(message),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color:
+                              room == Activity.sleep
+                                  ? Colors.white
+                                  : const Color(0xff25325b),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          height: 1.25,
+                        ),
+                      ),
                     ),
                   ),
-                const SizedBox(width: 8),
-                Text(
-                  '${_popped.length}/${_spots.length}',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: accent),
-                ),
-              ],
-            )
-        else if (room == Activity.wash && playable)
-          action(
-            care.pending == null ? 'wash_rinse' : 'wash_title',
-            Icons.water_drop_rounded,
-            _wash,
-          )
-        else if (room == Activity.sleep && canSleep)
-          action(
-            care.asleep ? 'care_wake' : 'care_sleep',
-            care.asleep ? Icons.wb_sunny_rounded : Icons.bedtime_rounded,
-            _sleep,
-          )
-        else if (room == Activity.sleep && care.pending?.title == 'Night')
-          action('wash_title', Icons.water_drop_rounded, _wash)
-        else if (room == Activity.style)
-          _wardrobe(rewards, accent)
-        else
-          action('room_schedule', Icons.calendar_month_rounded, _schedule),
-      ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1176,9 +1290,9 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                             ? null
                             : () => _save(() => ToothRewards.equip(hat)),
                     child: Container(
-                      width: 68,
-                      height: 68,
-                      padding: const EdgeInsets.all(4),
+                      width: 48,
+                      height: 48,
+                      padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
@@ -1186,7 +1300,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                               rewards.hat == hat ? accent : Colors.transparent,
                           width: 2,
                         ),
-                        color: accent.withValues(alpha: .08),
+                        color: Colors.white.withValues(alpha: .86),
                       ),
                       child: PetStyle(
                         hat: hat,
@@ -1194,6 +1308,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                         child: ToothOutfit(
                           look: widget.look,
                           asset: ToothStatus.normal.asset,
+                          reserveHatSpace: true,
                         ),
                       ),
                     ),

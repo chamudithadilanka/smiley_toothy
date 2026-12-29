@@ -68,15 +68,72 @@ void main() {
   }
 
   testWidgets(
+    'room art fills the screen behind the controls up to the fixed tabs',
+    (t) async {
+      await show(t, compact: true);
+      t.view.padding = const FakeViewPadding(top: 28, bottom: 16);
+      t.view.viewPadding = const FakeViewPadding(top: 28, bottom: 16);
+      for (final size in const [
+        Size(320, 568),
+        Size(412, 915),
+        Size(740, 390),
+      ]) {
+        t.view.physicalSize = size;
+        await t.pump();
+        final nav = t.getRect(find.byType(Divider));
+        Rect? foodTooth;
+        for (final room in [
+          Activity.feed,
+          ...Activity.values.where((r) => r != Activity.feed),
+        ]) {
+          await press(t, 'room-${room.name}');
+          final art = find.byWidgetPredicate(
+            (widget) => widget is CustomPaint && widget.painter is RoomArt,
+          );
+          expect(t.getRect(art), Rect.fromLTWH(0, 0, size.width, nav.top));
+          expect(t.getRect(find.byType(Divider)), nav);
+          expect(t.getTopLeft(item('room-back')).dy, greaterThanOrEqualTo(28));
+          final scene = t.getRect(find.byKey(ValueKey(room)));
+          final tooth = t.getRect(
+            find.descendant(
+              of: find.byKey(ValueKey(room)),
+              matching: find.byType(AnimatedTooth),
+            ),
+          );
+          if (room == Activity.feed) foodTooth = tooth;
+          expect(
+            tooth,
+            foodTooth,
+            reason: 'Toothy moved in ${room.name} at $size',
+          );
+          expect(t.getBottomLeft(item('health-fill')).dy, lessThan(scene.top));
+          expect(find.text('40%'), findsOneWidget);
+          expect(scene.width, closeTo(size.width, .1));
+          expect(
+            scene.bottom,
+            closeTo(t.getTopLeft(find.byType(Divider)).dy, .1),
+          );
+          expect(t.takeException(), isNull);
+        }
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'play and feed work without granting coins or cleaning before a routine',
     (t) async {
       await settings.put('totalRewards', 5);
       bool calendar = false;
       await show(t, calendar: () => calendar = true);
+      final hintTop = t.getTopLeft(find.text('Pop all six bubbles!')).dy;
+      final progressY = t.getCenter(find.text('0/6')).dy;
       for (int i = 0; i < 6; i++) {
         await press(t, 'bubble-$i');
+        if (i < 5) expect(find.text('${i + 1}/6'), findsOneWidget);
       }
-      expect(find.text('You popped them all!'), findsOneWidget);
+      expect(t.getTopLeft(find.text('You popped them all!')).dy, hintTop);
+      expect(t.getCenter(item('room_again')).dy, closeTo(progressY, 1));
       await press(t, 'room_again');
       expect(find.text('0/6'), findsOneWidget);
       await press(t, 'room-feed');
@@ -112,6 +169,8 @@ void main() {
       expect(item('plate-add'), findsOneWidget);
       expect(ToothRewards.read().plate, isEmpty);
       await press(t, 'room-style');
+      expect(find.text('90%'), findsOneWidget);
+      expect(t.getTopLeft(find.text('Original')).dy, closeTo(hintTop, 1));
       await press(t, 'wear-bow');
       expect(ToothRewards.read().hat, Headwear.bow);
       expect(find.byKey(const ValueKey('wear-crown')), findsNothing);

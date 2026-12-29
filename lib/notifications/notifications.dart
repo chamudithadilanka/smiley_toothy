@@ -36,14 +36,18 @@ class BrushReminder {
                   2 +
               (action.session == 'Night' ? 1 : 0);
 
+  String get routineTitle =>
+      customTitle ??
+      localization.t(
+        action.session == 'Morning' ? 'morning_routine' : 'night_routine',
+      );
   String get title =>
       customTitle ??
-      (action.session == 'Morning'
-          ? "☀️ ${localization.t('morning_routine')}"
-          : "🌙 ${localization.t('night_routine')}");
+      "${action.session == 'Morning' ? '☀️' : '🌙'} $routineTitle";
+  static String caption(int lead) =>
+      localization.t(lead == 0 ? 'brush_alert' : 'brush_in_$lead');
   String get body => message(0);
-  String message(int lead) =>
-      "${localization.t(lead == 0 ? 'brush_alert' : 'brush_in_$lead')}  ·  ${localization.time(time)}";
+  String message(int lead) => "${caption(lead)}  ·  ${localization.time(time)}";
 
   // The plugin uses a distinct request per delivery. The native Android
   // receiver uses one visible card and separate PendingIntents instead.
@@ -169,7 +173,7 @@ class Notifications {
 
   static final _plugin = FlutterLocalNotificationsPlugin();
   // Referenced by name, so it must also be listed in res/raw/keep.xml.
-  static const _icon = 'ic_notification';
+  static const _icon = 'ic_tooth_status';
   static const _channel = 'brush_reminder_daily';
   static String get _name => localization.t('brush_channel');
   static String get _description => localization.t('brush_channel_desc');
@@ -303,7 +307,6 @@ class Notifications {
         dentist ? localization.t('dentist_channel') : _name,
         channelDescription: dentist ? null : _description,
         icon: _icon,
-        largeIcon: const DrawableResourceAndroidBitmap(_icon),
         color: const Color(0xFF1268F3),
         onlyAlertOnce: true,
         category: AndroidNotificationCategory.reminder,
@@ -439,7 +442,8 @@ class Notifications {
     final today = AppUtils.dateKey(now);
     Map<String, Object> content(BrushReminder r) => {
       'minute': r.at.hour * 60 + r.at.minute,
-      'title': r.title,
+      'title': r.routineTitle,
+      'time': localization.time(r.time),
       'body': r.body,
       for (final lead in BrushReminder.leads)
         if (lead != 0) 'before$lead': r.message(lead),
@@ -471,6 +475,13 @@ class Notifications {
         (key, reminder) => MapEntry(key, content(reminder)),
       ),
       'channel': _channel,
+      'captions': {
+        for (final lead in BrushReminder.leads)
+          '$lead': {
+            'full': BrushReminder.caption(lead).replaceAll(' 🦷', ''),
+            'compact': localization.t('brush_short_$lead'),
+          },
+      },
       for (final key in [ReminderAction.reschedule, ReminderAction.view])
         key: localization.t(key),
     };

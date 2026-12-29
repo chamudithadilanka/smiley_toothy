@@ -10,7 +10,6 @@ part 'fridge_interior.dart';
 
 const _ink = Color(0xff27385c);
 const _mint = Color(0xff06786e);
-const _pink = Color(0xfff04774);
 
 class FridgePreview extends StatelessWidget {
   const FridgePreview({super.key, required this.peek});
@@ -257,129 +256,6 @@ class AddSnack extends StatelessWidget {
       ),
     ),
   );
-}
-
-class MealStatus extends StatelessWidget {
-  const MealStatus({
-    super.key,
-    required this.health,
-    required this.hint,
-    required this.open,
-  });
-  final int health;
-  final String hint;
-  final VoidCallback open;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            const Icon(Icons.favorite_rounded, color: _pink, size: 23),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                context.tr('food_health'),
-                style: const TextStyle(
-                  color: _ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-            Text(
-              '$health%',
-              style: const TextStyle(
-                color: _mint,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        TweenAnimationBuilder<double>(
-          tween: Tween(end: health / 100),
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 950),
-          curve: const Interval(.32, 1, curve: Curves.easeOutCubic),
-          builder:
-              (_, value, _) => Semantics(
-                label: context.tr('food_health'),
-                value: '$health%',
-                child: Container(
-                  width: double.infinity,
-                  height: 16,
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xffe4ecf6),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: value,
-                    child: DecoratedBox(
-                      key: const ValueKey('health-fill'),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        gradient: const LinearGradient(
-                          colors: [Color(0xff06b999), Color(0xff68e49e)],
-                        ),
-                      ),
-                      child: Container(
-                        margin: const EdgeInsets.fromLTRB(6, 2, 6, 7),
-                        decoration: BoxDecoration(
-                          color: Colors.white38,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                hint,
-                style: const TextStyle(
-                  color: _ink,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: math.min(210, MediaQuery.sizeOf(context).width * .46),
-              ),
-              child: FilledButton.icon(
-                key: const ValueKey('fridge-button'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _mint,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                ),
-                onPressed: open,
-                icon: const Icon(Icons.kitchen_rounded, size: 20),
-                label: Text(
-                  context.tr('food_fridge'),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 }
 
 class FoodFridge extends StatefulWidget {

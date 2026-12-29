@@ -19,26 +19,34 @@ enum Activity {
 /// The window, furniture and rug use a 400 by 470 stage. Extend the walls
 /// beyond it on wide screens without stretching the props.
 class RoomArt extends CustomPainter {
-  const RoomArt(this.room, this.accent);
+  const RoomArt(this.room, this.accent, this.insets);
   final Activity room;
   final Color accent;
+  final EdgeInsets insets;
   @override
-  bool shouldRepaint(RoomArt old) => room != old.room || accent != old.accent;
+  bool shouldRepaint(RoomArt old) =>
+      room != old.room || accent != old.accent || insets != old.insets;
 
   @override
   void paint(Canvas c, Size size) {
-    if (room == Activity.feed) {
-      _Kitchen(c, accent).paint(size);
-      return;
-    }
-    final scale = size.height / 470;
-    final horizontal = math.min(scale, size.width / 400);
-    final half = size.width / horizontal / 2;
-    c.translate(size.width / 2, 0);
-    c.scale(horizontal, scale);
-    c.translate(-200, 0);
+    // Scale the props with the playable area, then extend the painted room
+    // behind the toolbar and into the screen's safe insets.
+    final stage = insets.deflateRect(Offset.zero & size);
+    if (stage.isEmpty) return;
+    final scale = math.min(stage.height / 470, stage.width / 400);
+    // Share the same bottom-centred 400 x 470 canvas as the interactive stage.
+    final half = size.width / scale / 2;
+    final ceiling = 470 - size.height / scale;
+    c.translate(stage.center.dx, stage.bottom);
+    c.scale(scale);
+    c.translate(-200, -470);
     final edge = 200 - half;
     final width = half * 2;
+    if (room == Activity.feed) {
+      _Kitchen(c, accent).paint(edge, ceiling, width);
+      return;
+    }
+    final rise = -ceiling;
     Color tint(double t) => Color.lerp(Colors.white, accent, t)!;
     Paint color(int v) => Paint()..color = Color(v);
     Paint shade(Rect r, List<Color> colors) =>
@@ -60,7 +68,7 @@ class RoomArt extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
     final night = room == Activity.sleep;
-    final wall = Rect.fromLTWH(edge, 0, width, 340);
+    final wall = Rect.fromLTWH(edge, ceiling, width, 340 - ceiling);
     c.drawRect(
       wall,
       shade(
@@ -71,10 +79,15 @@ class RoomArt extends CustomPainter {
       ),
     );
     for (double x = 200.0 - 48 * (half / 48).ceil(); x < 200 + half; x += 48) {
-      line(Offset(x, 0), Offset(x, 336), night ? 0x0bffffff : 0x38ffffff, 2);
+      line(
+        Offset(x, ceiling),
+        Offset(x, 336),
+        night ? 0x0bffffff : 0x38ffffff,
+        2,
+      );
     }
     if (room == Activity.wash) {
-      for (double y = 8; y < 333; y += 48) {
+      for (double y = 8 + (ceiling / 48).floor() * 48.0; y < 333; y += 48) {
         line(Offset(edge, y), Offset(edge + width, y), 0x66ffffff, 2);
       }
     }
@@ -104,7 +117,7 @@ class RoomArt extends CustomPainter {
       night ? [tint(.61), tint(.83)] : [Colors.white, tint(.18)],
     );
     final sky = RRect.fromRectAndCorners(
-      const Rect.fromLTWH(83, 21, 234, 244),
+      Rect.fromLTWH(83, 21 - rise, 234, 244 + rise),
       topLeft: const Radius.circular(122),
       topRight: const Radius.circular(122),
       bottomLeft: const Radius.circular(18),
@@ -131,12 +144,14 @@ class RoomArt extends CustomPainter {
       for (final x in [110.0, 154.0, 266.0]) {
         line(
           Offset(x, 260),
-          Offset(x + 136, 20),
+          Offset(x + 136, 20 - rise),
           0x68ffffff,
           x == 110 ? 32 : 12,
         );
       }
     } else {
+      c.save();
+      c.translate(0, -rise * .35);
       if (!night) {
         c.drawCircle(const Offset(247, 77), 35, color(0x44fff9a6));
         c.drawCircle(const Offset(247, 77), 24, color(0xffffdf62));
@@ -149,7 +164,19 @@ class RoomArt extends CustomPainter {
             );
           }
         }
+      } else {
+        c.drawCircle(const Offset(248, 76), 33, color(0x33fff8cb));
+        c.drawCircle(const Offset(248, 76), 23, color(0xfffff3b0));
+        for (final point in const [
+          Offset(139, 69),
+          Offset(165, 104),
+          Offset(270, 126),
+          Offset(125, 152),
+        ]) {
+          c.drawCircle(point, 2.5, color(0xfffffae0));
+        }
       }
+      c.restore();
       for (int i = 0; i < 3; i++) {
         final hill = Rect.fromLTWH(12.0 + 104 * i, 176.0 + i * 14, 189, 143);
         c.drawOval(
@@ -162,10 +189,20 @@ class RoomArt extends CustomPainter {
           ),
         );
       }
-      line(const Offset(200, 12), const Offset(200, 266), 0xfffffbef, 7);
-      line(const Offset(76, 122), const Offset(320, 122), 0xfffffbef, 7);
+      line(Offset(200, 12 - rise), const Offset(200, 266), 0xfffffbef, 7);
+      final crossbar = 131 - rise * .24;
+      line(Offset(76, crossbar), Offset(320, crossbar), 0xfffffbef, 7);
     }
     c.restore();
+    if (room == Activity.wash) {
+      final mount = Offset(200, 470 - stage.height / scale);
+      line(mount, const Offset(200, 0), 0xff376291, 16);
+      line(mount, const Offset(200, 0), 0xff75b3df, 12);
+      line(mount - const Offset(3, 0), const Offset(197, 0), 0xffebffff, 3);
+      c.drawCircle(mount, 14, color(0xff376291));
+      c.drawCircle(mount, 11, color(0xffb4efff));
+      c.drawCircle(mount, 8, color(0xff75b3df));
+    }
     box(const Rect.fromLTWH(58, 258, 284, 18), 9, const [
       Color(0xfffffff7),
       Color(0xffedd8c8),
@@ -173,14 +210,14 @@ class RoomArt extends CustomPainter {
     if (glass) {
       for (int i = 0; i <= 8; i++) {
         final p =
-            const Offset(200, 138) +
+            Offset(200, 138 - rise) +
             Offset.fromDirection(math.pi + i * math.pi / 8, 122);
         c.drawCircle(p, 10, color(0x77ffca67));
         c.drawCircle(p, 6, color(0xfffffff3));
       }
     } else if (!night && room != Activity.wash) {
       // Pendant lamp with a warm glass globe.
-      line(const Offset(342, 0), const Offset(342, 63), 0xff866481, 3);
+      line(Offset(342, ceiling), const Offset(342, 63), 0xff866481, 3);
       c.drawCircle(const Offset(342, 96), 21, color(0xffffec9a));
       const lamp = Rect.fromLTWH(305, 55, 74, 46);
       c.drawPath(
@@ -254,7 +291,7 @@ class RoomArt extends CustomPainter {
         ]);
       }
     }
-    const mat = Rect.fromLTWH(38, 337, 324, 99);
+    const mat = Rect.fromLTWH(13, 351, 374, 112);
     c.drawOval(mat.shift(const Offset(0, 6)), color(0x353b215e));
     c.drawOval(mat, shade(mat, [tint(.72), accent]));
     c.drawOval(
@@ -265,7 +302,7 @@ class RoomArt extends CustomPainter {
         ..color = Colors.white54,
     );
     c.drawOval(
-      const Rect.fromLTWH(109, 365, 182, 31),
+      const Rect.fromLTWH(109, 359, 182, 31),
       color(0x40241f68)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
     );
@@ -284,7 +321,7 @@ class ShowerArt extends CustomPainter {
   void paint(Canvas c, Size size) {
     final hose =
         Path()
-          ..moveTo(size.width / 2, -165)
+          ..moveTo(size.width / 2, 0)
           ..cubicTo(
             size.width / 2,
             center.dy * .55,

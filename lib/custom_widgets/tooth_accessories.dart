@@ -335,7 +335,7 @@ void _special(Canvas c, Headwear hat) {
           ..close(),
         gold,
       );
-      shape(Path()..addOval(const Rect.fromLTWH(-42, -7, 84, 14)), violet);
+      oval(0, 0, 94, 14, violet);
       _star(c, const Offset(1, -28), 9, const Color(0xffffdd58));
       gem(21, -51, 5, const Color(0xffffca3e));
       break;

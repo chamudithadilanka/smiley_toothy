@@ -190,6 +190,7 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
       child: ToothOutfit(
         look: look,
         asset: asset,
+        reserveHatSpace: true,
         showEvolutionStars: showStars,
       ),
     ),

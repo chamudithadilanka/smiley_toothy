@@ -6,6 +6,49 @@ import 'porcelain_tooth.dart';
 
 part 'tooth_accessories.dart';
 
+/// Align the visible enamel in the square shared by the different poses.
+/// Hearts, brush and headwear are outside the measured body.
+enum ToothFrame {
+  // Both give a visible height of about half the screen width on a phone.
+  dashboard(.79, .53),
+  game(.67, .50),
+  // The scrub board has its own fixed plaque and touch coordinates.
+  wash(.73, .50);
+
+  const ToothFrame(this.height, this.centerY);
+  final double height, centerY;
+
+  // Centre and height of the tooth in a 230-square BoxFit.contain preview.
+  (double, Offset) _layout(String asset) {
+    final (x, y, h) = switch (asset.split('/').last) {
+      'lovly_tooth.png' => (108.0, 122.5, 157.0),
+      'sad.png' => (113.0, 112.5, 173.0),
+      'crash.png' => (109.0, 124.0, 154.0),
+      _ => (115.0, 113.5, 167.0),
+    };
+    final scale = height * 230 / h;
+    final shift = Offset(.5, centerY) - Offset(x, y) * (scale / 230);
+    return (scale, shift);
+  }
+
+  Offset point(String asset, Offset point, double side) {
+    final (scale, shift) = _layout(asset);
+    return point * scale + shift * side;
+  }
+
+  Widget place(String asset, Widget child) {
+    final (scale, shift) = _layout(asset);
+    return FractionalTranslation(
+      translation: shift,
+      child: Transform.scale(
+        alignment: Alignment.topLeft,
+        scale: scale,
+        child: child,
+      ),
+    );
+  }
+}
+
 class PetStyle extends InheritedWidget {
   const PetStyle({
     super.key,
@@ -27,25 +70,16 @@ class ToothOutfit extends StatelessWidget {
     required this.look,
     required this.asset,
     this.showEvolutionStars = true,
+    this.frame,
+    this.reserveHatSpace = false,
     this.child,
   });
   final ProfileLook look;
   final String asset;
   final bool showEvolutionStars;
+  final ToothFrame? frame;
+  final bool reserveHatSpace;
   final Widget? child;
-
-  // Accessory headroom shrinks the character around its bottom center.
-  // Keep interactions (like feeding) aligned with the same point on its face.
-  static Offset fitPoint(
-    String asset,
-    Headwear hat,
-    Offset point,
-    double side,
-  ) {
-    final pivot = Offset(side / 2, side);
-    final scale = 160 / (160 + _fit(asset, hat).$4);
-    return pivot + (point - pivot) * scale;
-  }
 
   static (double, double, double, double) _fit(String asset, Headwear hat) {
     // Crown center, top and width in a 160 x 160 BoxFit.contain viewport.
@@ -118,40 +152,44 @@ class ToothOutfit extends StatelessWidget {
           ProfileLook.classic => Headwear.original,
         };
     final stage = style?.stage ?? Growth.seed;
-    if (hat == Headwear.original && stage == Growth.seed) {
+    if (hat == Headwear.original && stage == Growth.seed && !reserveHatSpace) {
+      if (frame != null) return frame!.place(asset, face);
       return face;
     }
-    final (x, y, w, shift) = _fit(asset, hat);
+    final (x, y, w, shift) = _fit(
+      asset,
+      reserveHatSpace ? Headwear.wizard : hat,
+    );
+    final dressed = CustomPaint(
+      painter:
+          stage == Growth.seed
+              ? null
+              : _Evolution(stage, showStars: showEvolutionStars),
+      foregroundPainter:
+          hat == Headwear.original
+              ? null
+              : _Accessory(
+                hat,
+                x,
+                y,
+                w,
+                compact: frame != null,
+                leftBow: const {
+                  'happy.png',
+                  'lovly_tooth.png',
+                  'crash.png',
+                }.contains(asset.split('/').last),
+              ),
+      child: SizedBox.expand(child: face),
+    );
+    if (frame != null) return frame!.place(asset, dressed);
     final scale = 160 / (160 + shift);
     return Center(
       child: AspectRatio(
         aspectRatio: 1,
         child: FractionalTranslation(
           translation: Offset(0, shift * scale / 320),
-          child: Transform.scale(
-            scale: scale,
-            child: CustomPaint(
-              painter:
-                  stage == Growth.seed
-                      ? null
-                      : _Evolution(stage, showStars: showEvolutionStars),
-              foregroundPainter:
-                  hat == Headwear.original
-                      ? null
-                      : _Accessory(
-                        hat,
-                        x,
-                        y,
-                        w,
-                        leftBow: const {
-                          'happy.png',
-                          'lovly_tooth.png',
-                          'crash.png',
-                        }.contains(asset.split('/').last),
-                      ),
-              child: SizedBox.expand(child: face),
-            ),
-          ),
+          child: Transform.scale(scale: scale, child: dressed),
         ),
       ),
     );
@@ -165,8 +203,10 @@ class _Accessory extends CustomPainter {
     this.y,
     this.width, {
     required this.leftBow,
+    required this.compact,
   });
   final bool leftBow;
+  final bool compact;
   final Headwear hat;
   final double x, y, width;
 
@@ -176,6 +216,23 @@ class _Accessory extends CustomPainter {
     canvas.scale(size.width / 160);
     canvas.translate(x, y);
     canvas.scale(width / 100);
+    // Fit tall hats into the headroom without shrinking the tooth.
+    if (compact && hat == Headwear.wizard) {
+      // Seat the brim a little lower so the tip fits without flattening
+      // the cone, star or round gem.
+      canvas.translate(0, 2);
+      canvas.scale(.74);
+    } else if (compact) {
+      final height = switch (hat) {
+        Headwear.bunny => .64,
+        Headwear.panda ||
+        Headwear.dragon ||
+        Headwear.berry ||
+        Headwear.pirate => .78,
+        _ => 1.0,
+      };
+      canvas.scale(1.0, height);
+    }
     if (hat == Headwear.bow) {
       canvas.translate(leftBow ? -28 : 29, 2);
       canvas.rotate(leftBow ? -.31 : .31);
@@ -339,6 +396,7 @@ class _Accessory extends CustomPainter {
   @override
   bool shouldRepaint(_Accessory old) =>
       hat != old.hat ||
+      compact != old.compact ||
       leftBow != old.leftBow ||
       x != old.x ||
       y != old.y ||

@@ -71,14 +71,15 @@ class PorcelainTooth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bright = context.dependOnInheritedWidgetOfExactType<BrightEnamel>() != null;
+    final bright =
+        context.dependOnInheritedWidgetOfExactType<BrightEnamel>() != null;
     return ShaderMask(
-    blendMode: BlendMode.srcATop,
-    shaderCallback: _light.createShader,
-    child: ColorFiltered(
-      colorFilter: bright ? _brightEnamel : _enamel,
-      child: ColorFiltered(colorFilter: _separate, child: child),
-    ),
-  );
+      blendMode: BlendMode.srcATop,
+      shaderCallback: _light.createShader,
+      child: ColorFiltered(
+        colorFilter: bright ? _brightEnamel : _enamel,
+        child: ColorFiltered(colorFilter: _separate, child: child),
+      ),
+    );
   }
 }

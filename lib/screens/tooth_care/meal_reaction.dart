@@ -57,7 +57,13 @@ class MealMotion extends StatelessWidget {
 }
 
 class MealBubble extends StatelessWidget {
-  const MealBubble({super.key, required this.reaction, required this.motion});
+  const MealBubble({
+    super.key,
+    required this.reaction,
+    required this.motion,
+    this.compact = false,
+  });
+  final bool compact;
   final MealReaction reaction;
   final Animation<double> motion;
 
@@ -128,7 +134,7 @@ class MealBubble extends StatelessWidget {
               left: 25,
               right: 25,
               top: 0,
-              height: 48,
+              height: compact ? 32 : 48,
               child: Transform.scale(
                 scale: pop * fade,
                 child: FittedBox(fit: BoxFit.scaleDown, child: bubble),

@@ -3,9 +3,63 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
 
 void main() {
+  test('dashboard and game teeth each occupy about half the phone width', () {
+    final home = .63 * ToothFrame.dashboard.height;
+    final game = 298 / 400 * ToothFrame.game.height;
+    expect(home, closeTo(.5, .01));
+    expect(game, closeTo(home, .005));
+  });
+
+  testWidgets('the pet stays centred and the same height across moods and hats', (
+    tester,
+  ) async {
+    // Measure the enamel rather than the space occupied by hearts and headwear.
+    const bodies = {
+      ToothStatus.normal: Rect.fromLTRB(38, 30, 192, 197),
+      ToothStatus.happy: Rect.fromLTRB(36, 44, 180, 201),
+      ToothStatus.sad: Rect.fromLTRB(36, 26, 190, 199),
+      ToothStatus.crash: Rect.fromLTRB(45, 47, 173, 201),
+    };
+    for (final frame in ToothFrame.values) {
+      final side = frame == ToothFrame.dashboard ? 226.8 : 298.0;
+      for (final hat in Headwear.values) {
+        for (final entry in bodies.entries) {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: Center(
+                child: SizedBox.square(
+                  dimension: side,
+                  child: PetStyle(
+                    hat: hat,
+                    stage: Growth.seed,
+                    child: AnimatedTooth(
+                      status: entry.key,
+                      frame: frame,
+                      onTap: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          final image = tester.getRect(find.byType(Image));
+          final bounds = tester.getRect(find.byType(AnimatedTooth));
+          final unit = image.width / 230;
+          final centre = image.topLeft + entry.value.center * unit;
+          expect(centre.dx, closeTo(bounds.center.dx, .01));
+          expect(centre.dy, closeTo(bounds.top + side * frame.centerY, .01));
+          expect(entry.value.height * unit, closeTo(side * frame.height, .01));
+        }
+      }
+    }
+  });
+
   Widget tooth({
     ToothStatus status = ToothStatus.normal,
     bool reducedMotion = false,
