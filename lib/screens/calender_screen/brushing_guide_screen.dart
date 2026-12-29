@@ -33,7 +33,6 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
   bool _saving = false;
   bool _failed = false;
   bool _leaving = false;
-  Timer? _washTimer;
 
   int get _total => widget.steps.last.end;
   BrushStep get _step => widget.steps[_index];
@@ -188,21 +187,13 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
     }
     final slot = widget.schedule;
     if (saved && ToothCare.eligible(slot)) {
-      // Let the completion animation land before replacing the timer.
-      _washTimer = Timer(const Duration(milliseconds: 1100), () {
-        if (!mounted ||
-            _leaving ||
-            ModalRoute.of(context)?.isCurrent != true ||
-            !ToothCare.eligible(slot)) {
-          return;
-        }
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            fullscreenDialog: true,
-            builder: (_) => ToothWashScreen(slot: slot),
-          ),
-        );
-      });
+      if (_leaving || ModalRoute.of(context)?.isCurrent != true) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => ToothWashScreen(slot: slot),
+        ),
+      );
     }
   }
 
@@ -301,7 +292,6 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
 
   @override
   void dispose() {
-    _washTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _timeline.dispose();
     _silence();

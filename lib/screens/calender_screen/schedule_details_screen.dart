@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'brushing_routine.dart';
 import 'widgets/brushing_scene.dart';
+import 'widgets/brush_duration_picker.dart';
 import 'widgets/mouth_demo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -136,7 +137,7 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
           _message(localization.t('duration_save_failed'));
         }
       }
-      await Notifications.finishRoutine(schedule);
+      unawaited(Notifications.finishRoutine(schedule));
     }
     if (mounted) {
       setState(() {});
@@ -304,10 +305,19 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
                           localization.time(schedule.time),
                           accent,
                         ),
-                        _Info(
-                          Icons.timer_outlined,
-                          brushTime(steps.last.end),
-                          accent,
+                        BrushDurationPicker(
+                          schedule: schedule,
+                          enabled: canEdit && !_saving && !_inGuide,
+                          color: accent,
+                          onChanged: () {
+                            setState(() {});
+                            widget.onChanged?.call();
+                          },
+                          child: _Info(
+                            Icons.timer_outlined,
+                            brushTime(steps.last.end),
+                            accent,
+                          ),
                         ),
                         _Info(
                           Icons.checklist_rounded,

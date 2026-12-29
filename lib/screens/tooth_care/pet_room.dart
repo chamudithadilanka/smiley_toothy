@@ -8,6 +8,7 @@ import '../../color_theme/profile_look.dart';
 import '../../color_theme/smile_palette.dart';
 import '../../custom_widgets/tooth_outfit.dart';
 import '../../l10n/localization_service.dart';
+import '../../models/schedule_model.dart';
 import '../../service/tooth_care.dart';
 import '../../service/tooth_rewards.dart';
 import '../home_screen/widgets/animated_tooth.dart';
@@ -17,14 +18,19 @@ import 'bedtime_scene.dart';
 import 'care_builder.dart';
 import 'care_sound.dart';
 import 'food_corner.dart';
-import 'hand_shower.dart';
 import 'meal_reaction.dart';
 import 'room_art.dart';
 import 'room_meter.dart';
-import 'tooth_wash_screen.dart';
+import 'wash_mat.dart';
 
 class PetRoom extends StatefulWidget {
-  const PetRoom({super.key, required this.look, this.openCalendar});
+  const PetRoom({
+    super.key,
+    required this.look,
+    this.openCalendar,
+    this.washSlot,
+  });
+  final ScheduleModel? washSlot;
   final VoidCallback? openCalendar;
   final ProfileLook look;
 
@@ -62,6 +68,12 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   final _voice = MoodSounds();
   late final AppLifecycleListener _lifecycle;
   bool _bathing = false;
+  bool _rinsing = false;
+  WashSession? _wash;
+  late final _water = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
   bool _bitten = false;
   Treat? _treat;
   MealReaction? _mealReaction;
@@ -94,7 +106,13 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     _lifecycle = AppLifecycleListener(onInactive: _silence);
     _bite.addListener(_biteFrame);
     final care = ToothCare.today();
-    _room = care.asleep ? Activity.sleep : Activity.play;
+    _room =
+        care.asleep
+            ? Activity.sleep
+            : widget.washSlot != null || care.pending != null
+            ? Activity.wash
+            : Activity.play;
+    if (_room == Activity.wash) _spray.prepare();
     if (!care.asleep && care.mood != ToothStatus.normal) {
       _voice.react(happy: care.mood == ToothStatus.happy);
     }
@@ -128,6 +146,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _water.dispose();
     _float.dispose();
     _bite.dispose();
     _mealMotion.dispose();
@@ -141,7 +160,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   }
 
   void _switch(Activity next) {
-    if (_room == next || _busy) return;
+    if (_room == next || _busy || _rinsing) return;
     _reaction?.cancel();
     _bite.reset();
     _mealMotion.reset();
@@ -312,34 +331,49 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     }
   }
 
-  void _wash() {
-    final care = ToothCare.today();
-    final slot = care.pending ?? care.friendSlot;
-    if (slot == null ||
-        care.asleep ||
-        ModalRoute.of(context)?.isCurrent != true) {
-      return;
-    }
-    _silence();
-    // Replace the activity picker so Done returns to the dashboard.
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => ToothWashScreen(slot: slot),
-      ),
-    );
-  }
-
   void _flow(bool running) {
-    if (!mounted || _room != Activity.wash) return;
-    if (running && ToothCare.today().friendSlot == null) return;
+    if (!mounted || _room != Activity.wash || _rinsing) return;
     setState(() => _bathing = running);
     if (running) {
       _voice.stop();
       _spray.play();
-      _cheer();
     } else {
       _spray.stop();
+    }
+  }
+
+  Future<void> _rinse() async {
+    final session = _wash;
+    if (_rinsing ||
+        _room != Activity.wash ||
+        session == null ||
+        !session.canRinse ||
+        _busy) {
+      return;
+    }
+    setState(() => _rinsing = true);
+    _voice.stop();
+    _spray.play();
+    try {
+      if (!_reduced) await _water.forward(from: 0).orCancel;
+      if (!mounted || _wash != session) return;
+      // A second brush on a clean tooth is play only. Revalidate the
+      // pending schedule at the end of the actual rinse before awarding it.
+      if (!session.clean && !await _save(() => ToothCare.wash(session.slot))) {
+        return;
+      }
+      if (!mounted || _wash != session) return;
+      session.finish();
+      _voice.react(happy: true);
+      if (!_reduced) HapticFeedback.lightImpact();
+    } on TickerCanceled {
+      return;
+    } finally {
+      if (mounted) {
+        _spray.stop();
+        _water.reset();
+        setState(() => _rinsing = false);
+      }
     }
   }
 
@@ -353,15 +387,28 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => CareBuilder(
-    builder:
-        (care) => ListenableBuilder(
-          listenable: _rewards,
-          builder: (context, _) => _layout(care, ToothRewards.read()),
-        ),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_rinsing,
+    child: CareBuilder(
+      builder:
+          (care) => ListenableBuilder(
+            listenable: _rewards,
+            builder: (context, _) => _layout(care, ToothRewards.read()),
+          ),
+    ),
   );
 
   Widget _layout(ToothCare care, ToothRewards rewards) {
+    final activeSlot = care.pending ?? care.friendSlot;
+    if (!identical(_wash?.slot, activeSlot) ||
+        (_wash != null &&
+            _wash!.clean != (care.friendSlot != null) &&
+            !_rinsing)) {
+      _wash =
+          activeSlot == null
+              ? null
+              : WashSession(activeSlot, clean: care.friendSlot != null);
+    }
     final room = care.asleep ? Activity.sleep : _room;
     final theme = rewards.theme.accent(widget.look);
     final accent =
@@ -385,8 +432,12 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
               backgroundColor: Colors.white,
               foregroundColor: accent,
             ),
-            icon: const Icon(Icons.arrow_back_rounded),
-            onPressed: () => Navigator.pop(context),
+            icon: Icon(
+              room == Activity.wash
+                  ? Icons.close_rounded
+                  : Icons.arrow_back_rounded,
+            ),
+            onPressed: _rinsing ? null : () => Navigator.pop(context),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -434,7 +485,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
               setState(() => CareSound.muted = !CareSound.muted);
               if (CareSound.muted) {
                 _silence();
-              } else if (_bathing) {
+              } else if (_bathing || _rinsing) {
                 _spray.play();
               }
             },
@@ -456,7 +507,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             backgroundColor: Colors.white,
             side: BorderSide.none,
             shape: const StadiumBorder(),
-            onPressed: _shop,
+            onPressed: _rinsing ? null : _shop,
           ),
         ],
       ),
@@ -696,6 +747,25 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   }
 
   Widget _stage(ToothCare care, ToothRewards rewards, Activity room) {
+    if (room == Activity.wash) {
+      return PetStyle(
+        hat: rewards.hat,
+        stage: rewards.stage,
+        child: WashMat(
+          key: ObjectKey(_wash),
+          session: _wash,
+          look: widget.look,
+          care: care,
+          clock: _float,
+          water: _water,
+          bathing: _bathing,
+          rinsing: _rinsing,
+          onFlow: _flow,
+          onRinse: _rinse,
+          onChanged: () => setState(() {}),
+        ),
+      );
+    }
     final serving = _serving(rewards.plate);
     final bed = room == Activity.sleep && care.friendSlot?.title == 'Night';
     final meal = room == Activity.feed ? _mealReaction : null;
@@ -812,27 +882,6 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                     )
                     : stage,
           ),
-        if (room == Activity.wash) ...[
-          Positioned.fill(
-            child: HandShower(enabled: care.friendSlot != null, onFlow: _flow),
-          ),
-          if (care.pending != null)
-            Positioned(
-              left: 123,
-              top: 6,
-              width: 154,
-              height: 66,
-              child: Semantics(
-                label: context.tr('care_water'),
-                button: true,
-                child: GestureDetector(
-                  key: const ValueKey('shower-head'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _wash,
-                ),
-              ),
-            ),
-        ],
         if (room == Activity.play)
           for (int i = 0; i < _spots.length; i++)
             if (!_popped.contains(i))
@@ -1097,8 +1146,8 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     Color accent,
   ) {
     final canSleep = care.friendSlot?.title == 'Night';
-    final playable = care.pending != null || care.friendSlot != null;
     final finished = _popped.length == _spots.length;
+    final wash = _wash;
     final message = switch (room) {
       Activity.play => finished ? 'room_won' : 'room_pop',
       Activity.feed =>
@@ -1112,11 +1161,11 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             ? 'food_empty'
             : 'room_feed_hint',
       Activity.wash =>
-        care.pending != null
-            ? 'wash_invite'
-            : playable
-            ? (_bathing || _reaction != null ? 'wash_clean' : 'room_shower')
-            : 'wash_locked',
+        _rinsing
+            ? 'wash_rinsing'
+            : _bathing && wash?.clean == true
+            ? 'wash_clean'
+            : wash?.message ?? 'wash_locked',
       Activity.sleep =>
         care.asleep
             ? 'care_goodnight'
@@ -1178,11 +1227,25 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
         _openFridge,
         buttonKey: 'fridge-button',
       ),
-      Activity.wash when playable => action(
-        care.pending == null ? 'wash_rinse' : 'wash_title',
-        Icons.water_drop_rounded,
-        _wash,
+      Activity.wash when wash != null && wash.idle => Row(
+        children: [
+          if (canSleep)
+            IconButton.filledTonal(
+              key: const ValueKey('care_bed'),
+              tooltip: context.tr('care_sleep'),
+              onPressed: () => _switch(Activity.sleep),
+              icon: const Icon(Icons.bedtime_rounded),
+            ),
+          Expanded(
+            child: action(
+              'done',
+              Icons.check_rounded,
+              () => Navigator.pop(context),
+            ),
+          ),
+        ],
       ),
+      Activity.wash when wash != null => _scrubMeter(wash, accent),
       Activity.sleep when canSleep => action(
         care.asleep ? 'care_wake' : 'care_sleep',
         care.asleep ? Icons.wb_sunny_rounded : Icons.bedtime_rounded,
@@ -1191,7 +1254,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
       Activity.sleep when care.pending?.title == 'Night' => action(
         'wash_title',
         Icons.water_drop_rounded,
-        _wash,
+        () => _switch(Activity.wash),
       ),
       Activity.style => _wardrobe(rewards, accent),
       _ => action('room_schedule', Icons.calendar_month_rounded, _schedule),
@@ -1250,6 +1313,53 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _scrubMeter(WashSession wash, Color accent) {
+    final ready = wash.canRinse;
+    return FilledButton(
+      key: const ValueKey('wash_rinse'),
+      onPressed: ready && !_rinsing && !_bathing ? _rinse : null,
+      style: FilledButton.styleFrom(
+        backgroundColor: accent,
+        disabledBackgroundColor: Colors.white,
+        disabledForegroundColor: accent,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: const Size(0, 40),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            ready ? Icons.water_drop_rounded : Icons.cleaning_services_rounded,
+            size: 19,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child:
+                ready
+                    ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(context.tr('wash_rinse')),
+                    )
+                    : LinearProgressIndicator(
+                      value: wash.progress / 100,
+                      minHeight: 9,
+                      color: accent,
+                      backgroundColor: accent.withValues(alpha: .15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+          ),
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 46),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('${wash.progress}%'),
             ),
           ),
         ],

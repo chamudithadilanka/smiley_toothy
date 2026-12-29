@@ -103,6 +103,15 @@ class HivService {
       String morningTime = '07:00 AM';
       String nightTime = '09:00 PM';
 
+      // Carry each routine's last duration forward without changing any
+      // existing date or borrowing a duration from a future appointment.
+      int lastDuration(List<ScheduleModel> sorted) =>
+          sorted.reversed
+              .where((s) => s.dateKey.compareTo(dateKey) < 0)
+              .firstOrNull
+              ?.durationMinutes ??
+          2;
+
       final morningSchedules =
           schedules.where((s) => s.title == 'Morning').toList();
 
@@ -122,7 +131,7 @@ class HivService {
       final morning = ScheduleModel(
         title: 'Morning',
         time: morningTime,
-        durationMinutes: 2,
+        durationMinutes: lastDuration(morningSchedules),
         isEnabled: true,
         dateKey: dateKey,
       );
@@ -130,7 +139,7 @@ class HivService {
       final night = ScheduleModel(
         title: 'Night',
         time: nightTime,
-        durationMinutes: 2,
+        durationMinutes: lastDuration(nightSchedules),
         isEnabled: true,
         dateKey: dateKey,
       );

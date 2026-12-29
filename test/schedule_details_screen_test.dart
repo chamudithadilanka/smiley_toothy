@@ -80,7 +80,7 @@ void main() {
 
   test('routines match the scheduled duration with contiguous steps', () {
     for (final title in ['Morning', 'Night', 'Custom']) {
-      for (final minutes in [1, 2, 3, 30]) {
+      for (final minutes in [1, 2, 3, 4, 5, 30]) {
         final steps = brushingRoutine(routine(title: title, minutes: minutes));
         var end = 0;
         for (final step in steps) {
@@ -232,7 +232,8 @@ void main() {
     await start(tester);
     await tester.pump(const Duration(seconds: 120));
     await tester.pump();
-    expect(find.text('All Done!'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 550));
+    expect(find.byKey(const ValueKey('room-brush')), findsOneWidget);
     expect(schedule.isCompleted, isTrue);
     expect(schedules.get('morning')!.isCompleted, isTrue);
     expect(
@@ -241,7 +242,7 @@ void main() {
       ).values.single.brushingDuration,
       120,
     );
-    await tap(tester, find.text('Back to routine'));
+    await tap(tester, find.byKey(const ValueKey('room-back')));
     expect(find.text('Brushing Completed!'), findsOneWidget);
     expect(find.text('Start Brushing'), findsNothing);
     expect(changes, 1);

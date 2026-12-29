@@ -10,6 +10,8 @@ import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/screens/calender_screen/schedule_details_screen.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import '../../../service/tooth_care.dart';
+import '../../../service/dental_health_service.dart';
+import 'brush_duration_picker.dart';
 import '../../tooth_care/tooth_wash_screen.dart';
 import '../../catch_up_screen/catch_up_screen.dart';
 
@@ -123,6 +125,16 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
     }
   }
 
+  @override
+  void didUpdateWidget(BrushingTimerCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isRunning &&
+        !_isCompleted &&
+        _totalSeconds != widget.schedule.durationMinutes * 60) {
+      _resetTimer();
+    }
+  }
+
   void _resetTimer() {
     _totalSeconds = widget.schedule.durationMinutes * 60;
     _remainingSeconds = _totalSeconds;
@@ -188,6 +200,21 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
       return;
     }
     unawaited(Notifications.finishRoutine(slot));
+    if (slot.isInBox && (slot.title == 'Morning' || slot.title == 'Night')) {
+      try {
+        await DentalHealthService.recordBrushing(
+          dateKey: slot.dateKey,
+          isMorning: slot.title == 'Morning',
+          durationSeconds: _totalSeconds,
+        );
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(localization.t('duration_save_failed'))),
+          );
+        }
+      }
+    }
     if (!mounted) return;
     AppUtils.playSound(AppConstants.soundCompleted);
     widget.onChanged?.call();
@@ -503,7 +530,13 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
               schedule: widget.schedule,
               onChanged: () {
                 widget.onChanged?.call();
-                if (mounted) setState(() {});
+                if (mounted) {
+                  setState(() {
+                    if (_totalSeconds != widget.schedule.durationMinutes * 60) {
+                      _resetTimer();
+                    }
+                  });
+                }
               },
             ),
           ),
@@ -722,18 +755,28 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
                     ),
         
                     // Row 2: Timer display
-                    Text(
-                      _isCompleted ? '00 : 00' : _timerDisplay,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color:
-                            _isCompleted
-                                ? Colors.white.withValues(alpha: 0.6)
-                                : Colors.white,
-                        fontSize: timerFontSize,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 2,
+                    BrushDurationPicker(
+                      schedule: widget.schedule,
+                      enabled:
+                          !_isRunning && !_isCompleted && !widget.forcePastDay,
+                      onChanged: () {
+                        setState(_resetTimer);
+                        widget.onChanged?.call();
+                      },
+                      color: Colors.white,
+                      child: Text(
+                        _isCompleted ? '00 : 00' : _timerDisplay,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color:
+                              _isCompleted
+                                  ? Colors.white.withValues(alpha: 0.6)
+                                  : Colors.white,
+                          fontSize: timerFontSize,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 2,
+                        ),
                       ),
                     ),
         

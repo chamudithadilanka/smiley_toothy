@@ -1,0 +1,379 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+
+import '../../l10n/localization_service.dart';
+import 'enamel.dart';
+import 'wash_effects.dart';
+
+enum Paste {
+  mint(Color(0xff00c6b3)),
+  berry(Color(0xffff4c91)),
+  grape(Color(0xff9355f7)),
+  orange(Color(0xffff912e));
+
+  const Paste(this.color);
+  final Color color;
+}
+
+Paint _shade(Rect r, List<Color> colors, {bool vertical = false}) =>
+    Paint()
+      ..shader = LinearGradient(
+        begin: vertical ? Alignment.topCenter : Alignment.centerLeft,
+        end: vertical ? Alignment.bottomCenter : Alignment.centerRight,
+        colors: colors,
+      ).createShader(r);
+
+void _box(
+  Canvas c,
+  Rect r,
+  double radius,
+  List<Color> colors, {
+  bool vertical = false,
+}) {
+  c.drawRRect(
+    RRect.fromRectAndRadius(r, Radius.circular(radius)),
+    _shade(r, colors, vertical: vertical),
+  );
+}
+
+class PasteCabinet extends StatelessWidget {
+  const PasteCabinet({
+    super.key,
+    required this.selected,
+    required this.onSelect,
+  });
+  final Paste? selected;
+  final ValueChanged<Paste>? onSelect;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: const _Shelf(),
+    child: Stack(
+      children: [
+        for (final p in Paste.values)
+          Positioned(
+            left: 4 + (p.index % 2) * 45.0,
+            top: 14 + (p.index ~/ 2) * 96.0,
+            width: 45,
+            height: 89,
+            child: Semantics(
+              button: true,
+              selected: p == selected,
+              enabled: onSelect != null,
+              label: context.tr('paste_${p.name}'),
+              child: GestureDetector(
+                key: ValueKey('paste-${p.name}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: onSelect == null ? null : () => onSelect!(p),
+                child: AnimatedScale(
+                  duration: Duration(
+                    milliseconds:
+                        MediaQuery.disableAnimationsOf(context) ? 0 : 180,
+                  ),
+                  curve: Curves.easeOutBack,
+                  scale: p == selected ? 1 : .89,
+                  alignment: Alignment.bottomCenter,
+                  child: CustomPaint(painter: _Tube(p, p == selected)),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _Shelf extends CustomPainter {
+  const _Shelf();
+
+  @override
+  void paint(Canvas c, Size size) {
+    _box(c, const Rect.fromLTWH(0, 5, 98, 207), 15, const [
+      Color(0xfffaffff),
+      Color(0xff8ecee3),
+    ]);
+    for (final y in [12.0, 108.0]) {
+      _box(c, Rect.fromLTWH(6, y, 86, 93), 10, const [
+        Color(0xff5496b6),
+        Color(0xffc4f4f8),
+      ], vertical: true);
+    }
+    for (final y in [4.0, 103.0, 199.0]) {
+      _box(c, Rect.fromLTWH(0, y, 98, 12), 6, const [
+        Color(0xfffff4bf),
+        Color(0xffffbc73),
+        Color(0xffd78556),
+      ], vertical: true);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Shelf old) => false;
+}
+
+class _Tube extends CustomPainter {
+  const _Tube(this.paste, this.selected);
+  final Paste paste;
+  final bool selected;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final color = paste.color;
+    final light = Color.lerp(color, Colors.white, .6)!;
+    final dark = Color.lerp(color, const Color(0xff182864), .35)!;
+    final p = Paint();
+    c.drawOval(
+      const Rect.fromLTWH(6, 82, 34, 7),
+      p..color = const Color(0x40345981),
+    );
+    final tube =
+        Path()
+          ..moveTo(4, 10)
+          ..lineTo(41, 10)
+          ..lineTo(36, 69)
+          ..quadraticBezierTo(35, 78, 29, 78)
+          ..lineTo(16, 78)
+          ..quadraticBezierTo(10, 78, 9, 69)
+          ..close();
+    c.drawShadow(tube, const Color(0xff183a71), 3, false);
+    if (selected) {
+      c.drawPath(
+        tube,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5,
+      );
+    }
+    c.drawPath(
+      tube,
+      _shade(tube.getBounds(), const [
+        Color(0xffc4e6ff),
+        Colors.white,
+        Colors.white,
+        Color(0xffa4cbe5),
+      ]),
+    );
+    c.save();
+    c.clipPath(tube);
+    c.drawPath(
+      Path()
+        ..moveTo(0, 22)
+        ..quadraticBezierTo(26, 32, 46, 17)
+        ..lineTo(45, 55)
+        ..quadraticBezierTo(30, 65, 2, 60)
+        ..close(),
+      _shade(tube.getBounds(), [color, light, color, dark]),
+    );
+    c.drawCircle(const Offset(22, 43), 11, p..color = Colors.white);
+    c.save();
+    c.translate(22, 43);
+    switch (paste) {
+      case Paste.mint:
+        c.drawPath(
+          Path()
+            ..moveTo(-6, 7)
+            ..quadraticBezierTo(-11, -4, 6, -8)
+            ..quadraticBezierTo(10, 5, -6, 7),
+          p..color = color,
+        );
+        c.drawLine(
+          const Offset(-6, 7),
+          const Offset(3, -3),
+          p
+            ..color = Colors.white
+            ..strokeWidth = 1.6,
+        );
+      case Paste.berry:
+        c.drawPath(
+          Path()
+            ..moveTo(0, 8)
+            ..cubicTo(-14, -1, -6, -10, 0, -5)
+            ..cubicTo(6, -10, 14, -1, 0, 8),
+          p..color = color,
+        );
+      case Paste.grape:
+        for (final pt in const [Offset(-4, -3), Offset(4, -3), Offset(0, 4)]) {
+          c.drawCircle(pt, 4, p..color = color);
+        }
+      case Paste.orange:
+        c.drawCircle(Offset.zero, 7, p..color = color);
+        for (int i = 0; i < 6; i++) {
+          c.drawLine(
+            Offset.zero,
+            Offset.fromDirection(i * math.pi / 3, 7),
+            p
+              ..color = Colors.white
+              ..strokeWidth = 1,
+          );
+        }
+    }
+    c.restore();
+    c.restore();
+    _box(c, const Rect.fromLTWH(3, 8, 39, 6), 2, [light, color, dark]);
+    _box(c, const Rect.fromLTWH(12, 75, 21, 13), 3, [
+      color,
+      light,
+      color,
+      dark,
+    ]);
+    for (int i = 0; i < 5; i++) {
+      c.drawLine(
+        Offset(15 + 3.5 * i, 77),
+        Offset(15 + 3.5 * i, 85),
+        p
+          ..color = Colors.white38
+          ..strokeWidth = 1,
+      );
+    }
+    if (selected) {
+      c.drawCircle(const Offset(35, 13), 11, p..color = Colors.white);
+      c.drawCircle(const Offset(35, 13), 9, p..color = dark);
+      c.drawPath(
+        Path()
+          ..moveTo(31, 13)
+          ..lineTo(34, 16)
+          ..lineTo(39, 10),
+        p
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 2.5,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Tube old) =>
+      old.selected != selected || old.paste != paste;
+}
+
+class BrushCup extends StatelessWidget {
+  const BrushCup({
+    super.key,
+    required this.clock,
+    required this.lifted,
+    required this.paste,
+  });
+  final Animation<double> clock;
+  final bool lifted;
+  final Paste? paste;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
+    duration: Duration(
+      milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 220,
+    ),
+    tween: ColorTween(end: paste?.color ?? Colors.transparent),
+    builder:
+        (_, color, _) => RepaintBoundary(
+          child: CustomPaint(
+            painter: _Cup(clock, lifted, paste == null ? null : color),
+          ),
+        ),
+  );
+}
+
+class _Cup extends CustomPainter {
+  _Cup(this.clock, this.lifted, this.paste) : super(repaint: clock);
+  final Animation<double> clock;
+  final bool lifted;
+  final Color? paste;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final p = Paint();
+    _box(c, const Rect.fromLTWH(12, 184, 100, 80), 13, const [
+      Color(0xffa2cced),
+      Color(0xff559fc1),
+    ], vertical: true);
+    _box(c, const Rect.fromLTWH(18, 199, 77, 57), 9, const [
+      Colors.white,
+      Color(0xffb8edfa),
+    ], vertical: true);
+    c.drawCircle(const Offset(53, 225), 6, p..color = const Color(0xffeda55c));
+    _box(c, const Rect.fromLTWH(2, 178, 115, 15), 7, const [
+      Color(0xfffff4bf),
+      Color(0xffffbc73),
+      Color(0xffd78556),
+    ], vertical: true);
+    c.drawOval(
+      const Rect.fromLTWH(8, 169, 84, 12),
+      p..color = const Color(0x33294384),
+    );
+    const rim = Rect.fromLTWH(10, 100, 78, 24);
+    c.drawOval(rim, p..color = Colors.white);
+    c.drawOval(
+      rim.deflate(4),
+      _shade(rim, const [Color(0xff187bb3), Color(0xff51c3dc)]),
+    );
+    if (!lifted) {
+      final bob = math.sin(clock.value * math.pi * 2);
+      c.save();
+      c.translate(41, 48 + 2 * bob);
+      c.rotate(1.38 + .038 * bob);
+      c.scale(.72);
+      WashEffects.drawBrush(c, paste: paste);
+      c.restore();
+      if (paste != null) {
+        sparkle(c, const Offset(77, 24), 8 + 2 * bob, Colors.white);
+      }
+    }
+    final mug =
+        Path()
+          ..moveTo(10, 111)
+          ..quadraticBezierTo(49, 131, 88, 111)
+          ..lineTo(81, 164)
+          ..quadraticBezierTo(79, 181, 49, 179)
+          ..quadraticBezierTo(18, 181, 17, 164)
+          ..close();
+    c.drawPath(
+      mug,
+      _shade(mug.getBounds(), const [
+        Color(0xff27bed0),
+        Color(0xff9ffff5),
+        Color(0xff39dfd2),
+        Color(0xff1395b8),
+      ]),
+    );
+    c.drawPath(
+      Path()
+        ..moveTo(11, 111)
+        ..quadraticBezierTo(49, 131, 87, 111),
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+    for (final x in [34.0, 64.0]) {
+      c.drawOval(
+        Rect.fromCenter(center: Offset(x, 143), width: 8, height: 11),
+        p..color = const Color(0xff15456a),
+      );
+      c.drawCircle(Offset(x - 1, 141), 1.6, p..color = Colors.white);
+      c.drawOval(
+        Rect.fromCenter(
+          center: Offset(x + (x < 49 ? -5 : 5), 151),
+          width: 10,
+          height: 5,
+        ),
+        p..color = const Color(0xffff9eae),
+      );
+    }
+    c.drawPath(
+      Path()
+        ..moveTo(43, 149)
+        ..quadraticBezierTo(49, 157, 55, 149),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 3
+        ..color = const Color(0xff15456a),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Cup old) =>
+      old.paste != paste || old.lifted != lifted || old.clock != clock;
+}

@@ -7,18 +7,23 @@ import 'package:flutter/material.dart';
 const spots = [
   Offset(.32, .64),
   Offset(.69, .53),
-  Offset(.37, .18),
+  Offset(.49, .27),
   Offset(.62, .74),
   Offset(.23, .41),
   Offset(.755, .355),
   Offset(.32, .76),
-  Offset(.59, .18),
+  Offset(.735, .28),
   Offset(.64, .61),
 ];
 
 // A stroke cleans only the areas crossed by the bristles, even if the
 // platform coalesces a long swipe into just a few pointer events.
-void scrub(List<double> left, Offset from, Offset to) {
+void scrub(
+  List<double> left,
+  Offset from,
+  Offset to, {
+  void Function(int)? onBrush,
+}) {
   final delta = to - from;
   final length = delta.distance;
   if (length == 0) return;
@@ -31,6 +36,7 @@ void scrub(List<double> left, Offset from, Offset to) {
       if (Offset(diff.dx, diff.dy * 1.3).distance < .115) {
         final remaining = left[i] - length / samples / .21;
         left[i] = remaining < .06 ? 0 : remaining;
+        onBrush?.call(i);
       }
     }
   }
@@ -42,8 +48,10 @@ class EnamelPainter extends CustomPainter {
     this.residue,
     this.rinse = 0,
     this.foamOnly = false,
+    this.foamColors,
   });
   final bool foamOnly;
+  final List<Color>? foamColors;
   final double amount;
   final List<double>? residue;
   final double rinse;
@@ -137,7 +145,7 @@ class EnamelPainter extends CustomPainter {
     for (int i = 0; i < 9; i++) {
       final angle = i * 2.4 + index;
       final point = Offset.fromDirection(angle, math.sqrt(i) * 7);
-      bubble(c, point, 13 - i * .94);
+      bubble(c, point, 13 - i * .94, tint: foamColors?[index]);
     }
   }
 
@@ -149,16 +157,19 @@ class EnamelPainter extends CustomPainter {
       rinse != old.rinse;
 }
 
-void bubble(Canvas canvas, Offset center, double r) {
+void bubble(Canvas canvas, Offset center, double r, {Color? tint}) {
   final paint = Paint();
   canvas.drawCircle(
     center,
     r,
     paint
-      ..shader = const RadialGradient(
-        center: Alignment(-.28, -.5),
+      ..shader = RadialGradient(
+        center: const Alignment(-.28, -.5),
         radius: .84,
-        colors: [Colors.white, Color(0xe0e2faff), Color(0xb387d7ff)],
+        colors:
+            tint == null
+                ? const [Colors.white, Color(0xe0e2faff), Color(0xb387d7ff)]
+                : [Colors.white, Color.lerp(tint, Colors.white, .42)!, tint],
       ).createShader(Rect.fromCircle(center: center, radius: r)),
   );
   paint.shader = null;

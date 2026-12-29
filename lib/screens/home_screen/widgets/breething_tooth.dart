@@ -248,7 +248,7 @@ class _BreathingToothState extends State<BreathingTooth>
       return SizedBox.square(
         dimension: widget.diameter,
         child: Transform.scale(
-          scale: 1.32,
+          scale: 1.12,
           child: BedtimeScene(
             asleep: true,
             label: localization.t('care_dream'),

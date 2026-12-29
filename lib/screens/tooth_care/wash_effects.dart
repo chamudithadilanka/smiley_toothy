@@ -7,14 +7,14 @@ class WashEffects extends CustomPainter {
   WashEffects({
     required this.clock,
     required this.position,
-    required this.brushing,
+    required this.paste,
     required this.rinse,
     required this.clean,
-    required this.started,
   }) : super(repaint: clock);
   final Animation<double> clock;
   final Offset? position;
-  final bool brushing, clean, started;
+  final bool clean;
+  final Color paste;
   final double rinse;
 
   @override
@@ -37,20 +37,15 @@ class WashEffects extends CustomPainter {
         bubble(c, p, 4 + 3 * math.sin(t + i));
       }
     }
-    if (brushing) {
-      final contact =
-          position == null
-              ? Offset(114 + math.sin(t * 3) * 22, 231)
-              : position! * 360;
-      if (position != null) {
-        for (int i = 0; i < 6; i++) {
-          final spread = (clock.value * 5 + i / 6) % 1;
-          final shift = Offset(
-            (i.isEven ? 1 : -1) * (16 + 24 * spread),
-            -36 * spread,
-          );
-          bubble(c, contact + shift, 6 * (1 - spread));
-        }
+    if (position != null) {
+      final contact = position! * 360;
+      for (int i = 0; i < 6; i++) {
+        final spread = (clock.value * 5 + i / 6) % 1;
+        final shift = Offset(
+          (i.isEven ? 1 : -1) * (16 + 24 * spread),
+          -36 * spread,
+        );
+        bubble(c, contact + shift, 6 * (1 - spread), tint: paste);
       }
       c.save();
       c.translate(contact.dx, contact.dy);
@@ -58,28 +53,8 @@ class WashEffects extends CustomPainter {
         ((contact.dx - 134) / 106).clamp(0.0, 1.0),
       );
       c.rotate(.45 + turn * (math.pi - .9) + math.sin(t * 5) * .08);
-      _brush(c);
+      drawBrush(c, paste: paste);
       c.restore();
-      if (!started) {
-        final pen =
-            Paint()
-              ..color = Colors.white
-              ..style = PaintingStyle.stroke
-              ..strokeCap = StrokeCap.round
-              ..strokeWidth = 3;
-        c.drawPath(
-          Path()
-            ..moveTo(84, 318)
-            ..lineTo(76, 326)
-            ..lineTo(84, 334)
-            ..moveTo(76, 326)
-            ..lineTo(150, 326)
-            ..moveTo(142, 318)
-            ..lineTo(150, 326)
-            ..lineTo(142, 334),
-          pen,
-        );
-      }
     }
     if (rinse > 0 && rinse < 1) _water(c, rinse);
     if (clean) {
@@ -100,7 +75,7 @@ class WashEffects extends CustomPainter {
     c.restore();
   }
 
-  void _brush(Canvas c) {
+  static void drawBrush(Canvas c, {Color? paste}) {
     final p = Paint();
     void pill(Rect r, List<Color> colors) {
       p.shader = LinearGradient(
@@ -154,6 +129,45 @@ class WashEffects extends CustomPainter {
       Color(0xff2bf4e7),
       Color(0xff0395b6),
     ]);
+    if (paste != null) {
+      final ribbon =
+          Path()
+            ..moveTo(-32, -10)
+            ..quadraticBezierTo(-32, -28, -8, -25)
+            ..quadraticBezierTo(14, -23, 25, -30)
+            ..quadraticBezierTo(36, -20, 27, -10)
+            ..close();
+      c.drawPath(
+        ribbon,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+      c.drawPath(
+        ribbon,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(paste, Colors.white, .6)!,
+              paste,
+              Color.lerp(paste, Colors.black, .15)!,
+            ],
+          ).createShader(ribbon.getBounds()),
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(-24, -17)
+          ..quadraticBezierTo(-15, -23, 3, -20),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white70
+          ..strokeWidth = 3,
+      );
+    }
   }
 
   void _water(Canvas c, double v) {
@@ -194,9 +208,8 @@ class WashEffects extends CustomPainter {
   @override
   bool shouldRepaint(WashEffects old) =>
       position != old.position ||
-      brushing != old.brushing ||
+      paste != old.paste ||
       clean != old.clean ||
       rinse != old.rinse ||
-      started != old.started ||
       clock != old.clock;
 }

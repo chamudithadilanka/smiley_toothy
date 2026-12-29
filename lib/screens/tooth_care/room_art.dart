@@ -233,7 +233,7 @@ class RoomArt extends CustomPainter {
         Color(0xffffae45),
       ]);
     }
-    if (!night) {
+    if (!night && room != Activity.wash) {
       c.drawOval(const Rect.fromLTWH(7, 344, 88, 15), color(0x214a2457));
       for (int i = -2; i <= 2; i++) {
         c.save();
@@ -266,7 +266,7 @@ class RoomArt extends CustomPainter {
         Color(0xffffbd6e),
       ]);
     }
-    if (!night) {
+    if (!night && room != Activity.wash) {
       box(const Rect.fromLTWH(320, 237, 95, 106), 15, [tint(.12), tint(.38)]);
       for (int j = 0; j < 2; j++) {
         box(Rect.fromLTWH(326, 249 + j * 44, 78, 38), 9, [
