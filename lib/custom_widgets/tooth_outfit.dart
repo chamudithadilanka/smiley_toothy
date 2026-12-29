@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../color_theme/profile_look.dart';
 import '../service/tooth_rewards.dart';
+import 'porcelain_tooth.dart';
 
 part 'tooth_accessories.dart';
 
@@ -96,11 +97,7 @@ class ToothOutfit extends StatelessWidget {
                 FractionallySizedBox(
                   alignment: Alignment.topCenter,
                   heightFactor: .84,
-                  child: Image.asset(
-                    'assets/image/normal.png',
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                  ),
+                  child: PorcelainTooth.asset('assets/image/normal.png'),
                 ),
                 FractionallySizedBox(
                   alignment: Alignment.bottomCenter,
@@ -109,7 +106,7 @@ class ToothOutfit extends StatelessWidget {
                 ),
               ],
             )
-            : artwork);
+            : PorcelainTooth(child: artwork));
     final style = context.dependOnInheritedWidgetOfExactType<PetStyle>();
     // Registration previews keep their profile styling until a shop
     // selection is available. Original always means no headwear.

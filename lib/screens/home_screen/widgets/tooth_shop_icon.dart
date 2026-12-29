@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
 
 /// A fixed coordinate system keeps the handle in the mascot's hand at any size.
 class ToothShopIcon extends StatelessWidget {
@@ -20,10 +21,9 @@ class ToothShopIcon extends StatelessWidget {
               width: 88,
               child: Transform.rotate(
                 angle: -.09,
-                child: Image.asset(
+                child: PorcelainTooth.asset(
                   'assets/image/normal.png',
                   height: 88 * 624 / 720,
-                  excludeFromSemantics: true,
                 ),
               ),
             ),

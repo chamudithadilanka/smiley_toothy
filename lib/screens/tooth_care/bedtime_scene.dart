@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
 
 /// Draw the same little bedroom in the care game and on the home screen.
 class BedtimeScene extends StatefulWidget {
@@ -101,9 +102,11 @@ class _BedtimeSceneState extends State<BedtimeScene>
                                 top: 64 + 14 * sleep - rise * 3,
                                 width: 230,
                                 height: 200,
-                                child: CustomPaint(
-                                  foregroundPainter: _Lids(sleep),
-                                  child: face,
+                                child: PorcelainTooth(
+                                  child: CustomPaint(
+                                    foregroundPainter: _Lids(sleep),
+                                    child: face,
+                                  ),
                                 ),
                               ),
                             ],

@@ -6,6 +6,7 @@ import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/color_theme/smile_palette.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
+import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
 import 'package:smiley_toothy/screens/shop/tooth_shop_screen.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
@@ -38,7 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _profileChanges,
-    builder: (context, _) => _buildHome(context),
+    builder: (context, _) => BrightEnamel(child: _buildHome(context)),
   );
 
   Widget _buildHome(BuildContext context) {

@@ -1,13 +1,12 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
 import 'package:flutter/services.dart';
 import '../../../service/hive_service.dart';
 import '../../../color_theme/color_theme.dart';
 import '../../../l10n/localization_service.dart';
 import '../../register_screen/register_screen.dart';
 import '../../nav_bar_with_main_screen/main_screen.dart';
-
-
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -140,10 +139,9 @@ class _Brand extends StatelessWidget {
         children: [
           AnimatedBuilder(
             animation: clock,
-            child: Image.asset(
+            child: PorcelainTooth.asset(
               'assets/image/splash_screen_teeth.png',
               width: 250,
-              excludeFromSemantics: true,
             ),
             builder: (_, child) {
               final t = clock.value;
