@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
 
 import '../brushing_routine.dart';
@@ -223,6 +224,10 @@ class _BrushingSceneState extends State<BrushingScene>
                                                       ? ToothFace(
                                                         status: face,
                                                         clock: _clock,
+                                                      )
+                                                      : image != 'moon'
+                                                      ? PorcelainTooth.asset(
+                                                        'assets/image/$image.png',
                                                       )
                                                       : Image.asset(
                                                         'assets/image/$image.png',

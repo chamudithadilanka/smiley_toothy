@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -15,7 +16,9 @@ import '../shop/tooth_shop_screen.dart';
 import 'bedtime_scene.dart';
 import 'care_builder.dart';
 import 'care_sound.dart';
+import 'food_corner.dart';
 import 'hand_shower.dart';
+import 'meal_reaction.dart';
 import 'room_art.dart';
 import 'tooth_wash_screen.dart';
 
@@ -49,6 +52,10 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 1550),
   );
+  late final _peek = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
   final _crunch = CareSound.bite();
   final _spray = CareSound.shower();
   final _voice = MoodSounds();
@@ -56,6 +63,25 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   bool _bathing = false;
   bool _bitten = false;
   Treat? _treat;
+  MealReaction? _mealReaction;
+  bool _nearMouth = false;
+  late final _mealMotion = AnimationController(
+    vsync: this,
+    animationBehavior: AnimationBehavior.preserve,
+  )..addStatusListener((status) {
+    if (status == AnimationStatus.completed && !_nearMouth) {
+      setState(() => _mealReaction = null);
+    }
+  });
+  int _platePage = 0;
+  // Hold the lips closed around the straw between the approach and release.
+  late final _sip = _bite.drive(
+    TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: .33), weight: 30),
+      TweenSequenceItem(tween: ConstantTween(.33), weight: 50),
+      TweenSequenceItem(tween: Tween(begin: .75, end: 1.0), weight: 20),
+    ]),
+  );
   Offset? _drop;
   Timer? _reaction;
   bool _busy = false;
@@ -67,13 +93,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     _lifecycle = AppLifecycleListener(onInactive: _silence);
     _bite.addListener(_biteFrame);
     final care = ToothCare.today();
-    _room =
-        care.asleep
-            ? Activity.sleep
-            : care.pending != null
-            ? Activity.wash
-            : Activity.play;
-    if (_room == Activity.wash) _spray.prepare();
+    _room = care.asleep ? Activity.sleep : Activity.play;
     if (!care.asleep && care.mood != ToothStatus.normal) {
       _voice.react(happy: care.mood == ToothStatus.happy);
     }
@@ -83,7 +103,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     if (_bitten || _bite.value < .315 || _room != Activity.feed) return;
     _bitten = true;
     if (_bite.value < .5) {
-      _crunch.play();
+      if (_treat?.isJuice != true) _crunch.play();
       HapticFeedback.selectionClick();
     }
   }
@@ -109,6 +129,8 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   void dispose() {
     _float.dispose();
     _bite.dispose();
+    _mealMotion.dispose();
+    _peek.dispose();
     _lifecycle.dispose();
     _spray.dispose();
     _voice.dispose();
@@ -121,6 +143,10 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     if (_room == next || _busy) return;
     _reaction?.cancel();
     _bite.reset();
+    _mealMotion.reset();
+    _mealReaction = null;
+    _nearMouth = false;
+    _peek.reset();
     _silence();
     if (next == Activity.feed) _crunch.prepare();
     if (next == Activity.wash) _spray.prepare();
@@ -153,30 +179,124 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     });
   }
 
-  void _feed(Treat treat, {Offset? drop}) {
-    if (_bite.isAnimating ||
+  void _openFridge() {
+    if (_room != Activity.feed ||
+        _busy ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    _voice.stop();
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: const Color(0x99201c41),
+      transitionDuration:
+          _reduced ? Duration.zero : const Duration(milliseconds: 450),
+      transitionBuilder: (_, _, _, child) => child,
+      pageBuilder: (_, animation, _) => FoodFridge(entrance: animation),
+    );
+  }
+
+  static double _plateX(int index, int count) =>
+      200 + (index - (count - 1) / 2) * 98;
+
+  static const _pageSize = 3;
+  int _lastPage(List<Treat> plate) => (plate.length - 1) ~/ _pageSize;
+  List<Treat> _serving(List<Treat> plate) =>
+      plate
+          .skip(math.min(_platePage, _lastPage(plate)) * _pageSize)
+          .take(_pageSize)
+          .toList();
+
+  Widget _plateArrow(bool next, int last) => Positioned(
+    left: next ? 344 : 8,
+    top: 379,
+    width: 48,
+    height: 48,
+    child: IconButton.filled(
+      key: ValueKey(next ? 'tray-next' : 'tray-previous'),
+      tooltip:
+          next
+              ? MaterialLocalizations.of(context).nextPageTooltip
+              : MaterialLocalizations.of(context).previousPageTooltip,
+      style: IconButton.styleFrom(
+        backgroundColor: const Color(0xff087e78),
+        foregroundColor: Colors.white,
+      ),
+      onPressed:
+          () => setState(() {
+            _platePage = (_platePage + (next ? 1 : -1)) % (last + 1);
+          }),
+      icon: Icon(
+        next ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+        size: 30,
+      ),
+    ),
+  );
+
+  void _reactToMeal(MealReaction reaction) {
+    if (_mealReaction == reaction && _mealMotion.isAnimating) return;
+    setState(() => _mealReaction = reaction);
+    _mealMotion.duration = Duration(
+      milliseconds:
+          reaction == MealReaction.celebrate && !_reduced ? 3350 : 1850,
+    );
+    _mealMotion.forward(from: 0);
+    if (reaction == MealReaction.celebrate) {
+      _voice.react(happy: true);
+    } else if (!_reduced) {
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  void _endOffer() {
+    _nearMouth = false;
+    if (_mealMotion.isCompleted && _mealReaction != null) {
+      setState(() => _mealReaction = null);
+    }
+  }
+
+  Future<void> _feed(Treat treat, {Offset? drop}) async {
+    if (_busy ||
+        _bite.isAnimating ||
         _room != Activity.feed ||
         ToothCare.today().asleep) {
       return;
     }
-    _drop = drop;
+    final now = DateTime.now();
+    final rewards = ToothRewards.read();
+    final plate = _serving(rewards.plate);
+    if (!plate.contains(treat)) return;
+    if (rewards.fullAt(now)) {
+      _reactToMeal(MealReaction.decline);
+      return;
+    }
+    final start =
+        drop ?? Offset(_plateX(plate.indexOf(treat), plate.length), 403);
+    final eaten = await _save(() => ToothRewards.feed(treat, at: now));
+    if (!eaten || !mounted || _room != Activity.feed) return;
+    _drop = start;
     _voice.stop();
     _bitten = false;
-    if (_reduced) _crunch.play();
+    _platePage = math.min(_platePage, _lastPage(ToothRewards.read().plate));
+    if (_reduced && !treat.isJuice) _crunch.play();
     _cheer(treat: treat);
+    if (ToothRewards.read().fullAt(now)) _reactToMeal(MealReaction.celebrate);
   }
 
-  Future<void> _save(Future<bool> Function() write) async {
-    if (_busy) return;
+  Future<bool> _save(Future<bool> Function() write) async {
+    if (_busy) return false;
     setState(() => _busy = true);
     try {
-      await write();
+      return await write();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(context.tr('save_failed'))));
       }
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -482,10 +602,19 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   }
 
   Widget _stage(ToothCare care, ToothRewards rewards, Activity room) {
+    final serving = _serving(rewards.plate);
     final bed = room == Activity.sleep && care.friendSlot?.title == 'Night';
-    final joy = _reaction != null || _bathing;
+    final meal = room == Activity.feed ? _mealReaction : null;
+    final joy = _reaction != null || _bathing || meal != null;
+    const feedingOrigin = Offset(51, 76);
+    const fridgeBounds = Rect.fromLTWH(305, 137, 92, 190);
+    final mood = joy ? ToothStatus.happy : care.mood;
+    // The hearts on the happy sprite offset the actual face to the left.
+    final faceOffset =
+        mood == ToothStatus.happy ? const Offset(9.5, 0) : Offset.zero;
     final mouth =
-        const Offset(51, 76) +
+        feedingOrigin +
+        faceOffset +
         ToothOutfit.fitPoint(
           ToothStatus.happy.asset,
           rewards.hat,
@@ -496,14 +625,21 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
       hat: rewards.hat,
       stage: rewards.stage,
       child: AnimatedTooth(
-        status: joy ? ToothStatus.happy : care.mood,
-        bite: room == Activity.feed ? _bite : null,
+        status: mood,
+        bite:
+            room != Activity.feed
+                ? null
+                : meal == MealReaction.decline
+                ? const AlwaysStoppedAnimation(.75)
+                : _treat?.isJuice == true
+                ? _sip
+                : _bite,
         bathing: _bathing,
         plaque: care.plaque,
         look: widget.look,
         showEvolutionStars: false,
         onTap: () {
-          if (_bathing || _bite.isAnimating) return;
+          if (_bathing || _bite.isAnimating || meal != null) return;
           final sad = !joy && care.mood == ToothStatus.sad;
           _voice.react(happy: !sad);
           if (!sad) _cheer();
@@ -512,6 +648,21 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     );
     return Stack(
       children: [
+        if (room == Activity.feed)
+          Positioned.fromRect(
+            rect: fridgeBounds,
+            child: FridgePreview(peek: _peek),
+          ),
+        if (room == Activity.feed && !_reduced)
+          Positioned(
+            left: 26,
+            top: 118,
+            width: 48,
+            height: 36,
+            child: RepaintBoundary(
+              child: CustomPaint(painter: KitchenSteam(_float)),
+            ),
+          ),
         if (bed)
           Positioned(
             left: 26,
@@ -526,37 +677,62 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
           )
         else
           Positioned(
-            left: 51,
-            top: room == Activity.feed ? 76 : 102,
+            left: feedingOrigin.dx,
+            top: room == Activity.feed ? feedingOrigin.dy : 102,
             width: 298,
             height: 298,
             child:
                 room == Activity.feed
                     ? Builder(
-                      builder:
-                          (target) => DragTarget<Treat>(
-                            key: const ValueKey('hungry-tooth'),
-                            onAcceptWithDetails: (data) {
-                              final box =
-                                  target.findRenderObject()! as RenderBox;
-                              final center = data.offset + const Offset(36, 36);
-                              _feed(
-                                data.data,
-                                drop:
-                                    box.globalToLocal(center) +
-                                    const Offset(51, 76),
-                              );
-                            },
-                            builder:
-                                (context, waiting, _) => AnimatedScale(
+                      builder: (target) {
+                        final full = rewards.fullAt(DateTime.now());
+                        Offset foodCenter(DragTargetDetails<Treat> details) {
+                          final box = target.findRenderObject()! as RenderBox;
+                          final center = details.offset + const Offset(36, 36);
+                          return box.globalToLocal(center) + feedingOrigin;
+                        }
+
+                        return DragTarget<Treat>(
+                          key: const ValueKey('hungry-tooth'),
+                          onMove: (data) {
+                            if (_nearMouth || _bite.isAnimating || !full) {
+                              return;
+                            }
+                            if ((foodCenter(data) - mouth).distance < 76) {
+                              _nearMouth = true;
+                              _reactToMeal(MealReaction.decline);
+                            }
+                          },
+                          onLeave: (_) => _endOffer(),
+                          onAcceptWithDetails: (data) {
+                            final declined = _nearMouth && full;
+                            _endOffer();
+                            if (!declined) {
+                              _feed(data.data, drop: foodCenter(data));
+                            }
+                          },
+                          builder:
+                              (context, waiting, _) => AnimatedScale(
+                                duration:
+                                    _reduced
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 160),
+                                scale: waiting.isEmpty || full ? 1 : 1.06,
+                                child: AnimatedSlide(
                                   duration:
                                       _reduced
                                           ? Duration.zero
-                                          : const Duration(milliseconds: 160),
-                                  scale: waiting.isEmpty ? 1 : 1.06,
-                                  child: stage,
+                                          : const Duration(milliseconds: 300),
+                                  offset: faceOffset / 298,
+                                  child: MealMotion(
+                                    reaction: meal,
+                                    motion: _mealMotion,
+                                    child: stage,
+                                  ),
                                 ),
-                          ),
+                              ),
+                        );
+                      },
                     )
                     : stage,
           ),
@@ -588,14 +764,55 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             else if (_bursts[i] case final p?)
               _burst(i, p),
         if (room == Activity.feed) ...[
-          for (final food in Treat.values)
-            Positioned(
+          Positioned.fromRect(
+            rect: fridgeBounds,
+            child: Semantics(
+              button: true,
+              label: context.tr('food_fridge'),
+              child: GestureDetector(
+                key: const ValueKey('fridge-door'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _openFridge,
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragUpdate: (d) {
+                  _peek.value -= d.delta.dx / fridgeBounds.width;
+                },
+                onHorizontalDragEnd: (d) {
+                  if (_peek.value > .36 || (d.primaryVelocity ?? 0) < -180) {
+                    _openFridge();
+                  }
+                  _peek.reverse();
+                },
+                onHorizontalDragCancel: _peek.reverse,
+              ),
+            ),
+          ),
+          if (meal != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: MealBubble(reaction: meal, motion: _mealMotion),
+              ),
+            ),
+          if (rewards.plate.length > _pageSize)
+            for (final next in [false, true])
+              _plateArrow(next, _lastPage(rewards.plate)),
+          for (final food in serving)
+            AnimatedPositioned(
+              key: ValueKey(food),
+              duration:
+                  _reduced ? Duration.zero : const Duration(milliseconds: 300),
+              curve: Curves.easeInOutCubic,
               top: 367,
-              left: 67 + food.index * 97.0,
-              child:
-                  _treat == food && _bite.isAnimating
-                      ? const SizedBox.square(dimension: 72)
-                      : _food(food),
+              left: _plateX(serving.indexOf(food), serving.length) - 36,
+              child: _food(food),
+            ),
+          if (rewards.plate.isEmpty && !_busy && _treat == null)
+            Positioned(
+              left: 164,
+              top: 365,
+              width: 72,
+              height: 72,
+              child: AddSnack(onTap: _openFridge, clock: _float),
             ),
           if (_treat case final food? when !_reduced)
             AnimatedBuilder(
@@ -605,10 +822,37 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                 final t = Curves.easeInOutCubic.transform(
                   (progress / .28).clamp(0, 1),
                 );
-                final start = _drop ?? Offset(103 + food.index * 97.0, 403);
+                final start = _drop ?? mouth;
+                final target =
+                    food.isJuice ? mouth + const Offset(0, 30) : mouth;
                 final pt =
-                    Offset.lerp(start, mouth, t)! -
-                    Offset(0, (_drop == null ? 52 : 8) * math.sin(math.pi * t));
+                    Offset.lerp(start, target, t)! -
+                    Offset(
+                      0,
+                      (start.dy > 360 ? 52 : 8) * math.sin(math.pi * t),
+                    );
+                if (food.isJuice) {
+                  final fill =
+                      1 -
+                      Curves.easeInOut.transform(
+                        ((progress - .3) / .49).clamp(0, 1),
+                      );
+                  final shrink = Curves.easeInBack.transform(
+                    ((progress - .8) / .18).clamp(0, 1),
+                  );
+                  return Positioned(
+                    left: pt.dx - 36,
+                    top: pt.dy - 36,
+                    width: 72,
+                    height: 72,
+                    child: IgnorePointer(
+                      child: Transform.scale(
+                        scale: 1 - shrink,
+                        child: CustomPaint(painter: FruitArt(food, fill: fill)),
+                      ),
+                    ),
+                  );
+                }
                 final eaten = Curves.easeInOut.transform(
                   ((progress - .24) / .09).clamp(0, 1),
                 );
@@ -623,7 +867,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                               left: pt.dx - 36,
                               top: pt.dy - 36,
                               child: Transform.rotate(
-                                angle: (food.index - 1) * .45 * t,
+                                angle: (food.index % 3 - 1) * .45 * t,
                                 child: Transform.scale(
                                   scale: (1 - .38 * t) * (1 - eaten),
                                   child: child,
@@ -787,7 +1031,16 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     final finished = _popped.length == _spots.length;
     final message = switch (room) {
       Activity.play => finished ? 'room_won' : 'room_pop',
-      Activity.feed => _treat != null ? 'room_yum' : 'room_feed_hint',
+      Activity.feed =>
+        _treat?.isJuice == true
+            ? 'room_sip'
+            : _treat != null
+            ? 'room_yum'
+            : rewards.fullAt(DateTime.now())
+            ? 'room_save_food'
+            : rewards.plate.isEmpty
+            ? 'food_empty'
+            : 'room_feed_hint',
       Activity.wash =>
         care.pending != null
             ? 'wash_invite'
@@ -802,6 +1055,13 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             : 'room_night_hint',
       Activity.style => 'pet_${rewards.hat.name}',
     };
+    if (room == Activity.feed) {
+      return MealStatus(
+        health: rewards.healthAt(DateTime.now()),
+        hint: context.tr(message),
+        open: _openFridge,
+      );
+    }
     Widget action(String key, IconData icon, VoidCallback onTap) =>
         FilledButton.icon(
           key: ValueKey(key),
@@ -861,22 +1121,6 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                 ),
               ],
             )
-        else if (room == Activity.feed)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              for (final f in Treat.values)
-                Flexible(
-                  child: TextButton(
-                    onPressed: () => _feed(f),
-                    child: Text(
-                      context.tr('room_${f.name}'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-            ],
-          )
         else if (room == Activity.wash && playable)
           action(
             care.pending == null ? 'wash_rinse' : 'wash_title',

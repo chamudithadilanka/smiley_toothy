@@ -1,5 +1,6 @@
 import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
+import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -47,10 +48,8 @@ class ToothFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    return Image.asset(
+    return PorcelainTooth.asset(
       status.asset,
-      fit: BoxFit.contain,
-      excludeFromSemantics: true,
       frameBuilder: (context, child, frame, synchronous) {
         if (reducedMotion || child is! RawImage || child.image == null) {
           return child;

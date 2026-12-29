@@ -241,8 +241,7 @@ class _BreathingToothState extends State<BreathingTooth>
   Widget _companion(ToothCare care) {
     final status = care.mood;
     final pending = care.pending;
-    final playable = pending ?? care.friendSlot;
-    if (care.asleep && playable != null) {
+    if (care.asleep) {
       return SizedBox.square(
         dimension: 260,
         child: BedtimeScene(
@@ -269,12 +268,16 @@ class _BreathingToothState extends State<BreathingTooth>
         children: [
           Positioned.fill(
             child: RepaintBoundary(
-              child: AnimatedTooth(
-                status: status,
-                plaque: care.plaque,
-                look: widget.look,
-                showEvolutionStars: false,
-                onTap: () => _visit(care),
+              child: Semantics(
+                label: localization.t('care_play'),
+                button: true,
+                child: AnimatedTooth(
+                  status: status,
+                  plaque: care.plaque,
+                  look: widget.look,
+                  showEvolutionStars: false,
+                  onTap: () => _visit(care),
+                ),
               ),
             ),
           ),
@@ -313,7 +316,7 @@ class _BreathingToothState extends State<BreathingTooth>
               ),
             ),
 
-          if (playable != null)
+          if (pending != null)
             Positioned(
               bottom: 0,
               left: 12,
@@ -325,24 +328,10 @@ class _BreathingToothState extends State<BreathingTooth>
                     foregroundColor: Colors.white,
                     elevation: 4,
                   ),
-                  onPressed:
-                      () => openToothWash(
-                        context,
-                        playable,
-                        play: pending == null,
-                      ),
-                  icon: Icon(
-                    pending != null
-                        ? Icons.auto_awesome_rounded
-                        : playable.title == 'Night'
-                        ? Icons.bed_rounded
-                        : Icons.favorite_rounded,
-                    size: 18,
-                  ),
+                  onPressed: () => openToothWash(context, pending),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                   label: Text(
-                    localization.t(
-                      pending != null ? 'wash_title' : 'care_play',
-                    ),
+                    localization.t('wash_title'),
                     textAlign: TextAlign.center,
                   ),
                 ),

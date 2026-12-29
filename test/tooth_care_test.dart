@@ -286,7 +286,8 @@ void main() {
         expect(slot.isCompleted, true);
         expect(buddy().plaque, 1);
         await tap(t, find.byType(AnimatedTooth));
-        expect(find.byKey(const ValueKey('room-wash')), findsOneWidget);
+        expect(find.byKey(const ValueKey('bubble-0')), findsOneWidget);
+        await tap(t, find.byKey(const ValueKey('room-wash')));
         await tap(t, find.byKey(const ValueKey('wash_title')));
         expect(board, findsOneWidget);
         final rect = t.getRect(board);
@@ -351,7 +352,12 @@ void main() {
     final before = ToothRewards.read().coins;
     await show(t, const Scaffold(body: Center(child: BreathingTooth())));
     Future<void> press(String key) => tap(t, find.byKey(ValueKey(key)));
-    await tap(t, find.text('Play with me'));
+    expect(find.text('Play with me'), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+    await tap(t, find.byType(AnimatedTooth));
+    expect(find.byKey(const ValueKey('bubble-0')), findsOneWidget);
+    await press('room-wash');
+    await press('wash_rinse');
     await press('care_brush');
     final board = find.byKey(const ValueKey('wash-board'));
     await t.ensureVisible(board);

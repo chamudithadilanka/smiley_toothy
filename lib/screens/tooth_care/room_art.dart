@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../service/tooth_rewards.dart';
+
+part 'kitchen_art.dart';
 
 enum Activity {
   play(Icons.sports_esports_rounded, Color(0xff6850d5)),
@@ -13,8 +16,6 @@ enum Activity {
   final Color color;
 }
 
-enum Treat { apple, melon, carrot }
-
 /// The window, furniture and rug use a 400 by 470 stage. Extend the walls
 /// beyond it on wide screens without stretching the props.
 class RoomArt extends CustomPainter {
@@ -26,6 +27,10 @@ class RoomArt extends CustomPainter {
 
   @override
   void paint(Canvas c, Size size) {
+    if (room == Activity.feed) {
+      _Kitchen(c, accent).paint(size);
+      return;
+    }
     final scale = size.height / 470;
     final horizontal = math.min(scale, size.width / 400);
     final half = size.width / horizontal / 2;
@@ -223,6 +228,8 @@ class RoomArt extends CustomPainter {
         Color(0xfffff4c9),
         Color(0xffffbd6e),
       ]);
+    }
+    if (!night) {
       box(const Rect.fromLTWH(320, 237, 95, 106), 15, [tint(.12), tint(.38)]);
       for (int j = 0; j < 2; j++) {
         box(Rect.fromLTWH(326, 249 + j * 44, 78, 38), 9, [
@@ -247,33 +254,21 @@ class RoomArt extends CustomPainter {
         ]);
       }
     }
-    if (room != Activity.feed) {
-      const mat = Rect.fromLTWH(38, 337, 324, 99);
-      c.drawOval(mat.shift(const Offset(0, 6)), color(0x353b215e));
-      c.drawOval(mat, shade(mat, [tint(.72), accent]));
-      c.drawOval(
-        mat.deflate(8),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = Colors.white54,
-      );
-      c.drawOval(
-        const Rect.fromLTWH(109, 365, 182, 31),
-        color(0x40241f68)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
-      );
-    }
-    if (room == Activity.feed) {
-      c.drawOval(const Rect.fromLTWH(22, 365, 356, 114), color(0xffac634b));
-      const table = Rect.fromLTWH(20, 350, 360, 114);
-      c.drawOval(
-        table,
-        shade(table, const [Color(0xffffecd1), Color(0xffffb774)]),
-      );
-      c.drawOval(table.deflate(12), color(0xfffcfaf3));
-      c.drawOval(table.deflate(20), color(0xffffe3da));
-    }
+    const mat = Rect.fromLTWH(38, 337, 324, 99);
+    c.drawOval(mat.shift(const Offset(0, 6)), color(0x353b215e));
+    c.drawOval(mat, shade(mat, [tint(.72), accent]));
+    c.drawOval(
+      mat.deflate(8),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = Colors.white54,
+    );
+    c.drawOval(
+      const Rect.fromLTWH(109, 365, 182, 31),
+      color(0x40241f68)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
   }
 }
 
@@ -423,6 +418,12 @@ class Crumbs extends CustomPainter {
       Treat.apple => const Color(0xffea405e),
       Treat.melon => const Color(0xffff737b),
       Treat.carrot => const Color(0xffff9c28),
+      Treat.broccoli => const Color(0xff39ae69),
+      Treat.corn => const Color(0xffffc629),
+      Treat.strawberry => const Color(0xfff42c59),
+      Treat.orangeJuice ||
+      Treat.grapeJuice ||
+      Treat.limeJuice => Colors.transparent,
     };
     final paint = Paint();
     for (int i = 0; i < 10; i++) {
@@ -443,10 +444,11 @@ class Crumbs extends CustomPainter {
 }
 
 class FruitArt extends CustomPainter {
-  const FruitArt(this.fruit);
+  const FruitArt(this.fruit, {this.fill = 1});
   final Treat fruit;
+  final double fill;
   @override
-  bool shouldRepaint(FruitArt old) => old.fruit != fruit;
+  bool shouldRepaint(FruitArt old) => old.fruit != fruit || old.fill != fill;
   @override
   void paint(Canvas c, Size size) {
     c.scale(size.width / 80);
@@ -464,6 +466,128 @@ class FruitArt extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
     switch (fruit) {
+      case Treat.broccoli:
+        c.drawPath(
+          Path()
+            ..moveTo(30, 71)
+            ..lineTo(30, 50)
+            ..lineTo(12, 34)
+            ..lineTo(27, 30)
+            ..lineTo(39, 45)
+            ..lineTo(56, 25)
+            ..lineTo(67, 35)
+            ..lineTo(49, 52)
+            ..lineTo(50, 71)
+            ..quadraticBezierTo(39, 76, 30, 71),
+          round(const Color(0xffdaff6e), const Color(0xff68be37)),
+        );
+        for (final center in const [
+          Offset(22, 34),
+          Offset(57, 33),
+          Offset(39, 20),
+          Offset(40, 35),
+        ]) {
+          c.drawCircle(
+            center,
+            17,
+            Paint()
+              ..shader = const RadialGradient(
+                center: Alignment(-.4, -.6),
+                radius: .85,
+                colors: [
+                  Color(0xff8de847),
+                  Color(0xff29b551),
+                  Color(0xff068554),
+                ],
+              ).createShader(Rect.fromCircle(center: center, radius: 17)),
+          );
+          for (final dot in const [
+            Offset(-8, -2),
+            Offset(-3, -8),
+            Offset(4, -5),
+          ]) {
+            c.drawCircle(center + dot, 2.4, solid(0x99ceff84));
+          }
+        }
+      case Treat.corn:
+        c.save();
+        c.translate(40, 40);
+        c.rotate(.42);
+        c.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-19, -35, 38, 65),
+            const Radius.circular(19),
+          ),
+          solid(0xfff79516),
+        );
+        for (int row = 0; row < 6; row++) {
+          for (int col = 0; col < 4; col++) {
+            if (row == 0 && (col == 0 || col == 3)) continue;
+            final kernel = Rect.fromLTWH(
+              -18.5 + 9.5 * col,
+              -34 + row * 9.5,
+              9,
+              9,
+            );
+            c.drawRRect(
+              RRect.fromRectAndRadius(kernel, const Radius.circular(4)),
+              Paint()
+                ..shader = const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xfffffaa3), Color(0xffffcb15)],
+                ).createShader(kernel),
+            );
+          }
+        }
+        for (final side in [-1.0, 1.0]) {
+          c.save();
+          c.scale(side, 1);
+          c.drawPath(
+            Path()
+              ..moveTo(-4, 36)
+              ..quadraticBezierTo(-26, 30, -26, -10)
+              ..quadraticBezierTo(-2, 1, 4, 36),
+            solid(side < 0 ? 0xff0bad70 : 0xff7edb32),
+          );
+          c.restore();
+        }
+        c.restore();
+      case Treat.strawberry:
+        c.drawPath(
+          Path()
+            ..moveTo(40, 73)
+            ..cubicTo(19, 72, -14, 3, 40, 18)
+            ..cubicTo(94, 3, 61, 72, 40, 73),
+          round(const Color(0xffff9085), const Color(0xffe90847)),
+        );
+        for (int row = 0; row < 4; row++) {
+          for (int i = 0; i < 5 - row; i++) {
+            c.drawOval(
+              Rect.fromCenter(
+                center: Offset(40 + (i - 2 + row / 2) * 9, 32 + 10.0 * row),
+                width: 3,
+                height: 5,
+              ),
+              solid(0xffffdf93),
+            );
+          }
+        }
+        c.save();
+        c.translate(40, 19);
+        for (final a in [-1.76, -.86, 0.0, .86, 1.76]) {
+          c.save();
+          c.rotate(a);
+          c.drawOval(const Rect.fromLTWH(-5, -17, 10, 20), solid(0xff0cb673));
+          c.restore();
+        }
+        c.restore();
+      case Treat.orangeJuice:
+        _juice(c, const Color(0xffffd850), const Color(0xffff750e));
+      case Treat.grapeJuice:
+        _juice(c, const Color(0xffd482fc), const Color(0xff6d33c3));
+      case Treat.limeJuice:
+        _juice(c, const Color(0xffdcff67), const Color(0xff45bd45));
       case Treat.apple:
         c.drawLine(
           const Offset(39, 30),
@@ -547,6 +671,100 @@ class FruitArt extends CustomPainter {
           );
         }
         c.restore();
+    }
+  }
+
+  void _juice(Canvas c, Color light, Color dark) {
+    final cup =
+        Path()
+          ..moveTo(16, 22)
+          ..lineTo(64, 22)
+          ..lineTo(58, 68)
+          ..quadraticBezierTo(58, 74, 40, 74)
+          ..quadraticBezierTo(22, 74, 22, 68)
+          ..close();
+    final paint = Paint()..color = const Color(0xaaffffff);
+    c.drawPath(cup, paint);
+    final straw =
+        Path()
+          ..moveTo(40, 4)
+          ..lineTo(53, 10)
+          ..lineTo(40, 65);
+    c.drawPath(
+      straw,
+      Paint()
+        ..color = const Color(0xffef5880)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 5,
+    );
+    c.save();
+    c.clipPath(cup);
+    final top = 73 - 44 * fill;
+    c.drawRect(
+      Rect.fromLTRB(16, top, 64, 76),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [light, dark, dark],
+        ).createShader(const Rect.fromLTWH(16, 29, 48, 44)),
+    );
+    if (fill > 0) {
+      c.drawOval(Rect.fromLTWH(16, top - 3, 48, 6), Paint()..color = light);
+    }
+    c.drawLine(
+      const Offset(24, 30),
+      const Offset(28, 60),
+      paint
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 4,
+    );
+    c.restore();
+    c.drawPath(
+      cup,
+      Paint()
+        ..color = const Color(0xff8bcad9)
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke,
+    );
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(12, 17, 56, 8),
+        const Radius.circular(4),
+      ),
+      Paint()..color = Colors.white,
+    );
+    c.drawLine(
+      const Offset(16, 25),
+      const Offset(64, 25),
+      Paint()
+        ..color = const Color(0xffa6dced)
+        ..strokeWidth = 2,
+    );
+    if (fruit == Treat.grapeJuice) {
+      for (final p in const [Offset(18, 32), Offset(12, 23), Offset(24, 22)]) {
+        c.drawCircle(p, 7, Paint()..color = dark);
+        c.drawCircle(p - const Offset(2, 2), 3, Paint()..color = light);
+      }
+      c.drawOval(
+        const Rect.fromLTWH(18, 10, 15, 7),
+        Paint()..color = const Color(0xff27b371),
+      );
+    } else {
+      const p = Offset(19, 24);
+      c.drawCircle(p, 13, Paint()..color = dark);
+      c.drawCircle(p, 11, Paint()..color = light);
+      for (int i = 0; i < 6; i++) {
+        c.drawLine(
+          p,
+          p + Offset.fromDirection(i * math.pi / 3, 10),
+          Paint()
+            ..color = Colors.white
+            ..strokeWidth = 1.6,
+        );
+      }
     }
   }
 }

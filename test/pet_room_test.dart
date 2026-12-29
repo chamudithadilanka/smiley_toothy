@@ -70,6 +70,7 @@ void main() {
   testWidgets(
     'play and feed work without granting coins or cleaning before a routine',
     (t) async {
+      await settings.put('totalRewards', 5);
       bool calendar = false;
       await show(t, calendar: () => calendar = true);
       for (int i = 0; i < 6; i++) {
@@ -79,6 +80,17 @@ void main() {
       await press(t, 'room_again');
       expect(find.text('0/6'), findsOneWidget);
       await press(t, 'room-feed');
+      final initialWidth = t.getSize(item('health-fill')).width;
+      expect(find.text('40%'), findsOneWidget);
+      expect(item('snack-apple'), findsNothing);
+      await press(t, 'plate-add');
+      await press(t, 'buy-apple');
+      await press(t, 'buy-melon');
+      expect(item('buy-apple'), findsNothing);
+      expect(t.widget<FilledButton>(item('buy-carrot')).onPressed, isNull);
+      await press(t, 'plate-done');
+      expect(item('snack-carrot'), findsNothing);
+      expect(item('plate-add'), findsNothing);
       final apple = item('snack-apple');
       await t.drag(
         apple,
@@ -87,8 +99,18 @@ void main() {
       await t.pump();
       expect(find.text('Yum! Thank you!'), findsOneWidget);
       await t.pump(const Duration(seconds: 2));
+      expect(apple, findsNothing);
+      expect(find.text('60%'), findsOneWidget);
+      expect(
+        t.getSize(item('health-fill')).width,
+        closeTo(initialWidth * 1.5, 1),
+      );
       await press(t, 'snack-melon');
       expect(find.text('Yum! Thank you!'), findsOneWidget);
+      await t.pump(const Duration(seconds: 2));
+      expect(find.text('90%'), findsOneWidget);
+      expect(item('plate-add'), findsOneWidget);
+      expect(ToothRewards.read().plate, isEmpty);
       await press(t, 'room-style');
       await press(t, 'wear-bow');
       expect(ToothRewards.read().hat, Headwear.bow);
@@ -105,11 +127,50 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets('centered pet, fridge door and dragging snacks to the tray', (
+    t,
+  ) async {
+    await settings.put('totalRewards', 8);
+    await show(t);
+    await press(t, 'room-feed');
+    expect(t.getCenter(item('hungry-tooth')).dx, closeTo(195, .01));
+    await press(t, 'fridge-door');
+    await press(t, 'fridge-hinge');
+    expect(item('fridge-cabinet'), findsNothing);
+    expect(ToothRewards.read().coins, 8);
+    await t.drag(item('fridge-door'), const Offset(-64, 0));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 550));
+    final fruit = item('take-melon');
+    await t.drag(fruit, const Offset(0, 36));
+    await t.pump();
+    expect(ToothRewards.read().coins, 8);
+    await t.drag(fruit, t.getCenter(item('fridge-tray')) - t.getCenter(fruit));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(item('tray-melon'), findsOneWidget);
+    expect(ToothRewards.read().coins, 5);
+    await press(t, 'take-apple');
+    expect(item('tray-apple'), findsOneWidget);
+    expect(ToothRewards.read().coins, 3);
+    await t.drag(item('fridge-hinge'), const Offset(200, 0));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 550));
+    expect(item('fridge-cabinet'), findsNothing);
+    expect(item('snack-melon'), findsOneWidget);
+    expect(item('snack-apple'), findsOneWidget);
+    expect(item('snack-carrot'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('bite follows the food, then the mouth returns to idle', (
     t,
   ) async {
+    await settings.put('totalRewards', 2);
     await show(t);
     await press(t, 'room-feed');
+    await press(t, 'fridge-door');
+    await press(t, 'buy-carrot');
+    await press(t, 'plate-done');
     await press(t, 'snack-carrot');
     final tooth = find.descendant(
       of: find.byType(PetRoom),
@@ -122,7 +183,13 @@ void main() {
     expect(motion.value, inInclusiveRange(.49, .53));
     await t.pump(const Duration(seconds: 1));
     expect(motion.isCompleted, isTrue);
+    expect(item('snack-carrot'), findsNothing);
+    expect(item('plate-add'), findsOneWidget);
+    await press(t, 'plate-add');
+    await press(t, 'buy-carrot');
+    await press(t, 'plate-done');
     expect(item('snack-carrot'), findsOneWidget);
+    expect(ToothRewards.read().coins, 0);
     await t.pumpWidget(const SizedBox.shrink());
   });
 
@@ -187,6 +254,70 @@ void main() {
     },
   );
 
+  testWidgets('three shelves, a full tray and drinking juice', (t) async {
+    await settings.put('totalRewards', 40);
+    await show(t);
+    await press(t, 'room-feed');
+    await press(t, 'fridge-door');
+    var balance = ToothRewards.read().coins;
+    double previous = 0;
+    for (final row in [
+      [Treat.carrot, Treat.broccoli, Treat.corn],
+      [Treat.apple, Treat.melon, Treat.strawberry],
+      [Treat.orangeJuice, Treat.grapeJuice, Treat.limeJuice],
+    ]) {
+      final y = t.getCenter(item('take-${row.first.name}')).dy;
+      expect(y, greaterThan(previous));
+      previous = y;
+      for (final food in row) {
+        expect(t.getCenter(item('take-${food.name}')).dy, y);
+        await press(t, 'take-${food.name}');
+        balance -= food.price;
+        expect(ToothRewards.read().coins, balance);
+        expect(item('tray-${food.name}'), findsOneWidget);
+      }
+    }
+    await press(t, 'plate-done');
+    expect(item('snack-broccoli'), findsOneWidget);
+    await press(t, 'tray-next');
+    expect(item('snack-strawberry'), findsOneWidget);
+    await press(t, 'tray-next');
+    await press(t, 'snack-grapeJuice');
+    expect(find.text('So refreshing! Thank you!'), findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('80%'), findsOneWidget);
+    expect(ToothRewards.read().plate, isNot(contains(Treat.grapeJuice)));
+    await press(t, 'snack-orangeJuice');
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('100%'), findsOneWidget);
+    expect(item('meal-celebration'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+    expect(item('meal-celebration'), findsNothing);
+    await press(t, 'snack-limeJuice');
+    expect(item('meal-decline'), findsOneWidget);
+    expect(item('snack-limeJuice'), findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+    await press(t, 'tray-previous');
+    expect(item('snack-apple'), findsOneWidget);
+    final apple = t.getCenter(item('snack-apple'));
+    final gesture = await t.startGesture(apple);
+    await gesture.moveBy(const Offset(0, -30));
+    await t.pump();
+    await gesture.moveTo(t.getCenter(item('hungry-tooth')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 340));
+    expect(item('meal-decline'), findsOneWidget);
+    await gesture.up();
+    await t.pump(const Duration(seconds: 2));
+    expect(item('meal-decline'), findsNothing);
+    expect(ToothRewards.read().plate, contains(Treat.apple));
+    expect(ToothRewards.read().plate, contains(Treat.limeJuice));
+    await press(t, 'tray-previous');
+    expect(item('snack-corn'), findsOneWidget);
+    expect(ToothRewards.read().coins, balance);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final language in ['si', 'ta']) {
     testWidgets('compact $language room, shower and night controls', (t) async {
       night.isCompleted = true;
@@ -198,6 +329,9 @@ void main() {
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
       await show(t, compact: true);
       await press(t, 'room-feed');
+      await press(t, 'fridge-button');
+      await press(t, 'buy-carrot');
+      await press(t, 'plate-done');
       await press(t, 'snack-carrot');
       await press(t, 'room-style');
       await press(t, 'wear-cap');
@@ -209,7 +343,7 @@ void main() {
       expect(ToothCare.today().asleep, isTrue);
       await press(t, 'care_wake');
       expect(ToothCare.today().asleep, isFalse);
-      expect(ToothRewards.read().coins, coins);
+      expect(ToothRewards.read().coins, coins - Treat.carrot.price);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox.shrink());
     });

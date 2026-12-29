@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
@@ -176,9 +177,8 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
         child: RepaintBoundary(
           child: AnimatedBuilder(
             animation: _motion,
-            child: Image.asset(
+            child: PorcelainTooth.asset(
               'assets/image/smile_teeth_with_brush.png',
-              fit: BoxFit.contain,
             ),
             builder: (context, child) {
               final phase = _float.value * 2 * math.pi;
