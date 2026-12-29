@@ -3,6 +3,31 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'daily_checkin_service.dart';
 import 'player_store.dart';
 
+enum FoodGroup {
+  vegetables,
+  fruits,
+  juices;
+
+  Iterable<Treat> get items => Treat.values.where((item) => item.group == this);
+}
+
+enum Treat {
+  carrot(FoodGroup.vegetables, 1, 10),
+  broccoli(FoodGroup.vegetables, 2, 20),
+  corn(FoodGroup.vegetables, 2, 20),
+  apple(FoodGroup.fruits, 2, 20),
+  melon(FoodGroup.fruits, 3, 30),
+  strawberry(FoodGroup.fruits, 2, 20),
+  orangeJuice(FoodGroup.juices, 3, 30),
+  grapeJuice(FoodGroup.juices, 4, 40),
+  limeJuice(FoodGroup.juices, 2, 20);
+
+  const Treat(this.group, this.price, this.health);
+  final FoodGroup group;
+  final int price, health;
+  bool get isJuice => group == FoodGroup.juices;
+}
+
 enum Headwear {
   original(0),
   cap(0),
@@ -102,6 +127,52 @@ class ToothRewards {
   int get xp => daily + washes * washCoins;
   int get coins =>
       xp + (_data['bonus'] as int? ?? 0) - (_data['spent'] as int? ?? 0);
+  late final List<Treat> plate = List.unmodifiable(
+    Treat.values.where(
+      (food) => (_data['plate'] as List? ?? const []).contains(food.name),
+    ),
+  );
+
+  // A virtual pet stat, independent of brushing, plaque, streaks and XP.
+  bool fullAt(DateTime now) => healthAt(now) == 100;
+
+  int healthAt(DateTime now) {
+    final fed = _data['fedAt'];
+    if (fed is! DateTime) return 40;
+    final elapsed = now.difference(fed);
+    final loss = elapsed.isNegative ? 0 : (elapsed.inHours ~/ 2) * 5;
+    return ((_data['petHealth'] as int? ?? 40) - loss).clamp(25, 100);
+  }
+
+  // Each food has one spot. A single Hive write also prevents double charges.
+  static Future<bool> buyTreat(Treat food) async {
+    final state = read();
+    if (state.plate.contains(food) || state.coins < food.price) return false;
+    await _box.put(_shop, {
+      ...state._data,
+      'spent': (state._data['spent'] as int? ?? 0) + food.price,
+      'plate': [...state.plate.map((item) => item.name), food.name],
+    });
+    return true;
+  }
+
+  static Future<bool> feed(Treat food, {DateTime? at}) async {
+    final state = read();
+    if (!state.plate.contains(food)) return false;
+    final now = at ?? DateTime.now();
+    if (state.fullAt(now)) return false;
+    await _box.put(_shop, {
+      ...state._data,
+      'plate': [
+        for (final item in state.plate)
+          if (item != food) item.name,
+      ],
+      'fedAt': now,
+      'petHealth': (state.healthAt(now) + food.health).clamp(0, 100),
+    });
+    return true;
+  }
+
   Growth get stage => Growth.values.lastWhere((stage) => xp >= stage.xp);
   bool ready(Trophy t) =>
       !claimed.contains(t.name) && t.progress(this) >= t.target;

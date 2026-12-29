@@ -160,6 +160,57 @@ void main() {
     },
   );
 
+  test('a full pet saves the next snack until health drops', () async {
+    final now = DateTime(2026, 12, 29, 8);
+    await settings.put('totalRewards', 20);
+    for (final food in [Treat.grapeJuice, Treat.apple, Treat.carrot]) {
+      await ToothRewards.buyTreat(food);
+    }
+    await ToothRewards.feed(Treat.grapeJuice, at: now);
+    await ToothRewards.feed(Treat.apple, at: now);
+    expect(ToothRewards.read().fullAt(now), isTrue);
+    final balance = ToothRewards.read().coins;
+    expect(
+      await ToothRewards.feed(
+        Treat.carrot,
+        at: now.add(const Duration(minutes: 119)),
+      ),
+      isFalse,
+    );
+    expect(ToothRewards.read().plate, [Treat.carrot]);
+    final later = now.add(const Duration(hours: 2));
+    expect(ToothRewards.read().healthAt(later), 95);
+    expect(await ToothRewards.feed(Treat.carrot, at: later), isTrue);
+    expect(ToothRewards.read().plate, isEmpty);
+    expect(ToothRewards.read().coins, balance);
+  });
+
+  test('food purchases and bites charge once and do not change XP', () async {
+    final now = DateTime(2026, 12, 29, 8);
+    await settings.put('totalRewards', 2);
+    expect(await ToothRewards.buyTreat(Treat.melon), isFalse);
+    expect(
+      await Future.wait([
+        for (var i = 0; i < 2; i++) ToothRewards.buyTreat(Treat.apple),
+      ]),
+      [true, false],
+    );
+    expect(ToothRewards.read().coins, 0);
+    expect(ToothRewards.read().healthAt(now), 40);
+    expect(
+      await Future.wait([
+        for (var i = 0; i < 2; i++) ToothRewards.feed(Treat.apple, at: now),
+      ]),
+      [true, false],
+    );
+    final state = ToothRewards.read();
+    expect(state.plate, isEmpty);
+    expect(state.xp, 2);
+    expect(state.healthAt(now), 60);
+    expect(state.healthAt(now.add(const Duration(hours: 2))), 55);
+    expect(state.healthAt(now.add(const Duration(days: 3))), 25);
+  });
+
   test(
     'shop saves profile, balance and equipment across a Hive restart',
     () async {
@@ -188,12 +239,17 @@ void main() {
       await ToothRewards.equip(Headwear.crown, purchase: true);
       await ToothRewards.equip(SmileTheme.lagoon, purchase: true);
       await ToothRewards.claim(Trophy.welcome);
+      await ToothRewards.buyTreat(Treat.apple);
+      await ToothRewards.buyTreat(Treat.carrot);
+      await ToothRewards.feed(Treat.carrot);
       await HivService.userBox.close();
       await settings.close();
       await openStore();
       expect(HivService.getUser()?.playerId, 'saved');
       final state = ToothRewards.read();
-      expect(state.coins, 15);
+      expect(state.coins, 12);
+      expect(state.plate, [Treat.apple]);
+      expect(state.healthAt(DateTime.now()), 50);
       expect(state.hat, Headwear.crown);
       expect(state.theme, SmileTheme.lagoon);
       expect(state.owned, hasLength(2));
