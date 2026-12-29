@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -151,12 +150,12 @@ class BrushAlarms : BroadcastReceiver() {
             val body = item.optString(if (lead == 0) "body" else "before$lead")
             if (body.isEmpty()) return
             val message = NotificationCompat.Builder(context, plan.getString("channel"))
-                .setSmallIcon(R.drawable.ic_notification)
-                .setLargeIcon(BitmapFactory.decodeResource(context.resources, R.drawable.ic_notification))
-                .setColor(0xff155ae2.toInt())
-                .setContentTitle(item.getString("title"))
-                .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .also { builder ->
+                    val night = session == "Night" ||
+                        (session !in sessions && (due.hour >= 18 || due.hour < 6))
+                    val caption = plan.optJSONObject("captions")?.optJSONObject(lead.toString())
+                    ReminderCard.apply(builder, context, item, body, night, caption)
+                }
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)

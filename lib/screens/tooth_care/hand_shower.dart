@@ -112,7 +112,7 @@ class _HandShowerState extends State<HandShower> with TickerProviderStateMixin {
     builder: (context, constraints) {
       final size = constraints.biggest;
       final scale = widget.compact ? math.min(.72, size.width / 400) : 1.0;
-      final anchor = Offset(size.width / 2, (widget.compact ? 33 : 53) * scale);
+      final anchor = Offset(size.width / 2, (widget.compact ? 33 : 39) * scale);
       return AnimatedBuilder(
         animation: _return,
         builder: (context, _) {

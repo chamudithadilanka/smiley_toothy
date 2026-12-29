@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/localization_service.dart';
+import '../../custom_widgets/tooth_outfit.dart';
 import '../../models/schedule_model.dart';
 import '../../service/tooth_care.dart';
 import '../../service/tooth_rewards.dart';
@@ -357,11 +358,16 @@ class _WashGameState extends State<_WashGame> with TickerProviderStateMixin {
                         fit: StackFit.expand,
                         children: [...old, if (face != null) face],
                       ),
-                  child: ToothFace(
+                  child: KeyedSubtree(
                     key: ValueKey(mood),
-                    status: mood,
-                    clock: _clock,
-                    bathing: _bathing || _washing,
+                    child: ToothFrame.wash.place(
+                      mood.asset,
+                      ToothFace(
+                        status: mood,
+                        clock: _clock,
+                        bathing: _bathing || _washing,
+                      ),
+                    ),
                   ),
                 ),
                 builder:

@@ -13,7 +13,7 @@ class NotificationService {
     tz.initializeTimeZones();
 
     const androidSettings =
-    AndroidInitializationSettings('@mipmap/ic_launcher');
+    AndroidInitializationSettings('ic_tooth_status');
 
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
@@ -48,7 +48,7 @@ class NotificationService {
         channelDescription: localization.t('legacy_desc'),
         importance: Importance.high,
         priority:   Priority.high,
-        icon:       '@mipmap/ic_launcher',
+        icon:       'ic_tooth_status',
       ),
       iOS: DarwinNotificationDetails(
         presentAlert: true,

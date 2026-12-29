@@ -48,17 +48,70 @@ class _HomeScreenState extends State<HomeScreen> {
     final rewards = ToothRewards.read();
     final avatar = avatarAssetForIndex(HivService.getAvatarIndex());
 
-    final size = MediaQuery.of(context).size;
-    final sw = size.width;
-    final sh = size.height;
+    return Scaffold(
+      body: Stack(
+        children: [
+          AnimatedContainer(
+            key: const ValueKey('home-background'),
+            duration:
+                MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 350),
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(gradient: rewards.theme.dashboard(look)),
+            child: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final wide = box.maxWidth > box.maxHeight * 1.15;
+                  final width = wide ? box.maxWidth / 2 : box.maxWidth;
+                  // The cards use MediaQuery for their artwork and type sizes.
+                  // Keep their measurements local to the available dashboard.
+                  final panel = Size(width, box.maxHeight);
+                  return MediaQuery(
+                    data: MediaQuery.of(context).copyWith(size: panel),
+                    child: _dashboard(
+                      context,
+                      look,
+                      rewards,
+                      avatar,
+                      user?.name ?? '',
+                      panel,
+                      wide,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          if (_isSidebarOpen)
+            GestureDetector(
+              onTap: _toggleSidebar,
+              child: Container(color: Colors.black.withValues(alpha: 0.5)),
+            ),
+          if (_isSidebarOpen)
+            HomeScreenSidebar(onClose: _toggleSidebar, look: look),
+        ],
+      ),
+    );
+  }
 
+  Widget _dashboard(
+    BuildContext context,
+    ProfileLook look,
+    ToothRewards rewards,
+    String avatar,
+    String name,
+    Size panel,
+    bool wide,
+  ) {
+    final sw = panel.width;
     final bool isTablet = sw > 600;
 
     double responsive(double mobile, double tablet) {
       return isTablet ? tablet : mobile;
     }
 
-    final double horizontalPadding = sw * 0.05;
     final double avatarSize = responsive(sw * 0.14, 80);
     final double iconSize = responsive(sw * 0.08, 38);
 
@@ -74,244 +127,227 @@ class _HomeScreenState extends State<HomeScreen> {
       localization.currentLanguage == 'si' ? 'MMMM d, EEEE' : 'EEEE, MMMM d',
     );
 
-    return Scaffold(
-      body: Stack(
+    final header = AnimateOnOpen(
+      delay: Duration.zero,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AnimatedContainer(
-            key: const ValueKey('home-background'),
-            duration:
-                MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 350),
-            width: double.infinity,
-            height: double.infinity,
-            decoration: BoxDecoration(gradient: rewards.theme.dashboard(look)),
-            child: SafeArea(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: sh - MediaQuery.of(context).padding.top,
+          GestureDetector(
+            onTap: _toggleSidebar,
+            child: Container(
+              width: avatarSize,
+              height: avatarSize,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: look.avatar,
+                ),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .12),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: horizontalPadding,
-                      vertical: sh * 0.02,
+                ],
+              ),
+              child: PetStyle(
+                hat: rewards.hat,
+                stage: rewards.stage,
+                child: ToothOutfit(look: look, asset: avatar),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Column(
+              children: [
+                Text(
+                  formattedDate,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: kMainLoadingWhitContainerColor,
+                    fontSize: titleFont,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Image.asset('assets/image/hello.png', width: sw * 0.10),
+                    SizedBox(width: sw * 0.01),
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: look.nameColor,
+                          fontSize: subtitleFont,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
-                    child: Column(
-                      children: [
-                        SizedBox(height: sh * 0.01),
-                        // ================= HEADER =================
-                        AnimateOnOpen(
-                          delay: Duration.zero,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              GestureDetector(
-                                onTap: _toggleSidebar,
-                                child: Container(
-                                  width: avatarSize,
-                                  height: avatarSize,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: look.avatar,
-                                    ),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 2,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: .12,
-                                        ),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: PetStyle(
-                                    hat: rewards.hat,
-                                    stage: rewards.stage,
-                                    child: ToothOutfit(
-                                      look: look,
-                                      asset: avatar,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: sw * 0.0),
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    SizedBox(height: sh * 0.01),
-                                    Text(
-                                      formattedDate,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: kMainLoadingWhitContainerColor,
-                                        fontSize: titleFont,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    SizedBox(height: sh * 0.008),
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Image.asset(
-                                          'assets/image/hello.png',
-                                          width: sw * 0.10,
-                                        ),
-                                        SizedBox(width: sw * 0.01),
-                                        Flexible(
-                                          child: Text(
-                                            user?.name ?? "",
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: look.nameColor,
-                                              fontSize: subtitleFont,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ListenableBuilder(
-                                listenable: _notificationChanges,
-                                builder: (context, _) {
-                                  final count =
-                                      HivService.getUnseenNotificationCount();
-                                  return IconButton(
-                                    tooltip: context.tr('notifications'),
-                                    onPressed:
-                                        () => notificationDialog(
-                                          context,
-                                          look: look,
-                                        ),
-                                    style: IconButton.styleFrom(
-                                      backgroundColor: Colors.white.withValues(
-                                        alpha: .14,
-                                      ),
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    icon: Badge(
-                                      isLabelVisible: count > 0,
-                                      backgroundColor: const Color(0xffff4568),
-                                      label: Text(
-                                        count > 99 ? '99+' : '$count',
-                                      ),
-                                      child: Icon(
-                                        Icons.notifications,
-                                        size: iconSize,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(height: sh * 0.035),
-
-                        // ================= BOXES =================
-                        AnimateOnOpen(
-                          delay: const Duration(milliseconds: 150),
-                          child: Row(
-                            children: [
-                              Expanded(child: HomeScreenContainerBoxLeft()),
-                              SizedBox(width: sw * 0.02),
-                              Expanded(child: HomeScreenContainerBoxRight()),
-                            ],
-                          ),
-                        ),
-                        SizedBox(height: sh * 0.03),
-
-                        // ================= TOOTH =================
-                        AnimateOnOpen(
-                          delay: const Duration(milliseconds: 300),
-                          child: Center(
-                            child: Container(
-                              width: outerCircle,
-                              height: outerCircle,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: look.border,
-                                  width: 4,
-                                ),
-                              ),
-                              child: Center(
-                                child: Container(
-                                  width: innerCircle,
-                                  height: innerCircle,
-                                  decoration: BoxDecoration(
-                                    gradient: RadialGradient(
-                                      colors: [
-                                        Colors.white.withValues(alpha: .58),
-                                        look.border.withValues(alpha: .52),
-                                      ],
-                                    ),
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: kMainLoadingWhitContainerColor
-                                            .withValues(alpha: 0.25),
-                                        blurRadius: 30,
-                                        spreadRadius: 8,
-                                      ),
-                                    ],
-                                  ),
-                                  child: PetStyle(
-                                    hat: rewards.hat,
-                                    stage: rewards.stage,
-                                    child: BreathingTooth(
-                                      look: look,
-                                      openCalendar: widget.openCalendar,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: sh * 0.03),
-
-                        // ================= STREAK + SHOP =================
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            DailyStrikeWidget(look: look),
-                            SizedBox(width: sw * 0.03),
-                            AnimateOnOpen(
-                              delay: const Duration(milliseconds: 450),
-                              child: _ToothShopCard(
-                                look: look,
-                                rewards: rewards,
-                              ),
-                            ),
-                          ],
-                        ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          ListenableBuilder(
+            listenable: _notificationChanges,
+            builder: (context, _) {
+              final count = HivService.getUnseenNotificationCount();
+              return IconButton(
+                tooltip: context.tr('notifications'),
+                onPressed: () => notificationDialog(context, look: look),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: .14),
+                  foregroundColor: Colors.white,
+                ),
+                icon: Badge(
+                  isLabelVisible: count > 0,
+                  backgroundColor: const Color(0xffff4568),
+                  label: Text(count > 99 ? '99+' : '$count'),
+                  child: Icon(Icons.notifications, size: iconSize),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+    final cards = AnimateOnOpen(
+      key: const ValueKey('home-reminders'),
+      delay: const Duration(milliseconds: 150),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: HomeScreenContainerBoxLeft()),
+            SizedBox(width: sw * 0.02),
+            Expanded(child: HomeScreenContainerBoxRight()),
+          ],
+        ),
+      ),
+    );
+    final companion = AnimateOnOpen(
+      delay: const Duration(milliseconds: 300),
+      child: Center(
+        child: Stack(
+          alignment: Alignment.topCenter,
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              key: const ValueKey('home-ring'),
+              width: outerCircle,
+              height: outerCircle,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: look.border, width: 4),
+              ),
+              child: Center(
+                child: Container(
+                  width: innerCircle,
+                  height: innerCircle,
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      colors: [
+                        Colors.white.withValues(alpha: .58),
+                        look.border.withValues(alpha: .52),
                       ],
                     ),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: kMainLoadingWhitContainerColor.withValues(
+                          alpha: 0.25,
+                        ),
+                        blurRadius: 30,
+                        spreadRadius: 8,
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ),
-          if (_isSidebarOpen)
-            GestureDetector(
-              onTap: _toggleSidebar,
-              child: Container(color: Colors.black.withValues(alpha: 0.5)),
+            Padding(
+              padding: EdgeInsets.only(top: (outerCircle - innerCircle) / 2),
+              child: PetStyle(
+                hat: rewards.hat,
+                stage: rewards.stage,
+                child: BreathingTooth(
+                  diameter: innerCircle,
+                  look: look,
+                  openCalendar: widget.openCalendar,
+                ),
+              ),
             ),
-          if (_isSidebarOpen)
-            HomeScreenSidebar(onClose: _toggleSidebar, look: look),
+          ],
+        ),
+      ),
+    );
+    final actions = Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        DailyStrikeWidget(look: look),
+        SizedBox(width: sw * 0.03),
+        AnimateOnOpen(
+          delay: const Duration(milliseconds: 450),
+          child: _ToothShopCard(look: look, rewards: rewards),
+        ),
+      ],
+    );
+
+    // Each row can shrink independently on short screens. The dashboard
+    // never needs a scroll gesture to reach the shop or the brushing action.
+    Widget section(int flex, Widget child) => Flexible(
+      flex: flex,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(width: sw * .9, child: child),
+      ),
+    );
+    final space = ((panel.height - sw * 1.55) * .22).clamp(10.0, 34.0);
+    if (wide) {
+      return Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                section(24, header),
+                section(33, cards),
+                section(43, actions),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(width: sw * .9, child: companion),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          section(12, header),
+          SizedBox(height: space),
+          section(18, cards),
+          const SizedBox(height: 35),
+          section(47, companion),
+          SizedBox(height: space),
+          section(23, actions),
         ],
       ),
     );

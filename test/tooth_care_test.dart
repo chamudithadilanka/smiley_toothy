@@ -276,6 +276,10 @@ void main() {
         AnimatedTooth buddy() =>
             t.widget<AnimatedTooth>(find.byType(AnimatedTooth));
         expect(buddy().plaque, 1);
+        expect(
+          t.getTopLeft(find.text('Brush my tooth')).dy,
+          greaterThan(t.getBottomLeft(find.byType(AnimatedTooth)).dy),
+        );
         await tap(t, find.text('Brush my tooth'));
         final board = find.byKey(const ValueKey('wash-board'));
         expect(board, findsOneWidget);

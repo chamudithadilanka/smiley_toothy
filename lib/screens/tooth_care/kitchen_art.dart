@@ -50,15 +50,7 @@ class _Kitchen {
     );
   }
 
-  void paint(Size size) {
-    final scale = math.min(size.width / 400, size.height / 470);
-    if (scale <= 0) return;
-    final left = 200 - size.width / scale / 2;
-    final top = 470 - size.height / scale;
-    final width = size.width / scale;
-    c.save();
-    c.translate(-left * scale, -top * scale);
-    c.scale(scale);
+  void paint(double left, double top, double width) {
     _box(left, top, width, 330 - top, 0, const [0xffffdbb6, 0xfffff4d6]);
     // Glazed tiles and the warm checkerboard floor continue on wide screens.
     for (double y = 66; y < 223; y += 29) {
@@ -92,7 +84,6 @@ class _Kitchen {
       _ink(0x388b4b40)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
     _table();
-    c.restore();
   }
 
   void _counter(double left, double width) {
@@ -136,10 +127,12 @@ class _Kitchen {
       view.outerRect,
       _shade(view.outerRect, const [0xff64ceff, 0xffc3f6ff, 0xfffffcd0]),
     );
-    final sun = Offset(250, y + 62);
+    // Keep the sun below the toolbar as the window grows on tall screens.
+    final skyY = y * .35;
+    final sun = Offset(250, skyY + 50);
     c.drawCircle(sun, 31, _ink(0x55fff8a0));
     c.drawCircle(sun, 22, _ink(0xffffdf64));
-    for (final p in [Offset(143, y + 71), Offset(283, y + 115)]) {
+    for (final p in [Offset(143, skyY + 62), Offset(283, skyY + 103)]) {
       for (int j = -1; j <= 1; j++) {
         c.drawCircle(
           p + Offset(j * 17.0, j == 0 ? -6 : 0),
@@ -184,6 +177,12 @@ class _Kitchen {
         _box(dx, top - 6, 88, 69 - top, 6, _mint);
         _box(dx + 7, top + 3, 74, 52 - top, 6, const [0xff75cabb, 0xffd7ffed]);
         _box(dx + 10, top + 6, 68, 46 - top, 4, _mint);
+        if (top < -120) {
+          _box(dx, -75, 88, 134, 6, _mint);
+          _box(dx + 7, -68, 74, 120, 6, const [0xff75cabb, 0xffd7ffed]);
+          _box(dx + 10, -65, 68, 114, 4, _mint);
+          _line(dx, -76, dx + 88, -76, 3, 0xff59bfb0);
+        }
         final knob = Offset(dx + (right ? 18 : 70), 40);
         c.drawCircle(knob + const Offset(0, 2), 6, _ink(0xff4daf9f));
         c.drawCircle(knob, 5.5, _ink(0xfffffbeb));

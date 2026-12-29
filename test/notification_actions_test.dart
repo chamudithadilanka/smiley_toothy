@@ -60,6 +60,21 @@ void main() {
       await localization.setLanguage(language);
       final plan = Notifications.androidPlan(slots, day);
       final night = plan['days']['2026-12-24']['Night'];
+      expect(night['title'], localization.t('night_routine'));
+      expect(night['time'], localization.time('09:00 PM'));
+      for (final lead in BrushReminder.leads) {
+        final caption = plan['captions']['$lead'];
+        expect(caption['compact'], isNot(contains('brush_short_')));
+        expect(caption['full'], isNot(contains('🦷')));
+        expect(
+          night[lead == 0 ? 'body' : 'before$lead'],
+          contains(caption['full']),
+        );
+      }
+      expect(
+        plan['defaults']['Morning']['title'],
+        localization.t('morning_routine'),
+      );
       for (final lead in [60, 30]) {
         expect(night['before$lead'], contains(localization.time('09:00 PM')));
         expect(
@@ -119,6 +134,10 @@ void main() {
         expect(reminderSlot(action), same(slots[i]));
         expect(action.canEdit(slots[i], now), isTrue);
         expect(plan['days']['2026-12-24'][action.session]['id'], r.id);
+        expect(
+          plan['days']['2026-12-24'][action.session]['title'],
+          slots[i].title,
+        );
       }
       slots.first.isCompleted = true;
       expect(Notifications.androidPlan(slots, now)['customDays'], hasLength(1));

@@ -180,8 +180,9 @@ class _HomeScreenContainerBoxRightState
                         )
                       else
                         // Active — show days remaining
-                        RichText(
-                          text: TextSpan(
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text.rich(TextSpan(
                             children: [
                               TextSpan(
                                 text: '$_daysRemaining',
@@ -200,7 +201,7 @@ class _HomeScreenContainerBoxRightState
                                 ),
                               ),
                             ],
-                          ),
+                          )),
                         ),
 
                       const SizedBox(height: 4),
