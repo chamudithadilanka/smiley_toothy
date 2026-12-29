@@ -1,15 +1,15 @@
 import 'dart:async';
-import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
-import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/service/hive_service.dart';
-import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:intl/intl.dart';
-import 'package:smiley_toothy/core/constants/app_constants.dart';
+import 'dart:ui' show FontFeature;
+import 'package:flutter/material.dart';
+import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
-
+import 'package:smiley_toothy/models/schedule_model.dart';
+import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/core/constants/app_constants.dart';
+import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
 class HomeScreenContainerBoxLeft extends StatefulWidget {
   const HomeScreenContainerBoxLeft({super.key, this.onToothTap = _playLovely});
 
@@ -255,117 +255,111 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
       child: Padding(
         padding: EdgeInsets.all(sw * 0.02),
         child: Column(
-          // ✅ FIX 4: mainAxisSize.min so outer Column doesn't demand excess height
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Title ──
             Text(
               localization.t('shine'),
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor,
                 fontWeight: FontWeight.w600,
-                fontSize: sw * 0.032,
+                fontSize: (sw * .030).clamp(12.0, 18.0),
+                height: 1.2,
               ),
             ),
-
-            // ── Content row ──
+            const SizedBox(height: 2),
+            // Long session names can use the full card without shrinking the timer.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: sw * .48),
+                child: Text(
+                  _label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: kMainLoadingWhitContainerColor.withValues(
+                      alpha: .94,
+                    ),
+                    fontSize: (sw * .020).clamp(10.0, 15.0),
+                    height: 1.25,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 3),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // ── Tooth image ──
-                _tooth(sw * 0.17, sh * 0.060),
-
-                // ── Countdown info ──
+                _tooth(sw * .16, sh * .060),
+                const SizedBox(width: 4),
                 Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(left: sw * 0.02),
-                    // ✅ FIX 2: Wrap in FittedBox so content scales down on small screens
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        // ✅ FIX 3: mainAxisSize.min + removed SizedBox(height:6)
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Session label e.g. "☀️ Morning Brush"
-                          Text(
-                            _label,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: AnimatedSwitcher(
+                          duration:
+                              MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 200),
+                          child: Text(
+                            countdown,
+                            key: ValueKey(countdown),
                             style: TextStyle(
-                              color: kMainLoadingWhitContainerColor.withValues(
-                                alpha: 0.75,
-                              ),
-                              fontSize: sw * 0.024,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            textAlign: TextAlign.end,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-
-                          // Countdown timer
-                          AnimatedSwitcher(
-                            duration:
-                                MediaQuery.disableAnimationsOf(context)
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 200),
-                            child: Text(
-                              countdown,
-                              key: ValueKey(countdown),
-                              style: TextStyle(
-                                color: _countdownColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: sw * 0.040,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
+                              color: _countdownColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: (sw * .035).clamp(16.0, 23.0),
+                              height: 1.25,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
-
-                          // ── Status chip ──
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                _allDone
+                                    ? Colors.greenAccent.withValues(alpha: 0.2)
+                                    : _remaining.inMinutes <= 10
+                                    ? Colors.redAccent.withValues(alpha: 0.2)
+                                    : Colors.white.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            _allDone
+                                ? localization.t('shine_done')
+                                : _remaining.inSeconds <= 0
+                                ? localization.t('shine_now')
+                                : localization.t('upcoming'),
+                            style: TextStyle(
                               color:
                                   _allDone
-                                      ? Colors.greenAccent.withValues(
-                                        alpha: 0.2,
-                                      )
+                                      ? Colors.white
                                       : _remaining.inMinutes <= 10
-                                      ? Colors.redAccent.withValues(alpha: 0.2)
-                                      : Colors.white.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              _allDone
-                                  ? localization.t('shine_done')
-                                  : _remaining.inSeconds <= 0
-                                  ? localization.t('shine_now')
-                                  : localization.t('upcoming'),
-                              style: TextStyle(
-                                color:
-                                    _allDone
-                                        ? Colors.greenAccent.shade400
-                                        : _remaining.inMinutes <= 10
-                                        ? Colors.redAccent
-                                        : kMainLoadingWhitContainerColor
-                                            .withValues(alpha: 0.7),
-                                fontSize: sw * 0.020,
-                                fontWeight: FontWeight.w600,
-                              ),
+                                      ? Colors.redAccent
+                                      : kMainLoadingWhitContainerColor
+                                          .withValues(alpha: 0.95),
+                              fontSize: (sw * .010).clamp(10.0, 14.0),
+                              height: 1.25,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          // ✅ FIX 3: Removed SizedBox(height: 6)
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ],

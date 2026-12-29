@@ -13,6 +13,8 @@ import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
 import 'package:smiley_toothy/screens/tooth_care/care_builder.dart';
 import 'package:smiley_toothy/screens/tooth_care/enamel.dart';
+import 'package:smiley_toothy/screens/tooth_care/pet_room.dart';
+import 'package:smiley_toothy/screens/tooth_care/wash_tools.dart';
 import 'package:smiley_toothy/screens/tooth_care/tooth_wash_screen.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/service/tooth_care.dart';
@@ -290,15 +292,18 @@ void main() {
         expect(slot.isCompleted, true);
         expect(buddy().plaque, 1);
         await tap(t, find.byType(AnimatedTooth));
-        expect(find.byKey(const ValueKey('bubble-0')), findsOneWidget);
+        expect(board, findsOneWidget);
+        expect(find.byType(PasteCabinet), findsOneWidget);
+        await tap(t, find.byKey(const ValueKey('room-play')));
         await tap(t, find.byKey(const ValueKey('room-wash')));
-        await tap(t, find.byKey(const ValueKey('wash_title')));
+        expect(find.byKey(const ValueKey('wash_title')), findsNothing);
+        expect(find.byType(PetRoom), findsOneWidget);
         expect(board, findsOneWidget);
         final rect = t.getRect(board);
         for (final spot in spots) {
           final origin = rect.topLeft + spot * rect.width;
           final gesture = await t.startGesture(
-            origin - Offset(.15 * rect.width, 0),
+            origin - Offset(.08 * rect.width, 0),
           );
           for (final x in [-.06, .04, .14, .04, -.06, -.14]) {
             await gesture.moveTo(origin + Offset(x * rect.width, 0));
@@ -361,13 +366,13 @@ void main() {
     await tap(t, find.byType(AnimatedTooth));
     expect(find.byKey(const ValueKey('bubble-0')), findsOneWidget);
     await press('room-wash');
-    await press('wash_rinse');
-    await press('care_brush');
+    expect(find.byType(ToothWashScreen), findsNothing);
+    await press('paste-orange');
     final board = find.byKey(const ValueKey('wash-board'));
     await t.ensureVisible(board);
     await t.drag(board, const Offset(130, 0));
     await t.pump();
-    await press('care_water');
+    await press('wash_rinse');
     expect(find.text('Washing away the foam…'), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
     await press('care_bed');
@@ -377,9 +382,9 @@ void main() {
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(ToothCare.today().asleep, isTrue);
-    await tap(t, find.text('Done'));
-    expect(lamp, findsOneWidget);
+    await press('room-back');
     await press('bed-lamp');
+    expect(lamp, findsOneWidget);
     expect(find.text('Sweet dreams!'), findsOneWidget);
     await press('care_wake');
     expect(ToothCare.today().asleep, isFalse);
@@ -392,19 +397,45 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('guide launches a single wash after the done animation', (
+  test(
+    'new days inherit the preceding morning and night durations separately',
+    () async {
+      final pair = today();
+      pair.first.durationMinutes = 3;
+      pair.last.durationMinutes = 5;
+      await pair.first.save();
+      await pair.last.save();
+      final now = DateTime.now();
+      List<int> minutes(int offset) =>
+          HivService.getSchedulesForDate(
+            AppUtils.dateKey(DateTime(now.year, now.month, now.day + offset)),
+          ).map((s) => s.durationMinutes).toList();
+      expect(minutes(1), [3, 5]);
+      expect(minutes(-1), [2, 2]);
+    },
+  );
+
+  testWidgets('guide saves the chosen duration and opens the wash mat', (
     t,
   ) async {
     final slot = await morningOnly();
     slot.time = '11:59 PM';
     await show(t, ScheduleDetailsScreen(schedule: slot));
+    await tap(t, find.byKey(const ValueKey('edit-brush-duration')));
+    await tap(t, find.byKey(const ValueKey('brush-minutes-3')));
+    expect(today().first.durationMinutes, 3);
+    expect(find.text('03:00'), findsOneWidget);
     await tap(t, find.text('Start Brushing'));
     await t.pump(const Duration(seconds: 120));
+    expect(slot.isCompleted, isFalse);
+    await t.pump(const Duration(seconds: 60));
     await t.pump();
     await t.pump(const Duration(seconds: 2));
     await t.pump(const Duration(seconds: 1));
     expect(slot.isCompleted, true);
     expect(find.byType(ToothWashScreen), findsOneWidget);
+    expect(find.byType(PetRoom), findsOneWidget);
+    expect(find.byKey(const ValueKey('room-brush')), findsOneWidget);
     await tap(t, find.byIcon(Icons.close_rounded));
     expect(find.text('Brushing Completed!'), findsOneWidget);
     expect(ToothCare.today().pending, slot);
@@ -415,12 +446,95 @@ void main() {
   ) async {
     final slot = today().last..time = '11:59 PM';
     await show(t, Scaffold(body: BrushingTimerCard(schedule: slot)));
+    final edit = find.byKey(const ValueKey('edit-brush-duration'));
+    for (final minutes in [4, 2, 5]) {
+      await tap(t, edit);
+      await tap(t, find.byKey(ValueKey('brush-minutes-$minutes')));
+      expect(today().last.durationMinutes, minutes);
+      expect(today().first.durationMinutes, 2);
+      expect(find.text('0$minutes : 00'), findsOneWidget);
+    }
     await tap(t, find.text('Start Brushing'));
-    await t.pump(const Duration(seconds: 120));
+    expect(edit, findsNothing);
+    await t.pump(const Duration(seconds: 299));
+    expect(slot.isCompleted, isFalse);
+    await t.pump(const Duration(seconds: 1));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.byType(ToothWashScreen), findsOneWidget);
     expect(ToothCare.today().pending, slot);
+    expect(find.byType(PetRoom), findsOneWidget);
+    final shower = find.byKey(const ValueKey('shower-head'));
+    expect(shower, findsNothing);
+    final board = t.getRect(find.byKey(const ValueKey('wash-board')));
+    final drag = await t.startGesture(
+      t.getCenter(find.byKey(const ValueKey('room-brush'))),
+    );
+    for (final spot in spots) {
+      final center = board.topLeft + spot * board.width;
+      for (final x in [-.14, .14, -.14]) {
+        await drag.moveTo(center + Offset(x * board.width, 0));
+        await t.pump(const Duration(milliseconds: 16));
+      }
+    }
+    await drag.up();
+    await t.pump();
+    expect(ToothCare.today().pending, slot);
+    expect(shower, findsOneWidget);
+    await t.drag(shower, const Offset(0, 90));
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    await t.pump();
+    expect(ToothCare.today().friendSlot, slot);
+    expect(find.text('What a bright smile!'), findsOneWidget);
+  });
+
+  testWidgets('switching paste keeps the earlier foam until a manual rinse', (
+    t,
+  ) async {
+    final slot = today().last..isCompleted = true;
+    await slot.save();
+    final before = ToothRewards.read().coins;
+    await show(t, ToothWashScreen(slot: slot));
+    Future<void> press(String key) => tap(t, find.byKey(ValueKey(key)));
+    final board = find.byKey(const ValueKey('wash-board'));
+    final cup = find.byKey(const ValueKey('room-brush'));
+    EnamelPainter foam() =>
+        t
+            .widgetList<CustomPaint>(
+              find.descendant(of: board, matching: find.byType(CustomPaint)),
+            )
+            .map((w) => w.foregroundPainter)
+            .whereType<EnamelPainter>()
+            .single;
+    Future<void> brush(int i) async {
+      final rect = t.getRect(board);
+      final spot = rect.topLeft + spots[i] * rect.width;
+      final gesture = await t.startGesture(t.getCenter(cup));
+      for (final dx in [-.14, .14, -.14]) {
+        await gesture.moveTo(spot + Offset(dx * rect.width, 0));
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      await gesture.up();
+      await t.pump();
+    }
+
+    await press('paste-berry');
+    expect(t.widget<BrushCup>(find.byType(BrushCup)).paste, Paste.berry);
+    await brush(0);
+    expect(foam().residue![0], 0);
+    expect(foam().foamColors![0], Paste.berry.color);
+    await press('room-play');
+    await press('room-wash');
+    await press('paste-grape');
+    await brush(2);
+    expect(foam().residue![2], 0);
+    expect(foam().foamColors![2], Paste.grape.color);
+    expect(foam().foamColors![0], Paste.berry.color);
+    expect(find.byKey(const ValueKey('shower-head')), findsNothing);
+    expect(ToothCare.today().pending, slot);
+    expect(ToothRewards.read().coins, before);
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('catch up saves the real brush and offers the same wash', (
