@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../service/tooth_rewards.dart';
+import '../../ads/family_banner.dart';
 import '../../l10n/localization_service.dart';
 
 part 'fridge_interior.dart';
@@ -276,6 +277,7 @@ class _FoodFridgeState extends State<FoodFridge>
   bool _saving = false;
   bool _failed = false;
   bool _closing = false;
+  bool _addedFood = false;
   bool get _reduced => MediaQuery.disableAnimationsOf(context);
 
   @override
@@ -311,6 +313,7 @@ class _FoodFridgeState extends State<FoodFridge>
     });
     try {
       final added = await ToothRewards.buyTreat(food);
+      if (added) _addedFood = true;
       if (added && mounted && !_reduced) HapticFeedback.selectionClick();
     } catch (_) {
       _failed = true;
@@ -365,12 +368,22 @@ class _FoodFridgeState extends State<FoodFridge>
                             minimumSize: Size(w * .63, 50),
                             maximumSize: Size(w * .93, double.infinity),
                           ),
-                          onPressed: _close,
+                          onPressed: () {
+                            if (!_closing && _addedFood) {
+                              PickerWithBanner.of(context).onTap(context)();
+                            }
+                            _close();
+                          },
                           icon: const Icon(Icons.kitchen_rounded),
-                          label: Text(
-                            context.tr('food_table'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          label: SelectionLabel(
+                            enabled: _addedFood,
+                            child: Text(
+                              context.tr('food_table'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                         ),
                       ),

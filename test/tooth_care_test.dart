@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smiley_toothy/ads/family_banner.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
@@ -553,7 +554,12 @@ void main() {
 
     expect(find.byKey(const ValueKey('paste-berry')), findsNothing);
     await press('paste-cabinet-door');
+    expect(
+      t.widget<FamilyBanner>(find.byType(FamilyBanner)).placement,
+      AdPlacement.toothpaste,
+    );
     await press('paste-berry');
+    expect(find.byType(FamilyBanner), findsNothing);
     expect(find.byKey(const ValueKey('paste-berry')), findsNothing);
     expect(t.widget<BrushCup>(find.byType(BrushCup)).paste, Paste.berry);
     await brush(0);

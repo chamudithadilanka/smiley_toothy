@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smiley_toothy/ads/family_banner.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/screens/daily_strike_screen/daily_strike_screen.dart';
@@ -181,6 +182,10 @@ void main() {
   ) async {
     await previous(29);
     await open(tester, const DailyStrikeScreen());
+    expect(
+      tester.widget<FamilyBanner>(find.byType(FamilyBanner)).placement,
+      AdPlacement.streak,
+    );
     expect(find.text('280 pts'), findsOneWidget);
     expect(find.byIcon(Icons.play_arrow_rounded), findsNWidgets(2));
     final button = find.byIcon(Icons.play_arrow_rounded).last;
@@ -190,6 +195,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ToothFlightGame), findsOneWidget);
+    expect(find.byType(FamilyBanner), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../ads/family_banner.dart';
 
 import '../../l10n/localization_service.dart';
 import 'enamel.dart';
@@ -52,6 +53,25 @@ class PasteCabinet extends StatefulWidget {
 
 class _PasteCabinetState extends State<PasteCabinet> {
   bool _open = false;
+
+  Future<void> _openCabinet() async {
+    if (_open) return;
+    setState(() => _open = true);
+    // Keep the existing locked cabinet hint until brushing is available.
+    if (widget.onSelect == null) return;
+    final paste = await showDialog<Paste>(
+      context: context,
+      barrierColor: const Color(0x99203958),
+      builder:
+          (_) => PickerWithBanner(
+            placement: AdPlacement.toothpaste,
+            child: _PastePicker(selected: widget.selected),
+          ),
+    );
+    if (!mounted) return;
+    _close();
+    if (paste != null) widget.onSelect?.call(paste);
+  }
 
   void _close() {
     if (_open) setState(() => _open = false);
@@ -107,7 +127,7 @@ class _PasteCabinetState extends State<PasteCabinet> {
                 child: GestureDetector(
                   key: const ValueKey('paste-cabinet-door'),
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _open = true),
+                  onTap: _openCabinet,
                   child: TweenAnimationBuilder<double>(
                     duration: Duration(milliseconds: reduced ? 0 : 380),
                     curve: Curves.easeInOutCubic,
@@ -162,7 +182,7 @@ class _PasteCabinetState extends State<PasteCabinet> {
         ),
       ),
     );
-    if (!_open) return tube;
+    if (!_open || widget.onSelect != null) return tube;
     return Semantics(
       label: context.tr('paste_${paste.name}'),
       button: true,
@@ -172,6 +192,136 @@ class _PasteCabinetState extends State<PasteCabinet> {
         behavior: HitTestBehavior.opaque,
         onTap: () => _pick(paste),
         child: SizedBox.expand(child: tube),
+      ),
+    );
+  }
+}
+
+class _PastePicker extends StatelessWidget {
+  const _PastePicker({required this.selected});
+  final Paste? selected;
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: const Color(0xfff5fcff),
+    insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+    clipBehavior: Clip.antiAlias,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 390),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ColoredBox(
+            color: const Color(0xff086b92),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 6, 4, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.tr('choose_paste'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                      ),
+                    ),
+                  ),
+                  const CloseButton(color: Colors.white),
+                ],
+              ),
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(14),
+              child: Table(
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                children: [
+                  for (var i = 0; i < Paste.values.length; i += 2)
+                    TableRow(
+                      children: [
+                        for (final paste in Paste.values.skip(i).take(2))
+                          _tile(context, paste),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _tile(BuildContext context, Paste paste) {
+    final active = selected == paste;
+    return Padding(
+      padding: const EdgeInsets.all(4),
+      child: Semantics(
+        selected: active,
+        button: true,
+        child: Material(
+          clipBehavior: Clip.antiAlias,
+          color: Color.alphaBlend(
+            paste.color.withValues(alpha: .11),
+            Colors.white,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: paste.color.withValues(alpha: active ? 1 : .25),
+              width: 2,
+            ),
+          ),
+          child: InkWell(
+            key: ValueKey('paste-${paste.name}'),
+            onTap: () {
+              if (!active) PickerWithBanner.of(context).onTap(context)();
+              Navigator.of(context).pop(paste);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                children: [
+                  Stack(
+                    alignment: Alignment.topRight,
+                    children: [
+                      Center(
+                        child: CustomPaint(
+                          size: const Size(45, 89),
+                          painter: _Tube(paste, active),
+                        ),
+                      ),
+                      if (active)
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: Color(0xff086b92),
+                          size: 20,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SelectionLabel(
+                    enabled: !active,
+                    child: Text(
+                      context.tr('paste_${paste.name}'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xff21385b),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

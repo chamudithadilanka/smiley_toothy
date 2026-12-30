@@ -189,7 +189,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         builder: (ctx) => AlertDialog(
                           scrollable: true,
                           title: Text(ctx.tr('privacy')),
-                          content: Text(ctx.tr('routine_privacy')),
+                          content: Text(
+                            '${ctx.tr('routine_privacy')}\n\n${ctx.tr('ad_disclosure')}',
+                          ),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(ctx),

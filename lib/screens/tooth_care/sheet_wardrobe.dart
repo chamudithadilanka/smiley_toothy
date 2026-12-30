@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ads/family_banner.dart';
 
 import '../../l10n/localization_service.dart';
 import '../../service/tooth_rewards.dart';
@@ -18,7 +19,11 @@ class SheetWardrobe extends StatelessWidget {
           () => showDialog<void>(
             context: context,
             barrierColor: const Color(0x990e0939),
-            builder: (_) => const _SheetPicker(),
+            builder:
+                (_) => const PickerWithBanner(
+                  placement: AdPlacement.sheets,
+                  child: _SheetPicker(),
+                ),
           ),
       child: const RepaintBoundary(child: CustomPaint(painter: _Cupboard())),
     ),
@@ -41,11 +46,13 @@ class _SheetPickerState extends State<_SheetPicker> {
 
   Future<void> _apply(bool purchase) async {
     if (saving) return;
+    final afterSave = PickerWithBanner.of(context).onTap(context);
     setState(() => saving = true);
     try {
       final applied = await ToothRewards.equip(selected, purchase: purchase);
       if (!mounted) return;
       if (applied || ToothRewards.read().sheet == selected) {
+        if (applied) afterSave();
         if (ModalRoute.isCurrentOf(context) == true) Navigator.pop(context);
         return;
       }
@@ -249,11 +256,14 @@ class _SheetPickerState extends State<_SheetPicker> {
                                   Icons.check_circle_rounded,
                                   size: 19,
                                 ),
-                              Text(
-                                action,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
+                              SelectionLabel(
+                                enabled: !active && missing <= 0,
+                                child: Text(
+                                  action,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                               if (!owned && missing <= 0)

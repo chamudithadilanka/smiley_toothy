@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../ads/family_banner.dart';
 import 'streak_flame.dart';
 import 'daily_streak_builder.dart';
 import 'package:flutter/material.dart';
@@ -37,6 +38,7 @@ class DailyStrikeScreen extends StatelessWidget {
       final reduced = MediaQuery.disableAnimationsOf(context);
       return Scaffold(
         backgroundColor: kProfileBackground,
+        bottomNavigationBar: const FamilyBanner(placement: AdPlacement.streak),
         appBar: AppBar(
           backgroundColor: kMainBackgroundBlueDark,
           systemOverlayStyle: SystemUiOverlayStyle.light,

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smiley_toothy/ads/family_banner.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
@@ -195,7 +196,12 @@ void main() {
     await press(t, 'room-feed');
     expect(t.getCenter(item('hungry-tooth')).dx, closeTo(195, .01));
     await press(t, 'fridge-door');
+    expect(
+      t.widget<FamilyBanner>(find.byType(FamilyBanner)).placement,
+      AdPlacement.fridge,
+    );
     await press(t, 'fridge-hinge');
+    expect(find.byType(FamilyBanner), findsNothing);
     expect(item('fridge-cabinet'), findsNothing);
     expect(ToothRewards.read().coins, 8);
     await t.drag(item('fridge-door'), const Offset(-64, 0));
@@ -269,6 +275,10 @@ void main() {
     expect(cabinet.center.dy, lessThan(bed.top));
     await press(t, 'bed-lamp');
     await press(t, 'sheet-wardrobe');
+    expect(
+      t.widget<FamilyBanner>(find.byType(FamilyBanner)).placement,
+      AdPlacement.sheets,
+    );
     await press(t, 'sheet-bunny');
     expect(t.widget<FilledButton>(item('apply-sheet')).onPressed, isNull);
     await press(t, 'sheet-car');

@@ -20,6 +20,7 @@ import 'care_builder.dart';
 import 'care_sound.dart';
 import 'food_corner.dart';
 import 'hand_shower.dart';
+import '../../ads/family_banner.dart';
 import 'meal_reaction.dart';
 import 'room_art.dart';
 import 'room_meter.dart';
@@ -218,7 +219,10 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
       transitionDuration:
           _reduced ? Duration.zero : const Duration(milliseconds: 450),
       transitionBuilder: (_, _, _, child) => child,
-      pageBuilder: (_, animation, _) => FoodFridge(entrance: animation),
+      pageBuilder: (_, animation, _) => PickerWithBanner(
+        placement: AdPlacement.fridge,
+        child: FoodFridge(entrance: animation),
+      ),
     );
   }
 

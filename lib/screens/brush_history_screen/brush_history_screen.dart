@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/ads/family_banner.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
@@ -84,8 +85,8 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
     }
 
     for (int i = _allDays.length - 1; i >= 0; i--) {
-      if (_getDayResult(_allDays[i]) == _DayResult.full) streak++;
-      else break;
+      if (_getDayResult(_allDays[i]) != _DayResult.full) break;
+      streak++;
     }
 
     setState(() {
@@ -188,6 +189,7 @@ class _BrushHistoryScreenState extends State<BrushHistoryScreen> {
                   ),
                 ),
               ),
+              const FamilyBanner(placement: AdPlacement.history),
             ],
           ),
         ),

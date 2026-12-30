@@ -1,0 +1,119 @@
+import 'dart:ui' show Size;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:smiley_toothy/ads/family_banner.dart';
+
+void main() {
+  test('compact screens prioritize game controls over banners', () {
+    for (final placement in AdPlacement.values) {
+      expect(placement.fits(const Size(319, 840)), isFalse);
+      expect(placement.fits(const Size(740, 390)), isFalse);
+      expect(placement.fits(const Size(360, 800)), isTrue);
+    }
+    for (final placement in [
+      AdPlacement.fridge,
+      AdPlacement.toothpaste,
+      AdPlacement.sheets,
+    ]) {
+      expect(placement.fits(const Size(320, 568)), isFalse);
+    }
+    expect(AdPlacement.shop.fits(const Size(320, 568)), isTrue);
+    expect(AdPlacement.streak.fits(const Size(320, 568)), isTrue);
+  });
+
+  test('missing or out-of-range ages have no ad audience', () {
+    for (final age in [null, -1, 0, 121]) {
+      expect(AdAudience.fromAge(age), isNull);
+    }
+  });
+
+  test('children and teens receive child treatment, including at age 13', () {
+    for (final age in [1, 6, 12, 13, 16, 17]) {
+      final audience = AdAudience.fromAge(age)!;
+      expect(audience, AdAudience.minor);
+      expect(
+        audience.configuration.ageRestrictedTreatment,
+        AgeRestrictedTreatment.child,
+      );
+      expect(audience.consentParameters.tagForUnderAgeOfConsent, isTrue);
+    }
+  });
+
+  test('adult profiles are eligible for the consent flow', () {
+    for (final age in [18, 30, 120]) {
+      final audience = AdAudience.fromAge(age)!;
+      expect(audience, AdAudience.adult);
+      expect(
+        audience.configuration.ageRestrictedTreatment,
+        AgeRestrictedTreatment.unspecified,
+      );
+      expect(audience.consentParameters.tagForUnderAgeOfConsent, isFalse);
+    }
+  });
+
+  test('all audiences get only G-rated non-personalized requests', () {
+    for (final audience in AdAudience.values) {
+      expect(audience.configuration.maxAdContentRating, MaxAdContentRating.g);
+    }
+    expect(familyAdRequest.nonPersonalizedAds, isTrue);
+    expect(familyAdRequest.keywords, isNull);
+    expect(familyAdRequest.contentUrl, isNull);
+  });
+
+  const app = 'ca-app-pub-1111111111111111~1111111111';
+  const unit = 'ca-app-pub-1111111111111111/2222222222';
+  const demo = 'ca-app-pub-3940256099942544/6300978111';
+  test(
+    'interstitials use a separate Google test unit and validate live IDs',
+    () {
+      String? resolve(String id, {bool release = true}) => selectionUnitId(
+        release: release,
+        appId: app,
+        bannerId: unit,
+        interstitialId: id,
+      );
+      const full = 'ca-app-pub-1111111111111111/3333333333';
+      expect(
+        resolve(full, release: false),
+        'ca-app-pub-3940256099942544/1033173712',
+      );
+      expect(resolve(''), isNull);
+      expect(resolve(unit), isNull);
+      expect(resolve(demo), isNull);
+      expect(resolve(full.replaceFirst('1111', '8888')), isNull);
+      expect(resolve(full), full);
+    },
+  );
+
+  test('selections need both a skipped completion and a two-minute break', () {
+    final gate = SelectionFrequency();
+    final start = DateTime(2026, 12, 30);
+    expect(gate.eligible(start), isTrue);
+    gate.displayed(start);
+    expect(gate.eligible(start.add(const Duration(minutes: 3))), isFalse);
+    gate.completedWithoutAd();
+    expect(gate.eligible(start.add(const Duration(seconds: 119))), isFalse);
+    final next = start.add(const Duration(minutes: 2));
+    expect(gate.eligible(next), isTrue);
+    gate.displayed(next);
+    expect(gate.eligible(next), isFalse);
+  });
+
+  test('non-release builds force the Google test banner', () {
+    expect(androidBannerId(release: false, appId: app, bannerId: unit), demo);
+  });
+
+  test('release needs both non-demo IDs from the same publisher', () {
+    String? resolve(String id, String banner) =>
+        androidBannerId(release: true, appId: id, bannerId: banner);
+    expect(resolve('', ''), isNull);
+    expect(resolve(app, ''), isNull);
+    expect(resolve('', unit), isNull);
+    expect(resolve(app, app), isNull);
+    expect(resolve(app, unit.substring(1)), isNull);
+    expect(resolve(app, unit.replaceFirst('1111', '3333')), isNull);
+    expect(resolve('ca-app-pub-3940256099942544~3347511713', demo), isNull);
+    expect(resolve(app, unit), unit);
+  });
+}

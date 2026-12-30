@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ads/family_banner.dart';
 import '../../service/hive_service.dart';
 import '../../service/tooth_rewards.dart';
 import '../../color_theme/profile_look.dart';
@@ -149,6 +150,7 @@ class ToothShopScreen extends StatefulWidget {
 
 class _ToothShopScreenState extends State<ToothShopScreen> {
   int tab = 0;
+  final _selection = SelectionAd();
   bool busy = false;
   late final changes = HivService.profileChanges;
   ProfileLook get look => ProfileLook.from(HivService.getUser()?.gender);
@@ -156,9 +158,11 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
 
   Future<void> _save(Future<bool> Function() write, String message) async {
     if (busy) return;
+    final afterSave = _selection.onTap(context);
     setState(() => busy = true);
     try {
       if (!await write()) return;
+      if (mounted) afterSave();
     } catch (_) {
       message = localization.t('save_failed');
     } finally {
@@ -341,19 +345,22 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
                         active || need > 0
                             ? null
                             : () => Navigator.pop(ctx, true),
-                    child: Text(
-                      need > 0
-                          ? localization.format('pet_need', {'n': need})
-                          : ctx.tr(
-                            active
-                                ? 'pet_active'
-                                : price > 0
-                                ? 'pet_buy'
-                                : item is Headwear
-                                ? 'pet_wear'
-                                : 'pet_apply',
-                          ),
-                      textAlign: TextAlign.center,
+                    child: SelectionLabel(
+                      enabled: !active && need <= 0,
+                      child: Text(
+                        need > 0
+                            ? localization.format('pet_need', {'n': need})
+                            : ctx.tr(
+                              active
+                                  ? 'pet_active'
+                                  : price > 0
+                                  ? 'pet_buy'
+                                  : item is Headwear
+                                  ? 'pet_wear'
+                                  : 'pet_apply',
+                            ),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                   TextButton(
@@ -383,6 +390,10 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
       final next = state.stage.next;
       return Scaffold(
         backgroundColor: const Color(0xfff6f6fc),
+        bottomNavigationBar: FamilyBanner(
+          placement: AdPlacement.shop,
+          selection: _selection,
+        ),
         appBar: AppBar(
           title: Text(
             context.tr('pet_shop'),
@@ -837,7 +848,9 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
                                 () => ToothRewards.claim(t),
                                 '${context.tr("pet_claimed")} · +${t.coins} ${context.tr("pet_coins")}',
                               ),
-                      child: Text(context.tr('pet_claim')),
+                      child: SelectionLabel(
+                        child: Text(context.tr('pet_claim')),
+                      ),
                     )
                   else if (state.claimed.contains(t.name))
                     Text(

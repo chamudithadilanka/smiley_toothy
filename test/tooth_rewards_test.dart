@@ -11,6 +11,7 @@ import 'package:smiley_toothy/models/dental_health_model.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smiley_toothy/ads/family_banner.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
@@ -354,6 +355,9 @@ void main() {
         'lastCheckInReward': 20,
       });
       await tester.pumpWidget(const MaterialApp(home: ToothShopScreen()));
+      final banner = find.byType(FamilyBanner);
+      final originalSlot = tester.element(banner);
+      expect(tester.widget<FamilyBanner>(banner).placement, AdPlacement.shop);
       Future<void> press(String key) => tap(tester, find.byKey(ValueKey(key)));
       final original = find.byKey(const ValueKey('shop-original'));
       final cap = find.byKey(const ValueKey('shop-cap'));
@@ -382,6 +386,7 @@ void main() {
       await press('shop-confirm');
       expect(ToothRewards.read().hat, Headwear.crown);
       await press('pet_themes');
+      expect(tester.element(banner), same(originalSlot));
       await press('shop-lagoon');
       await press('shop-confirm');
       expect(ToothRewards.read().theme, SmileTheme.lagoon);
@@ -391,6 +396,7 @@ void main() {
       expect(ToothRewards.read().theme, SmileTheme.original);
       await press('pet_rewards');
       await press('claim-welcome');
+      expect(tester.element(banner), same(originalSlot));
       expect(ToothRewards.read().coins, 15);
       expect(find.byKey(const ValueKey('claim-welcome')), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
