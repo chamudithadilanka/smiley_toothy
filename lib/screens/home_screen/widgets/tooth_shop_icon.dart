@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
 
-/// A fixed coordinate system keeps the handle in the mascot's hand at any size.
+/// The tooth and its shopping bag share a baseline on the 100 × 80 canvas.
 class ToothShopIcon extends StatelessWidget {
   const ToothShopIcon({super.key});
 
@@ -16,8 +16,8 @@ class ToothShopIcon extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: -10,
-              top: -1,
+              left: 5,
+              top: 2,
               width: 88,
               child: Transform.rotate(
                 angle: -.09,
@@ -28,8 +28,8 @@ class ToothShopIcon extends StatelessWidget {
               ),
             ),
             const Positioned(
-              left: 66,
-              top: 5,
+              left: 66.5,
+              top: 7,
               child: Icon(
                 Icons.auto_awesome_rounded,
                 color: Color(0xffffea8b),
@@ -48,27 +48,8 @@ class _ShoppingBag extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // The arm curves up to the grip, leaving the tooth's smile visible.
-    final enamel =
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.white, Color(0xffb7e5fc), Color(0xff6fa4d4)],
-          ).createShader(const Rect.fromLTWH(50, 34, 28, 13));
-    canvas.drawPath(
-      Path()
-        ..moveTo(54, 39)
-        ..quadraticBezierTo(65, 47, 75, 32),
-      enamel
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 9,
-    );
-
     canvas.save();
-    canvas.translate(75, 32);
-    canvas.rotate(-.11);
+    canvas.translate(75, 30);
     final bag =
         Path()
           ..moveTo(-14, 13)
@@ -81,7 +62,7 @@ class _ShoppingBag extends CustomPainter {
           ..lineTo(-17, 16)
           ..quadraticBezierTo(-17, 13, -14, 13)
           ..close();
-    canvas.drawShadow(bag, const Color(0x990b1451), 3, false);
+    canvas.drawShadow(bag, const Color(0x880b1451), 2, false);
     canvas.drawPath(
       bag,
       Paint()
@@ -103,7 +84,7 @@ class _ShoppingBag extends CustomPainter {
     final handle =
         Path()
           ..moveTo(-10, 17)
-          ..cubicTo(-10, -5, 7, -5, 7, 17);
+          ..cubicTo(-10, -3, 7, -3, 7, 17);
     final line =
         Paint()
           ..style = PaintingStyle.stroke
@@ -126,16 +107,16 @@ class _ShoppingBag extends CustomPainter {
         ..cubicTo(-19, 26, -7, 18, -2, 24)
         ..cubicTo(4, 18, 15, 26, -2, 36)
         ..close(),
-      Paint()..color = const Color(0xffed3862),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xffff81a2), Color(0xfff43062), Color(0xffce164e)],
+        ).createShader(const Rect.fromLTWH(-11, 22, 18, 14)),
     );
     canvas.drawOval(
-      const Rect.fromLTWH(-9, -5, 15, 12),
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-.25, -.45),
-          radius: .8,
-          colors: [Colors.white, Color(0xffdef5ff), Color(0xff89c2e6)],
-        ).createShader(const Rect.fromLTWH(-9, -5, 15, 12)),
+      const Rect.fromLTWH(-8, 24, 3.5, 2),
+      Paint()..color = Colors.white70,
     );
     canvas.restore();
   }

@@ -262,6 +262,11 @@ void main() {
     await settings.put('totalRewards', 5);
     await show(t, compact: true);
     await press(t, 'room-sleep');
+    final bed = t.getRect(item('bed-lamp'));
+    final cabinet = t.getRect(item('sheet-wardrobe'));
+    expect(bed.center.dx, closeTo(t.getCenter(find.byType(PetRoom)).dx, .1));
+    expect(cabinet.center.dx, greaterThan(bed.center.dx));
+    expect(cabinet.center.dy, lessThan(bed.top));
     await press(t, 'bed-lamp');
     await press(t, 'sheet-wardrobe');
     await press(t, 'sheet-bunny');

@@ -174,7 +174,7 @@ class RoomArt extends CustomPainter {
       } else {
         c.translate(0, windowTop * .55);
         final moon = Offset(
-          200 + 37 * bedroomWindowScale,
+          200 + 44 * bedroomWindowScale,
           51 - windowTop * .05,
         );
         final radius = (16 - windowTop * .05).clamp(16.0, 23.0);

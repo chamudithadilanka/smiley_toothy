@@ -83,7 +83,7 @@ class BedroomCurtains extends StatelessWidget {
             ),
           Positioned(
             right: edge + 6 * scale,
-            top: 32 * scale,
+            top: 17 * scale,
             width: 74 * scale,
             height: 92 * scale,
             child: const SheetWardrobe(),
