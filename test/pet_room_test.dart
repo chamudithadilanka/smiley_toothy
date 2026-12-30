@@ -9,6 +9,7 @@ import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
 import 'package:smiley_toothy/screens/tooth_care/pet_room.dart';
+import 'package:smiley_toothy/screens/tooth_care/bedtime_scene.dart';
 import 'package:smiley_toothy/screens/tooth_care/care_sound.dart';
 import 'package:smiley_toothy/screens/tooth_care/room_art.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
@@ -252,6 +253,70 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('wardrobe previews and equips a sheet without waking Toothy', (
+    t,
+  ) async {
+    night.isCompleted = true;
+    await night.save();
+    await ToothCare.wash(night);
+    await settings.put('totalRewards', 5);
+    await show(t, compact: true);
+    await press(t, 'room-sleep');
+    await press(t, 'bed-lamp');
+    await press(t, 'sheet-wardrobe');
+    await press(t, 'sheet-bunny');
+    expect(t.widget<FilledButton>(item('apply-sheet')).onPressed, isNull);
+    await press(t, 'sheet-car');
+    expect(ToothRewards.read().coins, 10);
+    expect(ToothRewards.read().sheet, BedSheet.original);
+    await press(t, 'apply-sheet');
+    await t.pump(const Duration(milliseconds: 500));
+    expect(ToothRewards.read().coins, 0);
+    expect(
+      t.widget<BedtimeScene>(find.byType(BedtimeScene)).sheet,
+      BedSheet.car,
+    );
+    expect(ToothCare.today().asleep, isTrue);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('curtains open and close independently of the lamp and sleep', (
+    t,
+  ) async {
+    night.isCompleted = true;
+    await night.save();
+    await ToothCare.wash(night);
+    await show(t, compact: true);
+    await press(t, 'room-sleep');
+    final coins = ToothRewards.read().coins;
+    expect(
+      find.bySemanticsLabel(localization.t('curtains_close')),
+      findsOneWidget,
+    );
+    await press(t, 'bed-curtains');
+    expect(
+      find.bySemanticsLabel(localization.t('curtains_open')),
+      findsOneWidget,
+    );
+    expect(ToothCare.today().asleep, isFalse);
+    await press(t, 'room-play');
+    await press(t, 'room-sleep');
+    expect(
+      find.bySemanticsLabel(localization.t('curtains_open')),
+      findsOneWidget,
+    );
+    await press(t, 'bed-lamp');
+    expect(ToothCare.today().asleep, isTrue);
+    await press(t, 'bed-curtains');
+    expect(
+      find.bySemanticsLabel(localization.t('curtains_close')),
+      findsOneWidget,
+    );
+    expect(ToothCare.today().asleep, isTrue);
+    expect(ToothRewards.read().coins, coins);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('shower follows the finger and stops on release or cancel', (
     t,
   ) async {
@@ -398,6 +463,12 @@ void main() {
       await press(t, 'shower-head');
       expect(find.text(localization.t('wash_clean')), findsOneWidget);
       await press(t, 'room-sleep');
+      await press(t, 'sheet-wardrobe');
+      await press(t, 'sheet-rocket');
+      expect(find.text(localization.t('sheet_rocket')), findsOneWidget);
+      await t.tap(find.byType(CloseButton));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 470));
       await press(t, 'care_sleep');
       expect(ToothCare.today().asleep, isTrue);
       await press(t, 'care_wake');

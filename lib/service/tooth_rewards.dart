@@ -58,6 +58,16 @@ enum SmileTheme {
   final int price;
 }
 
+enum BedSheet {
+  original(0),
+  car(10),
+  rocket(20),
+  bunny(30);
+
+  const BedSheet(this.price);
+  final int price;
+}
+
 enum Growth {
   seed(0),
   sparkle(25),
@@ -124,6 +134,11 @@ class ToothRewards {
           .where((t) => t.name == _data['theme'] && owns(t))
           .firstOrNull ??
       SmileTheme.original;
+  BedSheet get sheet =>
+      BedSheet.values
+          .where((s) => s.name == _data['sheet'] && owns(s))
+          .firstOrNull ??
+      BedSheet.original;
   int get xp => daily + washes * washCoins;
   int get coins =>
       xp + (_data['bonus'] as int? ?? 0) - (_data['spent'] as int? ?? 0);
@@ -181,12 +196,18 @@ class ToothRewards {
   static int price(Enum item) => switch (item) {
     Headwear h => h.price,
     SmileTheme t => t.price,
+    BedSheet s => s.price,
     _ => throw ArgumentError.value(item),
   };
-  static String _id(Enum item) =>
-      '${item is Headwear ? "hat" : "theme"}.${item.name}';
+  static String _slot(Enum item) => switch (item) {
+    Headwear _ => 'hat',
+    SmileTheme _ => 'theme',
+    BedSheet _ => 'sheet',
+    _ => throw ArgumentError.value(item),
+  };
+  static String _id(Enum item) => '${_slot(item)}.${item.name}';
   bool owns(Enum item) => price(item) == 0 || owned.contains(_id(item));
-  bool wearing(Enum item) => item == hat || item == theme;
+  bool wearing(Enum item) => item == hat || item == theme || item == sheet;
 
   // Capture the latest state synchronously. Hive publishes the new values
   // before the first await, including for two taps in the same frame.
@@ -197,7 +218,7 @@ class ToothRewards {
     if (cost > state.coins || (cost > 0 && !purchase)) return false;
     await _box.put(_shop, {
       ...state._data,
-      (item is Headwear ? 'hat' : 'theme'): item.name,
+      _slot(item): item.name,
       if (cost > 0) 'spent': (state._data['spent'] as int? ?? 0) + cost,
       if (cost > 0) 'owned': [...state.owned, _id(item)],
     });

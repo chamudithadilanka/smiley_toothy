@@ -367,6 +367,7 @@ void main() {
     expect(find.byKey(const ValueKey('bubble-0')), findsOneWidget);
     await press('room-wash');
     expect(find.byType(ToothWashScreen), findsNothing);
+    await press('paste-cabinet-door');
     await press('paste-orange');
     final board = find.byKey(const ValueKey('wash-board'));
     await t.ensureVisible(board);
@@ -481,8 +482,39 @@ void main() {
     await t.pump();
     expect(ToothCare.today().pending, slot);
     expect(shower, findsOneWidget);
-    await t.drag(shower, const Offset(0, 90));
+    final cancelled = await t.startGesture(t.getCenter(shower));
+    await cancelled.moveBy(const Offset(0, 170));
     await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    expect(t.getBottomLeft(shower).dy, lessThan(board.center.dy));
+    await cancelled.cancel();
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    expect(ToothCare.today().pending, slot);
+    final water = await t.startGesture(t.getCenter(shower));
+    await water.moveBy(const Offset(0, 35));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 850));
+    EnamelPainter foam() =>
+        t
+            .widgetList<CustomPaint>(
+              find.descendant(
+                of: find.byKey(const ValueKey('wash-board')),
+                matching: find.byType(CustomPaint),
+              ),
+            )
+            .map((w) => w.foregroundPainter)
+            .whereType<EnamelPainter>()
+            .single;
+    final halfway = foam().rinse;
+    expect(halfway, inExclusiveRange(.2, .75));
+    expect(ToothCare.today().pending, slot);
+    await water.moveBy(const Offset(-15, 15));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(foam().rinse, greaterThan(halfway));
+    await water.up();
+    await t.pump();
+    expect(foam().rinse, greaterThan(halfway));
     await t.pump(const Duration(seconds: 2));
     await t.pump();
     expect(ToothCare.today().friendSlot, slot);
@@ -519,13 +551,17 @@ void main() {
       await t.pump();
     }
 
+    expect(find.byKey(const ValueKey('paste-berry')), findsNothing);
+    await press('paste-cabinet-door');
     await press('paste-berry');
+    expect(find.byKey(const ValueKey('paste-berry')), findsNothing);
     expect(t.widget<BrushCup>(find.byType(BrushCup)).paste, Paste.berry);
     await brush(0);
     expect(foam().residue![0], 0);
     expect(foam().foamColors![0], Paste.berry.color);
     await press('room-play');
     await press('room-wash');
+    await press('paste-cabinet-door');
     await press('paste-grape');
     await brush(2);
     expect(foam().residue![2], 0);

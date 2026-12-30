@@ -194,7 +194,7 @@ class WashEffects extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x0000eaff), Color(0xaf46dfff), Color(0xe0ebffff)],
+          colors: [Color(0x0000eaff), Color(0x3846dfff), Color(0x68ebffff)],
         ).createShader(wave.getBounds()),
     );
     for (int i = 0; i < 36; i++) {

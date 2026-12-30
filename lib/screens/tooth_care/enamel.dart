@@ -68,12 +68,16 @@ class EnamelPainter extends CustomPainter {
       canvas.save();
       canvas.translate(spot.dx, spot.dy);
       if (residue != null && left < 1) {
-        final foam =
-            (1 - left) *
-            (1 - ((rinse * 1.6 - spots[i].dy * .72).clamp(0.0, 1.0)));
+        // The spray reaches higher spots first. Let each patch run down
+        // the tooth and dissolve before the stream ends.
+        final delay = spots[i].dy * .36;
+        final washed = Curves.easeInOut.transform(
+          ((rinse - delay) / .70).clamp(0.0, 1.0),
+        );
+        final foam = (1 - left) * (1 - washed);
         if (foam > 0) {
           canvas.save();
-          canvas.translate(0, rinse * rinse * 42);
+          canvas.translate(0, washed * 37);
           canvas.scale(math.sqrt(foam));
           _foam(canvas, i);
           canvas.restore();

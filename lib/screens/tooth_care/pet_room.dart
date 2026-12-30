@@ -15,9 +15,11 @@ import '../home_screen/widgets/animated_tooth.dart';
 import '../calender_screen/calender_screen.dart';
 import '../shop/tooth_shop_screen.dart';
 import 'bedtime_scene.dart';
+import 'bedroom_curtains.dart';
 import 'care_builder.dart';
 import 'care_sound.dart';
 import 'food_corner.dart';
+import 'hand_shower.dart';
 import 'meal_reaction.dart';
 import 'room_art.dart';
 import 'room_meter.dart';
@@ -68,6 +70,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
   final _voice = MoodSounds();
   late final AppLifecycleListener _lifecycle;
   bool _bathing = false;
+  bool _curtainsClosed = false;
   bool _rinsing = false;
   WashSession? _wash;
   late final _water = AnimationController(
@@ -161,6 +164,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
 
   void _switch(Activity next) {
     if (_room == next || _busy || _rinsing) return;
+    if (_room == Activity.wash) _water.reset();
     _reaction?.cancel();
     _bite.reset();
     _mealMotion.reset();
@@ -337,7 +341,12 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     if (running) {
       _voice.stop();
       _spray.play();
+      if (_wash?.idle == false && !_reduced) {
+        _water.animateTo(1, duration: HandShower.sprayDuration);
+      }
     } else {
+      // A cancelled shower must not mark the routine clean.
+      _water.reset();
       _spray.stop();
     }
   }
@@ -351,11 +360,15 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
         _busy) {
       return;
     }
-    setState(() => _rinsing = true);
+    final fromShower = _bathing;
+    setState(() {
+      _bathing = false;
+      _rinsing = true;
+    });
     _voice.stop();
-    _spray.play();
+    if (!fromShower) _spray.play();
     try {
-      if (!_reduced) await _water.forward(from: 0).orCancel;
+      if (!_reduced && !_water.isCompleted) await _water.forward().orCancel;
       if (!mounted || _wash != session) return;
       // A second brush on a clean tooth is play only. Revalidate the
       // pending schedule at the end of the actual rinse before awarding it.
@@ -645,6 +658,12 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
     Color accent,
     EdgeInsets insets,
   ) {
+    final stage = _stage(care, rewards, room);
+    final fitted = FittedBox(
+      fit: BoxFit.contain,
+      alignment: Alignment.bottomCenter,
+      child: SizedBox(width: 400, height: 470, child: stage),
+    );
     return Stack(
       key: ValueKey('background-${room.name}'),
       fit: StackFit.expand,
@@ -659,15 +678,17 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                FittedBox(
-                  fit: BoxFit.contain,
-                  alignment: Alignment.bottomCenter,
-                  child: SizedBox(
-                    width: 400,
-                    height: 470,
-                    child: _stage(care, rewards, room),
+                switch (room) {
+                  Activity.sleep => BedroomCurtains(
+                    closed: _curtainsClosed,
+                    onToggle:
+                        () =>
+                            setState(() => _curtainsClosed = !_curtainsClosed),
+                    child: fitted,
                   ),
-                ),
+                  Activity.wash => stage,
+                  _ => fitted,
+                },
                 if (room == Activity.feed && _mealReaction != null)
                   IgnorePointer(
                     child: LayoutBuilder(
@@ -830,6 +851,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             width: 348,
             height: 348,
             child: BedtimeScene(
+              sheet: rewards.sheet,
               asleep: care.asleep,
               onToggle: _sleep,
               label: context.tr(care.asleep ? 'care_wake' : 'care_sleep'),
@@ -1161,7 +1183,7 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
             ? 'food_empty'
             : 'room_feed_hint',
       Activity.wash =>
-        _rinsing
+        _rinsing || (_bathing && wash?.idle == false)
             ? 'wash_rinsing'
             : _bathing && wash?.clean == true
             ? 'wash_clean'

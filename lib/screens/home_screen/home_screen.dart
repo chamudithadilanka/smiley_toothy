@@ -164,13 +164,17 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: Column(
               children: [
-                Text(
-                  formattedDate,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: kMainLoadingWhitContainerColor,
-                    fontSize: titleFont,
-                    fontWeight: FontWeight.w600,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    formattedDate,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: kMainLoadingWhitContainerColor,
+                      fontSize: titleFont,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 3),

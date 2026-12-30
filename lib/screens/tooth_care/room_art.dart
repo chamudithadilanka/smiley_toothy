@@ -4,6 +4,9 @@ import '../../service/tooth_rewards.dart';
 
 part 'kitchen_art.dart';
 
+// Reserve wall space alongside the bedroom window for the linen cabinet.
+const bedroomWindowScale = .70;
+
 enum Activity {
   play(Icons.sports_esports_rounded, Color(0xff6850d5)),
   feed(Icons.restaurant_rounded, Color(0xffc74b23)),
@@ -116,10 +119,14 @@ class RoomArt extends CustomPainter {
       0,
       night ? [tint(.61), tint(.83)] : [Colors.white, tint(.18)],
     );
+    // The bedroom window starts under the controls, at the curtain rail.
+    final windowTop = night ? 470 - stage.height / scale : -rise;
+    final windowHalf = night ? 117 * bedroomWindowScale : 117.0;
+    final arch = Radius.circular(night ? 26 : 122);
     final sky = RRect.fromRectAndCorners(
-      Rect.fromLTWH(83, 21 - rise, 234, 244 + rise),
-      topLeft: const Radius.circular(122),
-      topRight: const Radius.circular(122),
+      Rect.fromLTRB(200 - windowHalf, windowTop + 21, 200 + windowHalf, 265),
+      topLeft: arch,
+      topRight: arch,
       bottomLeft: const Radius.circular(18),
       bottomRight: const Radius.circular(18),
     );
@@ -151,8 +158,8 @@ class RoomArt extends CustomPainter {
       }
     } else {
       c.save();
-      c.translate(0, -rise * .35);
       if (!night) {
+        c.translate(0, -rise * .35);
         c.drawCircle(const Offset(247, 77), 35, color(0x44fff9a6));
         c.drawCircle(const Offset(247, 77), 24, color(0xffffdf62));
         for (final point in [const Offset(132, 80), const Offset(286, 133)]) {
@@ -165,11 +172,17 @@ class RoomArt extends CustomPainter {
           }
         }
       } else {
-        c.drawCircle(const Offset(248, 76), 33, color(0x33fff8cb));
-        c.drawCircle(const Offset(248, 76), 23, color(0xfffff3b0));
+        c.translate(0, windowTop * .55);
+        final moon = Offset(
+          200 + 37 * bedroomWindowScale,
+          51 - windowTop * .05,
+        );
+        final radius = (16 - windowTop * .05).clamp(16.0, 23.0);
+        c.drawCircle(moon, radius * 1.45, color(0x33fff8cb));
+        c.drawCircle(moon, radius, color(0xfffff3b0));
         for (final point in const [
-          Offset(139, 69),
-          Offset(165, 104),
+          Offset(154, 48),
+          Offset(178, 69),
           Offset(270, 126),
           Offset(125, 152),
         ]) {
@@ -189,8 +202,8 @@ class RoomArt extends CustomPainter {
           ),
         );
       }
-      line(Offset(200, 12 - rise), const Offset(200, 266), 0xfffffbef, 7);
-      final crossbar = 131 - rise * .24;
+      line(Offset(200, windowTop + 12), const Offset(200, 266), 0xfffffbef, 7);
+      final crossbar = night ? 98 + windowTop * .25 : 131 - rise * .24;
       line(Offset(76, crossbar), Offset(320, crossbar), 0xfffffbef, 7);
     }
     c.restore();
@@ -203,10 +216,11 @@ class RoomArt extends CustomPainter {
       c.drawCircle(mount, 11, color(0xffb4efff));
       c.drawCircle(mount, 8, color(0xff75b3df));
     }
-    box(const Rect.fromLTWH(58, 258, 284, 18), 9, const [
-      Color(0xfffffff7),
-      Color(0xffedd8c8),
-    ]);
+    box(
+      Rect.fromLTWH(175 - windowHalf, 258, 2 * windowHalf + 50, 18),
+      9,
+      const [Color(0xfffffff7), Color(0xffedd8c8)],
+    );
     if (glass) {
       for (int i = 0; i <= 8; i++) {
         final p =
@@ -408,15 +422,15 @@ class ShowerArt extends CustomPainter {
           p,
           p + v,
           pen
-            ..strokeWidth = 4
-            ..color = const Color(0xc218baff),
+            ..strokeWidth = 3
+            ..color = const Color(0x8818baff),
         );
         c.drawLine(
           p,
           p + v * .73,
           pen
-            ..strokeWidth = 1.8
-            ..color = Colors.white,
+            ..strokeWidth = 1.3
+            ..color = Colors.white70,
         );
       }
       final u = (2 * clock.value + i * .37) % 1;

@@ -1,16 +1,20 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
+import '../../service/tooth_rewards.dart';
+import 'sheet_art.dart';
 
 /// Draw the same little bedroom in the care game and on the home screen.
 class BedtimeScene extends StatefulWidget {
   const BedtimeScene({
     super.key,
     required this.asleep,
+    required this.sheet,
     this.onToggle,
     required this.label,
   });
   final bool asleep;
+  final BedSheet sheet;
   final VoidCallback? onToggle;
   final String label;
 
@@ -94,7 +98,12 @@ class _BedtimeSceneState extends State<BedtimeScene>
                         final rise = math.sin(phase * math.pi * 2);
                         return CustomPaint(
                           painter: _Bed(sleep, phase, false),
-                          foregroundPainter: _Bed(sleep, phase, true),
+                          foregroundPainter: _Bed(
+                            sleep,
+                            phase,
+                            true,
+                            widget.sheet,
+                          ),
                           child: Stack(
                             children: [
                               Positioned(
@@ -189,7 +198,13 @@ class _Lids extends CustomPainter {
 }
 
 class _Bed extends CustomPainter {
-  const _Bed(this.sleep, this.phase, this.front);
+  const _Bed(
+    this.sleep,
+    this.phase,
+    this.front, [
+    this.sheet = BedSheet.original,
+  ]);
+  final BedSheet sheet;
   final double sleep, phase;
   final bool front;
   Paint fill(Color color) => Paint()..color = color;
@@ -205,129 +220,292 @@ class _Bed extends CustomPainter {
     shade(r, colors),
   );
 
-  @override
-  void paint(Canvas c, Size size) {
-    final breath = math.sin(phase * 2 * math.pi);
-    const wood = [Color(0xffd49bfb), Color(0xff8456c2), Color(0xff492880)];
-    const trim = [Color(0xfffff8cd), Color(0xffffce67), Color(0xffcd7731)];
-    if (!front) {
-      // A round window, a crescent and small pools of light behind the pillow.
-      const sky = Rect.fromLTWH(31, 10, 298, 300);
-      c.drawOval(
-        sky,
-        shade(sky, const [
-          Color(0xff17174f),
-          Color(0xff574da7),
-          Color(0xffb0b4ff),
-        ]),
-      );
-      c.drawOval(
-        sky,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..color = const Color(0x80cccfff),
-      );
-      c.drawPath(
-        Path.combine(
-          PathOperation.difference,
-          Path()..addOval(
-            Rect.fromCircle(center: const Offset(181, 42), radius: 20),
-          ),
-          Path()..addOval(
-            Rect.fromCircle(center: const Offset(190, 34), radius: 18),
-          ),
-        ),
-        fill(const Color(0xffffdc82)),
-      );
-      for (var i = 0; i < 19; i++) {
-        final x = 75.0 + (i * 83) % 206, y = 34.0 + (i * 47) % 97;
-        final dot = Offset(x, y);
-        if ((dot - sky.center).distance < 144 &&
-            (dot - const Offset(181, 42)).distance > 25) {
-          c.drawCircle(
-            dot,
-            1.6 + math.sin(i + phase * math.pi * 2),
-            fill(const Color(0xfff8eeff)),
+  Paint _edge(Color color, double width) =>
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = width
+        ..color = color;
+
+  void _star(Canvas c, Offset center, double radius, Color color) {
+    final path = Path();
+    for (int i = 0; i < 10; i++) {
+      final p =
+          center +
+          Offset.fromDirection(
+            math.pi * (i / 5 - .5),
+            radius * (i.isEven ? 1 : .53),
           );
-        }
+      if (i == 0) {
+        path.moveTo(p.dx, p.dy);
+      } else {
+        path.lineTo(p.dx, p.dy);
       }
-      pill(c, const Rect.fromLTWH(31, 100, 298, 231), 46, wood);
-      pill(c, const Rect.fromLTWH(46, 111, 268, 196), 36, const [
-        Color(0xffac90ed),
-        Color(0xff5f48b9),
-      ]);
-      for (final x in [30.0, 305.0]) {
-        pill(c, Rect.fromLTWH(x, 103, 25, 199), 12, wood);
-        final knob = Rect.fromCircle(center: Offset(x + 12, 104), radius: 16);
-        c.drawOval(knob, shade(knob, trim));
+    }
+    path.close();
+    c.drawPath(path, fill(color));
+    c.drawPath(path, _edge(color, radius * .24));
+  }
+
+  void _frame(Canvas c) {
+    const gold = [Color(0xfffff7c9), Color(0xffffd575), Color(0xffc3773a)];
+    const lilac = [Color(0xffedcfff), Color(0xff9674d9), Color(0xff513695)];
+    // The curved shoulders meet the two bedposts behind the pillow.
+    final arch =
+        Path()
+          ..moveTo(42, 260)
+          ..lineTo(42, 108)
+          ..quadraticBezierTo(44, 63, 98, 66)
+          ..cubicTo(139, 66, 127, 23, 180, 23)
+          ..cubicTo(233, 23, 221, 66, 262, 66)
+          ..quadraticBezierTo(316, 63, 318, 108)
+          ..lineTo(318, 260)
+          ..close();
+    c.drawShadow(arch, const Color(0xff181438), 7, false);
+    c.drawPath(arch, _edge(const Color(0xff593d9e), 21));
+    c.drawPath(arch, _edge(const Color(0xffbd97fa), 16));
+    c.drawPath(arch, _edge(const Color(0xffffdf93), 6));
+    c.drawPath(
+      arch,
+      shade(arch.getBounds(), const [
+        Color(0xff7060bf),
+        Color(0xff413590),
+        Color(0xff292357),
+      ]),
+    );
+    const crest = Offset(180, 51);
+    c.drawCircle(
+      crest,
+      34,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0x99ffd977), Color(0x00ffca73)],
+        ).createShader(Rect.fromCircle(center: crest, radius: 34)),
+    );
+    _star(c, crest + const Offset(0, 2), 16, const Color(0xffbd7245));
+    _star(c, crest, 16, const Color(0xffffdd78));
+    c.drawCircle(const Offset(177, 47), 3, fill(const Color(0xfffff7cb)));
+    for (final sign in [-1, 1]) {
+      for (int i = 0; i < 3; i++) {
+        c.drawCircle(
+          Offset(180 + sign * (28.0 + 10 * i), 56.0 + i * 5),
+          2.5 - i * .45,
+          fill(const Color(0xfff8e3bd)),
+        );
       }
-      pill(c, const Rect.fromLTWH(58, 90, 244, 136), 48, const [
-        Color(0xffffffff),
-        Color(0xffe7deff),
-        Color(0xffa49eda),
-      ]);
+    }
+
+    // Plump cushion and inset piping.
+    const pillow = Rect.fromLTWH(49, 85, 262, 154);
+    final cushion = RRect.fromRectAndRadius(pillow, const Radius.circular(44));
+    c.drawRRect(
+      cushion.shift(const Offset(0, 7)),
+      fill(const Color(0x66332273)),
+    );
+    c.drawRRect(
+      cushion,
+      shade(pillow, const [
+        Color(0xfffffaff),
+        Color(0xffefe8ff),
+        Color(0xffbaa9ec),
+      ]),
+    );
+    c.drawRRect(cushion.deflate(8), _edge(const Color(0xffc4b1ef), 2));
+    c.drawRRect(cushion.deflate(10), _edge(Colors.white70, 2));
+    for (final x in [41.0, 319.0]) {
+      final post = Rect.fromLTWH(x - 12, 113, 24, 170);
       c.drawRRect(
-        RRect.fromLTRBR(68, 99, 292, 212, const Radius.circular(40)),
+        RRect.fromRectAndRadius(post, const Radius.circular(10)),
         Paint()
-          ..color = const Color(0xffc6baf5)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
+          ..shader = const LinearGradient(
+            colors: [
+              Color(0xff8d62cc),
+              Color(0xffedceff),
+              Color(0xffa37bdf),
+              Color(0xff6744ad),
+            ],
+          ).createShader(post),
       );
+      pill(c, Rect.fromLTWH(x - 15, 119, 30, 9), 4, gold);
+      final knob = Rect.fromCircle(center: Offset(x, 107), radius: 16);
+      c.drawOval(
+        knob,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(-.35, -.5),
+            radius: .8,
+            colors: gold,
+          ).createShader(knob),
+      );
+      c.drawCircle(Offset(x - 5, 100), 3, fill(Colors.white70));
+    }
+    // Shorter, inset rear feet sit in shadow behind the front pair.
+    for (final rear in [true, false]) {
+      final bottom = rear ? 343.0 : 356.0;
+      final width = rear ? 20.0 : 28.0;
+      for (final sign in [-1, 1]) {
+        final x = 180.0 + sign * (rear ? 69 : 121);
+        c.drawOval(
+          Rect.fromCenter(
+            center: Offset(x, bottom - 1),
+            width: width + 14,
+            height: 6,
+          ),
+          fill(const Color(0x55201850))
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+        );
+        final leg = Rect.fromLTRB(x - width / 2, 307, x + width / 2, bottom);
+        c.drawRRect(
+          RRect.fromRectAndRadius(leg, const Radius.circular(6)),
+          Paint()
+            ..shader = LinearGradient(
+              colors:
+                  rear
+                      ? const [
+                        Color(0xff39256a),
+                        Color(0xff8761bd),
+                        Color(0xff432776),
+                      ]
+                      : const [
+                        Color(0xff6340a4),
+                        Color(0xffd4a4ff),
+                        Color(0xff7849ba),
+                      ],
+            ).createShader(leg),
+        );
+        pill(c, Rect.fromLTWH(leg.left, bottom - 7, width, 7), 3, gold);
+      }
+    }
+    pill(c, const Rect.fromLTWH(32, 275, 296, 51), 23, lilac);
+  }
+
+  void _blanket(Canvas c, double top, {bool preview = false}) {
+    // Keep the hem anchored to the mattress while the fold rises with Toothy.
+    Path fold(double offset) =>
+        Path()
+          ..moveTo(39, top + offset)
+          ..cubicTo(
+            78,
+            top + offset + 8,
+            119,
+            top + offset - 11,
+            180,
+            top + offset - 11,
+          )
+          ..cubicTo(
+            241,
+            top + offset - 11,
+            282,
+            top + offset + 8,
+            321,
+            top + offset,
+          );
+    final quilt =
+        fold(0)
+          ..quadraticBezierTo(330, top + 1, 331, top + 19)
+          ..lineTo(337, 285)
+          ..quadraticBezierTo(340, 317, 306, 318)
+          ..quadraticBezierTo(180, 326, 54, 318)
+          ..quadraticBezierTo(20, 317, 23, 285)
+          ..lineTo(29, top + 19)
+          ..quadraticBezierTo(30, top + 1, 39, top)
+          ..close();
+    if (!preview) c.drawShadow(quilt, const Color(0xff241857), 6, false);
+    c.drawPath(quilt, _edge(const Color(0xff392e91), 5));
+    c.drawPath(quilt, shade(quilt.getBounds(), sheet.fabric));
+    c.save();
+    c.clipPath(quilt);
+    // Satin highlights over the soft channels of the duvet.
+    for (final x in [58.0, 119.0, 180.0, 241.0, 302.0]) {
+      final channel = Rect.fromLTRB(x - 31, top, x + 31, 326);
+      c.drawRect(
+        channel,
+        Paint()
+          ..shader = const LinearGradient(
+            colors: [
+              Color(0x1f242585),
+              Color(0x20ffffff),
+              Color(0x00ffffff),
+              Color(0x24201b72),
+            ],
+          ).createShader(channel),
+      );
+    }
+    final y = (top + 319) / 2;
+    for (final sign in [-1, 1]) {
+      for (final (dx, dy, r) in [
+        (57.0, -6.0, 6.0),
+        (92.0, 9.0, 4.0),
+        (118.0, -9.0, 7.0),
+      ]) {
+        _star(c, Offset(180 + sign * dx, y + dy), r, const Color(0xffffecae));
+        c.drawCircle(
+          Offset(180 + sign * (dx + 9), y - dy),
+          2,
+          fill(Colors.white70),
+        );
+      }
+    }
+    final hem =
+        Path()
+          ..moveTo(24, 294)
+          ..quadraticBezierTo(25, 309, 56, 310)
+          ..quadraticBezierTo(180, 318, 304, 310)
+          ..quadraticBezierTo(335, 309, 336, 294);
+    c.drawPath(hem, _edge(const Color(0x99bbdfff), 2));
+    c.restore();
+
+    c.drawPath(fold(5), _edge(const Color(0x553b428a), 25));
+    c.drawPath(
+      fold(2),
+      _edge(Color.lerp(sheet.fabric[1], Colors.white, .4)!, 24),
+    );
+    c.drawPath(fold(-1), _edge(const Color(0xfffffbf6), 20));
+    c.drawPath(
+      fold(3),
+      _edge(Color.lerp(sheet.fabric[1], Colors.white, .65)!, 3),
+    );
+
+    if (sheet != BedSheet.original) {
+      c.save();
+      c.translate(180, y);
+      sheet.drawPatch(c);
+      c.restore();
       return;
     }
 
-    final top = 244 - 35 * sleep - 3 * breath;
-    final quilt =
+    // A padded heart patch with a cream embroidered edge.
+    final heart =
         Path()
-          ..moveTo(34, top + 24)
-          ..quadraticBezierTo(35, top - 2, 60, top)
-          ..cubicTo(110, top + 7, 130, top - 13, 180, top - 13)
-          ..cubicTo(232, top - 13, 245, top + 7, 300, top)
-          ..quadraticBezierTo(327, top - 2, 326, top + 24)
-          ..lineTo(332, 292)
-          ..quadraticBezierTo(334, 332, 297, 334)
-          ..lineTo(63, 334)
-          ..quadraticBezierTo(26, 332, 28, 292)
+          ..moveTo(180, y + 20)
+          ..cubicTo(177, y + 20, 156, y + 4, 156, y - 7)
+          ..cubicTo(156, y - 21, 173, y - 25, 180, y - 14)
+          ..cubicTo(187, y - 25, 204, y - 21, 204, y - 7)
+          ..cubicTo(204, y + 4, 183, y + 20, 180, y + 20)
           ..close();
-    c.drawShadow(quilt, const Color(0xff22185d), 8, false);
+    c.drawShadow(heart, const Color(0xff302174), 4, false);
+    c.drawPath(heart, _edge(const Color(0xffffefc0), 6));
     c.drawPath(
-      quilt,
-      shade(quilt.getBounds(), const [
-        Color(0xff9ff4ff),
-        Color(0xff3e99ff),
-        Color(0xff2440b8),
+      heart,
+      shade(heart.getBounds(), const [
+        Color(0xffffa9cb),
+        Color(0xffff608e),
+        Color(0xffcf3475),
       ]),
     );
-    c.save();
-    c.clipPath(quilt);
-    final thread =
-        Paint()
-          ..color = Colors.white.withValues(alpha: .19)
-          ..strokeWidth = 2;
-    for (int i = -4; i < 10; i++) {
-      final x = 54.0 * i;
-      c.drawLine(Offset(x, top), Offset(x + 180, top + 180), thread);
-      c.drawLine(Offset(x, top), Offset(x - 180, top + 180), thread);
+    c.drawOval(Rect.fromLTWH(163, y - 15, 9, 5), fill(Colors.white70));
+  }
+
+  @override
+  void paint(Canvas c, Size size) {
+    final breath = math.sin(phase * 2 * math.pi);
+    if (!front) {
+      _frame(c);
+      return;
     }
-    c.drawPath(
-      quilt,
-      Paint()
-        ..color = const Color(0xffc7f7ff)
-        ..strokeWidth = 24
-        ..style = PaintingStyle.stroke,
-    );
-    c.restore();
-    final y = (top + 326) / 2;
-    final badge = Rect.fromCircle(center: Offset(180, y), radius: 22);
-    c.drawOval(badge, shade(badge, trim));
-    c.drawPath(
-      Path()
-        ..moveTo(180, y + 11)
-        ..cubicTo(153, y - 6, 174, y - 16, 180, y - 6)
-        ..cubicTo(186, y - 16, 207, y - 6, 180, y + 11),
-      fill(const Color(0xffec5687)),
-    );
+
+    _blanket(c, 242 - 22 * sleep - 2.5 * breath);
     // Lamp and sleep bubbles stay luminous when the room dims.
     if (sleep > 0) {
       c.drawRRect(
@@ -338,14 +516,14 @@ class _Bed extends CustomPainter {
         ]),
       );
     }
-    c.drawLine(
-      const Offset(77, 5),
-      const Offset(77, 55),
-      Paint()
-        ..color = const Color(0xffffd77f)
-        ..strokeWidth = 3,
-    );
     final lamp = Offset(77, 57 + breath * 2);
+    final stem =
+        Path()
+          ..moveTo(41, 93)
+          ..lineTo(41, 42)
+          ..cubicTo(41, 15, 77, 15, 77, lamp.dy - 17);
+    c.drawPath(stem, _edge(const Color(0xff946143), 6));
+    c.drawPath(stem, _edge(const Color(0xffffde90), 3.5));
     c.drawCircle(
       lamp,
       65,
@@ -365,6 +543,12 @@ class _Bed extends CustomPainter {
       ),
     );
     final light = Rect.fromCenter(center: lamp, width: 52, height: 33);
+    pill(
+      c,
+      Rect.fromCenter(center: lamp - const Offset(0, 20), width: 14, height: 9),
+      4,
+      const [Color(0xffffecc3), Color(0xffd38d41)],
+    );
     c.drawPath(
       Path()
         ..moveTo(51, lamp.dy + 10)
@@ -376,6 +560,12 @@ class _Bed extends CustomPainter {
         Color.lerp(const Color(0xffffae42), const Color(0xff805bbb), sleep)!,
         Color.lerp(const Color(0xffffe589), const Color(0xffbda8ff), sleep)!,
       ]),
+    );
+    c.drawPath(
+      Path()
+        ..moveTo(52, lamp.dy + 10)
+        ..quadraticBezierTo(77, lamp.dy + 16, 102, lamp.dy + 10),
+      _edge(const Color(0xffffe2ac), 3),
     );
     if (sleep > 0) {
       for (int i = 0; i < 3; i++) {
@@ -406,5 +596,28 @@ class _Bed extends CustomPainter {
 
   @override
   bool shouldRepaint(_Bed old) =>
-      old.sleep != sleep || old.phase != phase || old.front != front;
+      old.sleep != sleep ||
+      old.phase != phase ||
+      old.front != front ||
+      old.sheet != sheet;
+}
+
+/// Use the actual quilt and stitching for the wardrobe swatches.
+class SheetPreview extends CustomPainter {
+  const SheetPreview(this.sheet);
+  final BedSheet sheet;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final scale = math.min(size.width / 334, size.height / 126);
+    c.save();
+    c.translate(size.width / 2, size.height / 2);
+    c.scale(scale);
+    c.translate(-180, -267);
+    _Bed(0, 0, true, sheet)._blanket(c, 230, preview: true);
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(SheetPreview old) => old.sheet != sheet;
 }

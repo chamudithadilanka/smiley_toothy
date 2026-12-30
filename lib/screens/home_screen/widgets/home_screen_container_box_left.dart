@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
-import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
@@ -10,6 +9,7 @@ import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/custom_widgets/porcelain_tooth.dart';
+
 class HomeScreenContainerBoxLeft extends StatefulWidget {
   const HomeScreenContainerBoxLeft({super.key, this.onToothTap = _playLovely});
 
@@ -230,7 +230,6 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
 
     return Container(
       width: sw * 0.430,
-      constraints: BoxConstraints(minHeight: sh * 0.100),
       decoration: BoxDecoration(
         border: Border.all(
           color:
@@ -264,11 +263,9 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
               style: TextStyle(
                 color: kMainLoadingWhitContainerColor,
                 fontWeight: FontWeight.w600,
-                fontSize: (sw * .030).clamp(12.0, 18.0),
-                height: 1.2,
+                fontSize: sw * .030,
               ),
             ),
-            const SizedBox(height: 2),
             // Long session names can use the full card without shrinking the timer.
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -282,17 +279,16 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
                     color: kMainLoadingWhitContainerColor.withValues(
                       alpha: .94,
                     ),
-                    fontSize: (sw * .020).clamp(10.0, 15.0),
+                    fontSize: (sw * .025).clamp(9.0, 13.0),
                     height: 1.25,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 3),
             Row(
               children: [
-                _tooth(sw * .16, sh * .060),
+                _tooth(sw * .15, math.min(sh * .055, sw * .12)),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Column(
@@ -312,7 +308,7 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
                             style: TextStyle(
                               color: _countdownColor,
                               fontWeight: FontWeight.bold,
-                              fontSize: (sw * .035).clamp(16.0, 23.0),
+                              fontSize: (sw * .039).clamp(13.0, 20.0),
                               height: 1.25,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -352,7 +348,7 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
                                       ? Colors.redAccent
                                       : kMainLoadingWhitContainerColor
                                           .withValues(alpha: 0.95),
-                              fontSize: (sw * .010).clamp(10.0, 14.0),
+                              fontSize: (sw * .023).clamp(8.5, 12.0),
                               height: 1.25,
                               fontWeight: FontWeight.w600,
                             ),
