@@ -87,6 +87,7 @@ class AnimatedTooth extends StatefulWidget {
     required this.status,
     required this.onTap,
     this.plaque = 0,
+    this.enamel,
     this.look = ProfileLook.classic,
     this.showEvolutionStars = true,
     this.frame,
@@ -95,6 +96,7 @@ class AnimatedTooth extends StatefulWidget {
   });
 
   final double plaque;
+  final EnamelPainter? enamel;
   final ProfileLook look;
   final bool showEvolutionStars;
   final ToothFrame? frame;
@@ -163,7 +165,8 @@ class _AnimatedToothState extends State<AnimatedTooth>
       frame: widget.frame,
       child: CustomPaint(
         foregroundPainter:
-            widget.plaque > 0 ? EnamelPainter(widget.plaque) : null,
+            widget.enamel ??
+            (widget.plaque > 0 ? EnamelPainter(widget.plaque) : null),
         child: ToothFace(
           status: status,
           clock: _idle,

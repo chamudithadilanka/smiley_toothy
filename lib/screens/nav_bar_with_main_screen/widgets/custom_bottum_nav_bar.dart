@@ -3,6 +3,7 @@ import 'package:smiley_toothy/color_theme/smile_palette.dart';
 import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:flutter/material.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/nav_item.dart';
+import '../../home_screen/widgets/home_tour.dart';
 
 const tabTransitionDuration = Duration(milliseconds: 260);
 const tabTransitionCurve = Curves.easeInOut;
@@ -12,6 +13,7 @@ class CustomBottomNavBar extends StatelessWidget {
   final SmileTheme theme;
   final int selectedIndex;
   final ValueChanged<int> onItemTapped;
+  final HomeTourTargets? tour;
 
   const CustomBottomNavBar({
     super.key,
@@ -19,6 +21,7 @@ class CustomBottomNavBar extends StatelessWidget {
     required this.onItemTapped,
     this.look = ProfileLook.classic,
     this.theme = SmileTheme.original,
+    this.tour,
   });
 
   @override
@@ -94,6 +97,7 @@ class CustomBottomNavBar extends StatelessWidget {
                     // ✅ Gap scales with floating button size
                     SizedBox(width: floatingBtnSize + 12),
                     NavItem(
+                      key: tour?[HomeTip.profile],
                       icon: Icons.person_outline_rounded,
                       index: 2,
                       selectedIndex: selectedIndex,
@@ -112,6 +116,7 @@ class CustomBottomNavBar extends StatelessWidget {
               right: 0,
               child: Center(
                 child: GestureDetector(
+                  key: tour?[HomeTip.calendar],
                   onTap: () => onItemTapped(1),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),

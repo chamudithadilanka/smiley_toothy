@@ -18,10 +18,12 @@ import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.da
 import 'package:smiley_toothy/screens/notification_screen/notification_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box_left.dart';
+import 'widgets/home_tour.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.openCalendar});
+  const HomeScreen({super.key, this.openCalendar, this.tour});
   final VoidCallback? openCalendar;
+  final HomeTourTargets? tour;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -133,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GestureDetector(
+            key: widget.tour?[HomeTip.menu],
             onTap: _toggleSidebar,
             child: Container(
               width: avatarSize,
@@ -205,6 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (context, _) {
               final count = HivService.getUnseenNotificationCount();
               return IconButton(
+                key: widget.tour?[HomeTip.bell],
                 tooltip: context.tr('notifications'),
                 onPressed: () => notificationDialog(context, look: look),
                 style: IconButton.styleFrom(
@@ -230,9 +234,17 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: HomeScreenContainerBoxLeft()),
+            Expanded(
+              child: HomeScreenContainerBoxLeft(
+                key: widget.tour?[HomeTip.nextBrush],
+              ),
+            ),
             SizedBox(width: sw * 0.02),
-            Expanded(child: HomeScreenContainerBoxRight()),
+            Expanded(
+              child: HomeScreenContainerBoxRight(
+                key: widget.tour?[HomeTip.tracker],
+              ),
+            ),
           ],
         ),
       ),
@@ -254,6 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: Center(
                 child: Container(
+                  key: widget.tour?[HomeTip.toothy],
                   width: innerCircle,
                   height: innerCircle,
                   decoration: BoxDecoration(
@@ -296,11 +309,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final actions = Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        DailyStrikeWidget(look: look),
+        DailyStrikeWidget(key: widget.tour?[HomeTip.streak], look: look),
         SizedBox(width: sw * 0.03),
         AnimateOnOpen(
           delay: const Duration(milliseconds: 450),
-          child: _ToothShopCard(look: look, rewards: rewards),
+          child: _ToothShopCard(
+            key: widget.tour?[HomeTip.shop],
+            look: look,
+            rewards: rewards,
+          ),
         ),
       ],
     );
@@ -359,7 +376,11 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _ToothShopCard extends StatelessWidget {
-  const _ToothShopCard({required this.look, required this.rewards});
+  const _ToothShopCard({
+    super.key,
+    required this.look,
+    required this.rewards,
+  });
 
   final ProfileLook look;
   final ToothRewards rewards;

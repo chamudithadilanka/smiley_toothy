@@ -1,621 +1,721 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:smiley_toothy/l10n/localization_service.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:flutter/services.dart';
+
+import '../../custom_widgets/language_menu.dart';
+import '../../custom_widgets/tooth_outfit.dart';
+import '../../l10n/localization_service.dart';
+import '../../service/hive_service.dart';
+import '../../service/tooth_rewards.dart';
+import '../home_screen/widgets/animated_tooth.dart';
+import '../register_screen/register_screen.dart';
+import '../tooth_care/enamel.dart';
+
+enum _Lesson {
+  hello('guide_hi', 'guide_welcome', Color(0xff17a8f8)),
+  times('guide_times', 'guide_calendar', Color(0xff8176fa)),
+  timer('guide_timer', 'guide_start', Color(0xff168fff)),
+  wash('guide_wash', 'guide_clean', Color(0xff08c1cb)),
+  rewards('guide_rewards', 'guide_shop', Color(0xff9263ef));
+
+  const _Lesson(this.title, this.body, this.sky);
+  final String title, body;
+  final Color sky;
+}
 
 class OnboardingGuideScreen extends StatefulWidget {
-  const OnboardingGuideScreen({super.key});
+  const OnboardingGuideScreen({super.key, this.firstLaunch = false});
+  final bool firstLaunch;
 
   @override
   State<OnboardingGuideScreen> createState() => _OnboardingGuideScreenState();
 }
 
-class _OnboardingGuideScreenState extends State<OnboardingGuideScreen>
-    with TickerProviderStateMixin {
-  late PageController _pageController;
-  int _currentPage = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController();
-  }
+class _OnboardingGuideScreenState extends State<OnboardingGuideScreen> {
+  final _pages = PageController();
+  int _index = 0;
+  bool _leaving = false;
+  bool _greeted = false;
+  bool get _last => _index == _Lesson.values.length - 1;
+  bool get _reduced => MediaQuery.disableAnimationsOf(context);
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _pages.dispose();
     super.dispose();
+  }
+
+  void _go(int page) {
+    if (_leaving || !_pages.hasClients) return;
+    if (_reduced) {
+      _pages.jumpToPage(page);
+    } else {
+      _pages.animateToPage(
+        page,
+        duration: const Duration(milliseconds: 360),
+        curve: Curves.easeInOutCubic,
+      );
+    }
+  }
+
+  Future<void> _finish() async {
+    if (_leaving) return;
+    if (!widget.firstLaunch) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _leaving = true);
+    try {
+      await HivService.markGuideSeen();
+    } catch (error) {
+      // Registration can still proceed if the optional tour flag fails.
+      debugPrint('Could not save guide completion: $error');
+    }
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration:
+            _reduced ? Duration.zero : const Duration(milliseconds: 300),
+        pageBuilder: (_, _, _) => const RegisterScreen(),
+        transitionsBuilder:
+            (_, animation, _, child) =>
+                FadeTransition(opacity: animation, child: child),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final sw = size.width;
-    final sh = size.height;
-
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            colors: [
-              kMainBackgroundBlueNormal,
-              kMainBackgroundBlueDark,
-              kMainBackgroundBlueDark,
-            ],
-            radius: 1.2,
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              // Header
-              Padding(
-                padding: EdgeInsets.all(sw * 0.05),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Icon(
-                        Icons.arrow_back,
-                        color: kMainLoadingWhitContainerColor,
-                        size: sw * 0.08,
+    final lesson = _Lesson.values[_index];
+    final endLabel = widget.firstLaunch ? 'create_account' : 'done';
+    return PopScope(
+      canPop: _index == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && _index > 0) _go(_index - 1);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          body: AnimatedContainer(
+            duration:
+                _reduced ? Duration.zero : const Duration(milliseconds: 360),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xff1055d7),
+                  lesson.sky,
+                  const Color(0xff153ecc),
+                ],
+                stops: const [0, .39, 1],
+              ),
+            ),
+            child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 530),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: LanguageMenu(
+                                alignment: Alignment.centerLeft,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            if (!_last)
+                              TextButton(
+                                key: const ValueKey('guide-skip'),
+                                onPressed: _leaving ? null : _finish,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                ),
+                                child: Text(
+                                  context.tr(
+                                    widget.firstLaunch ? 'skip' : 'done',
+                                  ),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Text(
-                      localization.t('intro'),
-                      style: TextStyle(
-                        color: kMainLoadingWhitContainerColor,
-                        fontSize: sw * 0.06,
-                        fontWeight: FontWeight.bold,
+                      Expanded(
+                        child: PageView.builder(
+                          controller: _pages,
+                          itemCount: _Lesson.values.length,
+                          onPageChanged: (i) => setState(() => _index = i),
+                          itemBuilder:
+                              (_, i) => _LessonPage(
+                                lesson: _Lesson.values[i],
+                                firstLaunch: widget.firstLaunch,
+                                greeted: _greeted,
+                                onHello: () => setState(() => _greeted = true),
+                              ),
+                        ),
                       ),
-                    ),
-                    SizedBox(width: sw * 0.08),
-                  ],
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+                        child: Row(
+                          children: [
+                            if (_index > 0) ...[
+                              IconButton.filledTonal(
+                                key: const ValueKey('guide-back'),
+                                tooltip: context.tr('back'),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.white.withValues(
+                                    alpha: .18,
+                                  ),
+                                  foregroundColor: Colors.white,
+                                  minimumSize: const Size.square(54),
+                                ),
+                                onPressed: () => _go(_index - 1),
+                                icon: const Icon(Icons.arrow_back_rounded),
+                              ),
+                              const SizedBox(width: 12),
+                            ],
+                            Expanded(
+                              child: FilledButton(
+                                key: const ValueKey('guide-next'),
+                                onPressed:
+                                    _leaving
+                                        ? null
+                                        : _last
+                                        ? _finish
+                                        : () => _go(_index + 1),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xffffdc69),
+                                  foregroundColor: const Color(0xff152c69),
+                                  minimumSize: const Size(0, 56),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  elevation: 3,
+                                  shadowColor: const Color(0x66002584),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        context.tr(_last ? endLabel : 'next'),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Icon(
+                                      _last
+                                          ? Icons.check_circle_rounded
+                                          : Icons.arrow_forward_rounded,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-              // Page Indicator
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: sw * 0.05),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(
-                    4,
-                    (index) => Container(
-                      width: sw * 0.02,
-                      height: sw * 0.02,
-                      margin: EdgeInsets.symmetric(horizontal: sw * 0.01),
+class _LessonPage extends StatelessWidget {
+  const _LessonPage({
+    required this.lesson,
+    required this.firstLaunch,
+    required this.greeted,
+    required this.onHello,
+  });
+  final _Lesson lesson;
+  final bool firstLaunch;
+  final bool greeted;
+  final VoidCallback onHello;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = context.tr(
+      lesson == _Lesson.hello && greeted ? 'guide_hello' : lesson.title,
+    );
+    final bodyKey = switch (lesson) {
+      _Lesson.hello when greeted => 'guide_try',
+      _Lesson.hello when !firstLaunch => 'guide_return',
+      _ => lesson.body,
+    };
+    final body = localization.format(
+      bodyKey,
+      {'start': context.tr('start_brushing'), 'coins': ToothRewards.washCoins},
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = box.maxHeight < 520;
+        final side = math.min(box.maxWidth * .94, 360.0);
+        final message = Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 16 : 23,
+            vertical: compact ? 16 : 24,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+            color: Colors.white,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x28152796),
+                blurRadius: 20,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      context.tr('intro'),
+                      style: const TextStyle(
+                        color: Color(0xff2255ce),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '${lesson.index + 1} / ${_Lesson.values.length}',
+                    style: const TextStyle(
+                      color: Color(0xff466392),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final step in _Lesson.values)
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: 26,
+                      height: 5,
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _currentPage == index
-                            ? kMainLoadingIndicatorYellowdark
-                            : Colors.white.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(4),
+                        color:
+                            step.index <= lesson.index
+                                ? const Color(0xff2464ed)
+                                : const Color(0xffdce8ff),
                       ),
                     ),
+                ],
+              ),
+              SizedBox(height: compact ? 10 : 16),
+              Semantics(
+                liveRegion: true,
+                header: true,
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: const Color(0xff132e67),
+                    fontWeight: FontWeight.w800,
+                    fontSize: compact ? 22 : 26,
+                    height: 1.3,
                   ),
                 ),
               ),
-
-              SizedBox(height: sh * 0.03),
-
-              // Pages
-              Expanded(
-                child: PageView(
-                  controller: _pageController,
-                  onPageChanged: (index) {
-                    setState(() => _currentPage = index);
-                  },
-                  children: [
-                    _buildPage1(sw, sh),
-                    _buildPage2(sw, sh),
-                    _buildPage3(sw, sh),
-                    _buildPage4(sw, sh),
-                  ],
-                ),
-              ),
-
-              // Navigation Buttons
-              Padding(
-                padding: EdgeInsets.all(sw * 0.05),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    if (_currentPage > 0)
-                      GestureDetector(
-                        onTap: () {
-                          _pageController.previousPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                          );
-                        },
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: sw * 0.06,
-                            vertical: sh * 0.015,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.3),
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Text(
-                            localization.t('back'),
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: sw * 0.04,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      SizedBox(width: sw * 0.2),
-                    if (_currentPage < 3)
-                      GestureDetector(
-                        onTap: () {
-                          _pageController.nextPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                          );
-                        },
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: sw * 0.06,
-                            vertical: sh * 0.015,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                kMainLoadingIndicatorYellowdark,
-                                kMainLoadingIndicatorYellowdark
-                                    .withValues(alpha: 0.8),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            localization.t('next'),
-                            style: TextStyle(
-                              color: Colors.black,
-                              fontWeight: FontWeight.bold,
-                              fontSize: sw * 0.04,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: sw * 0.06,
-                            vertical: sh * 0.015,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                kMainLoadingIndicatorYellowdark,
-                                kMainLoadingIndicatorYellowdark
-                                    .withValues(alpha: 0.8),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            localization.t('done'),
-                            style: TextStyle(
-                              color: Colors.black,
-                              fontWeight: FontWeight.bold,
-                              fontSize: sw * 0.04,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+              const SizedBox(height: 8),
+              Text(
+                body,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: const Color(0xff435b82),
+                  fontSize: compact ? 15 : 16,
+                  height: 1.5,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPage1(double sw, double sh) {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: sw * 0.05),
-        child: Column(
-          children: [
-            Text(
-              '🦷',
-              style: TextStyle(fontSize: sw * 0.2),
-            ),
-            SizedBox(height: sh * 0.03),
-            Text(
-              localization.t('welcome'),
-              style: TextStyle(
-                color: kMainLoadingWhitContainerColor,
-                fontSize: sw * 0.06,
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: sh * 0.02),
-            Text(
-              localization.t('companion'),
-              style: TextStyle(
-                color: kMainLoadingWhitContainerColor.withValues(alpha: 0.8),
-                fontSize: sw * 0.04,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: sh * 0.04),
-            Container(
-              padding: EdgeInsets.all(sw * 0.05),
-              decoration: BoxDecoration(
-                color: Colors.blue.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.blue.withValues(alpha: 0.3),
-                  width: 1.5,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    localization.t('features'),
-                    style: TextStyle(
-                      color: kMainLoadingWhitContainerColor,
-                      fontSize: sw * 0.045,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: sh * 0.02),
-                  _buildFeature(sw, localization.t('track_daily'), localization.t('morning_night')),
-                  SizedBox(height: sh * 0.015),
-                  _buildFeature(sw, localization.t('build_streak'), localization.t('consistent')),
-                  SizedBox(height: sh * 0.015),
-                  _buildFeature(sw, localization.t('earn_points'), localization.t('brush_points')),
-                  SizedBox(height: sh * 0.015),
-                  _buildFeature(sw, localization.t('play_games'), localization.t('challenges')),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPage2(double sw, double sh) {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: sw * 0.05),
-        child: Column(
-          children: [
-            Text(
-              '⏰',
-              style: TextStyle(fontSize: sw * 0.2),
-            ),
-            SizedBox(height: sh * 0.03),
-            Text(
-              localization.t('set_schedule'),
-              style: TextStyle(
-                color: kMainLoadingWhitContainerColor,
-                fontSize: sw * 0.06,
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: sh * 0.02),
-            Text(
-              localization.t('preferred_time'),
-              style: TextStyle(
-                color: kMainLoadingWhitContainerColor.withValues(alpha: 0.8),
-                fontSize: sw * 0.04,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: sh * 0.04),
-            Container(
-              padding: EdgeInsets.all(sw * 0.05),
-              decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.green.withValues(alpha: 0.3),
-                  width: 1.5,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    localization.t('how_schedule'),
-                    style: TextStyle(
-                      color: kMainLoadingWhitContainerColor,
-                      fontSize: sw * 0.045,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: sh * 0.02),
-                  _buildStep(sw, '1', localization.t('open_calendar')),
-                  SizedBox(height: sh * 0.015),
-                  _buildStep(sw, '2', localization.t('add_morning')),
-                  SizedBox(height: sh * 0.015),
-                  _buildStep(sw, '3', localization.t('add_night')),
-                  SizedBox(height: sh * 0.015),
-                  _buildStep(sw, '4', localization.t('enable_alerts')),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPage3(double sw, double sh) {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: sw * 0.05),
-        child: Column(
-          children: [
-            Text(
-              '🔔',
-              style: TextStyle(fontSize: sw * 0.2),
-            ),
-            SizedBox(height: sh * 0.03),
-            Text(
-              localization.t('missed_alert'),
-              style: TextStyle(
-                color: kMainLoadingWhitContainerColor,
-                fontSize: sw * 0.06,
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: sh * 0.02),
-            Text(
-              localization.t('no_problem'),
-              style: TextStyle(
-                color: kMainLoadingWhitContainerColor.withValues(alpha: 0.8),
-                fontSize: sw * 0.04,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: sh * 0.04),
-            Container(
-              padding: EdgeInsets.all(sw * 0.05),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.orange.withValues(alpha: 0.3),
-                  width: 1.5,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    localization.t('what_to_do'),
-                    style: TextStyle(
-                      color: kMainLoadingWhitContainerColor,
-                      fontSize: sw * 0.045,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: sh * 0.02),
-                  _buildAction(sw, '1', localization.t('open_anytime')),
-                  SizedBox(height: sh * 0.015),
-                  _buildAction(sw, '2', localization.t('tap_catch_up')),
-                  SizedBox(height: sh * 0.015),
-                  _buildAction(sw, '3', localization.t('mark_brush')),
-                  SizedBox(height: sh * 0.015),
-                  _buildAction(sw, '4', localization.t('stay_consistent')),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPage4(double sw, double sh) {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: sw * 0.05),
-        child: Column(
-          children: [
-            Text(
-              '🎯',
-              style: TextStyle(fontSize: sw * 0.2),
-            ),
-            SizedBox(height: sh * 0.03),
-            Text(
-              localization.t('success_tips'),
-              style: TextStyle(
-                color: kMainLoadingWhitContainerColor,
-                fontSize: sw * 0.06,
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: sh * 0.02),
-            Text(
-              localization.t('journey'),
-              style: TextStyle(
-                color: kMainLoadingWhitContainerColor.withValues(alpha: 0.8),
-                fontSize: sw * 0.04,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: sh * 0.04),
-            Container(
-              padding: EdgeInsets.all(sw * 0.05),
-              decoration: BoxDecoration(
-                color: Colors.purple.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.purple.withValues(alpha: 0.3),
-                  width: 1.5,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    localization.t('pro_tips'),
-                    style: TextStyle(
-                      color: kMainLoadingWhitContainerColor,
-                      fontSize: sw * 0.045,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: sh * 0.02),
-                  _buildTip(sw, '💡', localization.t('two_minutes')),
-                  SizedBox(height: sh * 0.015),
-                  _buildTip(sw, '💡', localization.t('twice_daily')),
-                  SizedBox(height: sh * 0.015),
-                  _buildTip(sw, '💡', localization.t('learn_games')),
-                  SizedBox(height: sh * 0.015),
-                  _buildTip(sw, '💡', localization.t('check_streak')),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFeature(double sw, String title, String subtitle) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        );
+        final scene = _GuideScene(lesson: lesson, onHello: onHello);
+        if (box.maxWidth > box.maxHeight && box.maxWidth >= 450) {
+          return Row(
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: kMainLoadingWhitContainerColor,
-                  fontSize: sw * 0.04,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  color: kMainLoadingWhitContainerColor.withValues(alpha: 0.6),
-                  fontSize: sw * 0.035,
+              Expanded(flex: 2, child: scene),
+              Expanded(
+                flex: 3,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: message,
                 ),
               ),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStep(double sw, String number, String text) {
-    return Row(
-      children: [
-        Container(
-          width: sw * 0.08,
-          height: sw * 0.08,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: kMainLoadingIndicatorYellowdark,
-          ),
-          child: Center(
-            child: Text(
-              number,
-              style: TextStyle(
-                color: Colors.black,
-                fontWeight: FontWeight.bold,
-                fontSize: sw * 0.04,
+          );
+        }
+        // Allow long translations to borrow room from the illustration,
+        // then scroll the page if even the small illustration won't fit.
+        return CustomScrollView(
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 142,
+                      child: Center(
+                        child: SizedBox.square(dimension: side, child: scene),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.topCenter,
+                      children: [
+                        Positioned(
+                          top: -8,
+                          child: Transform.rotate(
+                            angle: math.pi / 4,
+                            child: const SizedBox.square(
+                              dimension: 22,
+                              child: ColoredBox(color: Colors.white),
+                            ),
+                          ),
+                        ),
+                        message,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
               ),
             ),
-          ),
-        ),
-        SizedBox(width: sw * 0.03),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              color: kMainLoadingWhitContainerColor,
-              fontSize: sw * 0.04,
-            ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
+}
 
-  Widget _buildAction(double sw, String number, String text) {
-    return Row(
-      children: [
-        Container(
-          width: sw * 0.08,
-          height: sw * 0.08,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.orange,
-          ),
-          child: Center(
-            child: Text(
-              number,
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: sw * 0.04,
+class _GuideScene extends StatefulWidget {
+  const _GuideScene({required this.lesson, required this.onHello});
+  final _Lesson lesson;
+  final VoidCallback onHello;
+
+  @override
+  State<_GuideScene> createState() => _GuideSceneState();
+}
+
+// These previews must never create a schedule, spend coins or mark a real wash.
+class _GuideSceneState extends State<_GuideScene> {
+  int _taps = 0;
+
+  void _tryIt() {
+    if (widget.lesson == _Lesson.hello) {
+      widget.onHello();
+    } else {
+      setState(() => _taps++);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lesson = widget.lesson;
+    final changed = _taps.isOdd;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final washing = lesson == _Lesson.wash;
+    final happy = lesson == _Lesson.hello || lesson == _Lesson.rewards;
+    Widget hero([EnamelPainter? enamel]) => PetStyle(
+      hat:
+          lesson == _Lesson.rewards
+              ? (changed ? Headwear.cap : Headwear.crown)
+              : Headwear.original,
+      stage: Growth.seed,
+      child: AnimatedTooth(
+        key: ValueKey('guide-tooth-${lesson.index}'),
+        status: happy ? ToothStatus.happy : ToothStatus.normal,
+        enamel: enamel,
+        frame: ToothFrame.game,
+        onTap: _tryIt,
+      ),
+    );
+    return FittedBox(
+      child: SizedBox.square(
+        dimension: 320,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 278,
+              height: 278,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white54, width: 2),
+                gradient: const RadialGradient(
+                  colors: [Color(0xaaffffff), Color(0x20ffffff)],
+                ),
               ),
             ),
-          ),
-        ),
-        SizedBox(width: sw * 0.03),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              color: kMainLoadingWhitContainerColor,
-              fontSize: sw * 0.04,
+            for (final (x, y, r) in const [
+              (28.0, 180.0, 13.0),
+              (52.0, 71.0, 8.0),
+              (250.0, 237.0, 11.0),
+              (279.0, 170.0, 6.0),
+              (96.0, 20.0, 5.0),
+            ])
+              Positioned(
+                left: x,
+                top: y,
+                child: Container(
+                  width: r * 2,
+                  height: r * 2,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white54),
+                    gradient: const RadialGradient(
+                      center: Alignment(-.45, -.5),
+                      colors: [Colors.white70, Colors.white10],
+                    ),
+                  ),
+                ),
+              ),
+            const Positioned(
+              left: 32,
+              top: 102,
+              child: Icon(
+                Icons.auto_awesome_rounded,
+                color: Color(0xffffe282),
+                size: 28,
+              ),
             ),
-          ),
+            const Positioned(
+              right: 29,
+              top: 194,
+              child: Icon(
+                Icons.auto_awesome_rounded,
+                color: Color(0xfffff8d5),
+                size: 24,
+              ),
+            ),
+            Positioned(
+              bottom: 12,
+              child: Container(
+                width: 162,
+                height: 16,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(50),
+                  gradient: const RadialGradient(
+                    radius: 5,
+                    colors: [Color(0x45213a89), Color(0x00213a89)],
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Semantics(
+                button: true,
+                label: context.tr(lesson.title),
+                child:
+                    lesson == _Lesson.rewards
+                        ? Transform.scale(scale: .82, child: hero())
+                        : washing
+                        ? TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: changed ? 1 : 0),
+                          duration:
+                              reduced
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 1450),
+                          builder:
+                              (_, progress, _) => hero(
+                                EnamelPainter(
+                                  0,
+                                  residue: List.filled(
+                                    spots.length,
+                                    (1 - progress * 2).clamp(0.0, 1.0),
+                                  ),
+                                  rinse: (progress * 2 - 1).clamp(0.0, 1.0),
+                                ),
+                              ),
+                        )
+                        : hero(),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Stack(
+                    children: [
+                      if (lesson == _Lesson.times) ...[
+                        Positioned(
+                          left: 8,
+                          top: 25,
+                          child: Image.asset(
+                            changed
+                                ? 'assets/image/moon.png'
+                                : 'assets/image/sun.png',
+                            width: 80,
+                          ),
+                        ),
+                        Positioned(
+                          right: 7,
+                          top: 38,
+                          child: Image.asset(
+                            changed
+                                ? 'assets/image/sun.png'
+                                : 'assets/image/moon.png',
+                            width: 76,
+                          ),
+                        ),
+                        const _Charm(
+                          x: 124,
+                          y: 238,
+                          icon: Icons.calendar_month_rounded,
+                          color: Color(0xff3463ea),
+                        ),
+                      ],
+                      if (lesson == _Lesson.timer) ...[
+                        const _Charm(
+                          x: 18,
+                          y: 205,
+                          icon: Icons.timer_rounded,
+                          color: Color(0xff00b583),
+                        ),
+                        Positioned(
+                          right: 3,
+                          top: 41,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 13,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: Text(
+                              '0${2 + _taps % 4}:00',
+                              textScaler: TextScaler.noScaling,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 22,
+                                color: Color(0xff1452c2),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 26,
+                          right: 21,
+                          child: Image.asset(
+                            'assets/image/brush.png',
+                            width: 96,
+                            height: 96,
+                          ),
+                        ),
+                      ],
+                      if (washing) ...[
+                        const _Charm(
+                          x: 21,
+                          y: 25,
+                          icon: Icons.shower_rounded,
+                          color: Color(0xff1299df),
+                        ),
+                        Positioned(
+                          bottom: 31,
+                          right: 22,
+                          child: Image.asset(
+                            'assets/image/brush.png',
+                            width: 112,
+                            height: 112,
+                          ),
+                        ),
+                      ],
+                      if (lesson == _Lesson.rewards) ...[
+                        const _Charm(
+                          x: 16,
+                          y: 194,
+                          icon: Icons.monetization_on_rounded,
+                          color: Color(0xffffae00),
+                        ),
+                        const _Charm(
+                          x: 232,
+                          y: 219,
+                          icon: Icons.shopping_bag_rounded,
+                          color: Color(0xfff55389),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
+}
 
-  Widget _buildTip(double sw, String emoji, String text) {
-    return Row(
-      children: [
-        Text(
-          emoji,
-          style: TextStyle(fontSize: sw * 0.05),
-        ),
-        SizedBox(width: sw * 0.03),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              color: kMainLoadingWhitContainerColor,
-              fontSize: sw * 0.04,
-            ),
+class _Charm extends StatelessWidget {
+  const _Charm({
+    required this.x,
+    required this.y,
+    required this.icon,
+    required this.color,
+  });
+  final double x, y;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: x,
+    top: y,
+    child: Container(
+      width: 66,
+      height: 66,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x30123894),
+            blurRadius: 14,
+            offset: Offset(0, 7),
           ),
-        ),
-      ],
-    );
-  }
+        ],
+      ),
+      child: Icon(icon, size: 44, color: color),
+    ),
+  );
 }

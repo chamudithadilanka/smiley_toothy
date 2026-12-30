@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../service/hive_service.dart';
 import 'package:smiley_toothy/models/user_model.dart';
-import 'package:smiley_toothy/l10n/translations.dart';
+import 'package:smiley_toothy/custom_widgets/language_menu.dart';
 import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
@@ -98,6 +98,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _saving = true);
     try {
       await HivService.saveAvatarIndex(_avatar);
+      await HivService.queueFirstHomeTour();
       await HivService.saveUser(user);
     } catch (_) {
       if (!mounted) return;
@@ -105,7 +106,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _message('save_failed');
       return;
     }
-    Notifications.scheduleDailyReminders().catchError((Object error) {
+    Notifications.startForProfile().catchError((Object error) {
       debugPrint('Could not set up reminders: $error');
       if (mounted) _message('reminder_failed');
     });
@@ -170,7 +171,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                Expanded(child: _languageMenu(context)),
+                                const Expanded(child: LanguageMenu()),
                               ],
                             ),
                             SizedBox(height: gap),
@@ -302,56 +303,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ],
           ),
       ],
-    );
-  }
-
-  Widget _languageMenu(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: PopupMenuButton<String>(
-        tooltip: context.tr('select_language'),
-        initialValue: localization.currentLanguage,
-        onSelected: (code) async {
-          try {
-            await localization.setLanguage(code);
-          } catch (_) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(context.tr('save_failed'))),
-              );
-            }
-          }
-        },
-        itemBuilder:
-            (_) => [
-              for (final code in AppTranslations.supportedLanguages)
-                PopupMenuItem(
-                  value: code,
-                  child: Text(AppTranslations.getLanguageName(code)),
-                ),
-            ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.language_rounded, size: 20, color: Colors.white),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  AppTranslations.getLanguageName(localization.currentLanguage),
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const Icon(Icons.arrow_drop_down_rounded, color: Colors.white),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

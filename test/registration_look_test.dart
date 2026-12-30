@@ -11,6 +11,7 @@ import 'package:smiley_toothy/models/dental_health_model.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/home_tour.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/custom_bottum_nav_bar.dart';
 import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
@@ -90,6 +91,34 @@ void main() {
         tester.widget<CustomBottomNavBar>(find.byType(CustomBottomNavBar)).look,
         ProfileLook.ocean,
       );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(HomeTour), findsOneWidget);
+      // Taps through the spotlight must not launch the game.
+      await tester.tapAt(
+        tester.getCenter(find.byKey(const ValueKey('home-ring'))),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(localization.t('tour_toothy')), findsOneWidget);
+      tester.view.physicalSize = const Size(568, 320);
+      await tester.pump();
+      await tester.pump();
+      await tap(tester, find.byKey(const ValueKey('tour-next')));
+      expect(find.text(localization.t('tour_menu')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(localization.t('tour_toothy')), findsOneWidget);
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pump();
+      await tester.pump();
+      await tap(tester, find.byKey(const ValueKey('tour-skip')));
+      expect(HivService.homeTourPending, isFalse);
+      expect(find.byType(HomeTour), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(const MaterialApp(home: MainScreenWithNavBar()));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byType(HomeTour), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 
@@ -160,6 +189,22 @@ void main() {
         tester.widget<CustomBottomNavBar>(find.byType(CustomBottomNavBar)).look,
         ProfileLook.blossom,
       );
+      expect(HivService.homeTourPending, isTrue);
+      final next = find.byKey(const ValueKey('tour-next'));
+      await tap(tester, next);
+      expect(find.text(localization.t('tour_menu')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('tour-back')));
+      expect(find.text(localization.t('tour_toothy')), findsOneWidget);
+      for (final tip in HomeTip.values) {
+        expect(find.text(localization.t('tour_${tip.name}')), findsOneWidget);
+        expect(HivService.homeTourPending, isTrue);
+        await tap(tester, next);
+      }
+      expect(find.byType(HomeTour), findsNothing);
+      expect(HivService.homeTourPending, isFalse);
+      await HivService.queueFirstHomeTour();
+      expect(HivService.homeTourPending, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 }

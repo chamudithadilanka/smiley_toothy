@@ -112,6 +112,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the guide switches languages mid-tour and supports swiping', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      app(const OnboardingGuideScreen(firstLaunch: true)),
+    );
+    await tester.pump();
+    expect(find.text('හායි, මම ටූති!'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(-270, 0));
+    await tester.pumpAndSettleForMenu();
+    expect(find.text(localization.t('guide_times')), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.language_rounded));
+    await tester.pumpAndSettleForMenu();
+    await tester.tap(find.text('தமிழ்'));
+    await tester.pumpAndSettleForMenu();
+    expect(find.text('நேரத்தைத் தேர்ந்தெடுங்கள்'), findsOneWidget);
+    tester.view.physicalSize = const Size(568, 320);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('guide-back')));
+    await tester.pumpAndSettleForMenu();
+    expect(find.text(localization.t('guide_hi')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final (screen, key) in <(Widget, String)>[
     (const CalenderScreen(), 'Schedule for today'),
     (const BrushHistoryScreen(), 'brush_history'),

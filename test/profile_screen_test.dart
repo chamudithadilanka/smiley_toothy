@@ -83,6 +83,18 @@ void main() {
     );
   });
 
+  testWidgets('replaying the guide returns to the same profile', (tester) async {
+    await openProfile(tester, compact: true, reduce: true);
+    await tap(tester, find.byKey(const ValueKey('replay-guide')));
+    expect(find.text(localization.t('guide_return')), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      await tap(tester, find.byKey(const ValueKey('guide-next')));
+    }
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(HivService.getUser()?.name, 'Amal');
+    expect(find.byType(RegisterScreen), findsNothing);
+  });
+
   testWidgets('edit validates input, saves once and updates the visible name', (
     tester,
   ) async {
