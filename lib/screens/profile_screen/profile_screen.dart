@@ -14,6 +14,7 @@ import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
+import '../catch_up_screen/onboarding_guide_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
 import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
 
@@ -246,6 +247,18 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
       _Languages(
         onChanged: (lang) => _save(() => localization.setLanguage(lang)),
+      ),
+      _Panel(
+        child: ListTile(
+          key: const ValueKey('replay-guide'),
+          leading: const _Badge(Icons.auto_stories_rounded, _blue),
+          title: _Heading(t('intro')),
+          trailing: const Icon(Icons.chevron_right_rounded, color: _muted),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const OnboardingGuideScreen()),
+          ),
+        ),
       ),
       if (user != null)
         TextButton.icon(

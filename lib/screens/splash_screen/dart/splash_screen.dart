@@ -6,6 +6,7 @@ import '../../../service/hive_service.dart';
 import '../../../color_theme/color_theme.dart';
 import '../../../l10n/localization_service.dart';
 import '../../register_screen/register_screen.dart';
+import '../../catch_up_screen/onboarding_guide_screen.dart';
 import '../../nav_bar_with_main_screen/main_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -35,7 +36,9 @@ class _SplashScreenState extends State<SplashScreen>
       final next =
           HivService.isRegistered()
               ? const MainScreenWithNavBar()
-              : const RegisterScreen();
+              : HivService.hasSeenGuide
+              ? const RegisterScreen()
+              : const OnboardingGuideScreen(firstLaunch: true);
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder<void>(

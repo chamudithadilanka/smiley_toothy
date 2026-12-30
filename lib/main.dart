@@ -13,13 +13,11 @@ void main() async {
   localization.init();
   runApp(const MyApp());
 
-  // Notification permission prompts and plugin errors must not block the UI.
+  // New players see the guide before the system asks about reminders.
   WidgetsBinding.instance.addPostFrameCallback((_) async {
+    if (!HivService.isRegistered()) return;
     try {
-      await Notifications.init();
-      if (HivService.isRegistered()) {
-        await Notifications.scheduleDailyReminders();
-      }
+      await Notifications.startForProfile();
     } catch (error, stack) {
       debugPrint('Could not start reminders: $error\n$stack');
     }

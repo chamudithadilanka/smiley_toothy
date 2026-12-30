@@ -11,6 +11,7 @@ import '../../notifications/reminder_navigation.dart';
 import 'package:flutter/services.dart';
 import 'package:smiley_toothy/screens/calender_screen/calender_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/home_screen.dart';
+import '../home_screen/widgets/home_tour.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/custom_bottum_nav_bar.dart';
 import 'package:smiley_toothy/screens/profile_screen/profile_screen.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
@@ -36,13 +37,19 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
   );
 
   late final _profileChanges = HivService.profileChanges;
+  late final _tour = HivService.homeTourPending ? HomeTourTargets() : null;
+  late bool _showTour = _tour != null;
   late final _pages = List<Widget>.generate(3, _pageFor);
 
   Widget _pageFor(int index) {
     // Refresh data and translations on entry, keeping state within the day.
     final day = ValueKey(DateUtils.dateOnly(DateTime.now()));
     return switch (index) {
-      0 => HomeScreen(key: day, openCalendar: () => _onItemTapped(1)),
+      0 => HomeScreen(
+        key: day,
+        tour: _tour,
+        openCalendar: () => _onItemTapped(1),
+      ),
       1 => CalenderScreen(key: day),
       _ => const ProfileScreen(),
     };
@@ -129,6 +136,17 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  void _finishTour() {
+    if (!_showTour) return;
+    setState(() => _showTour = false);
+    unawaited(
+      HivService.finishHomeTour().catchError((Object error) {
+        debugPrint('Could not save Home tour completion: $error');
+      }),
+    );
+    _scheduleCheck();
+  }
+
   void _onNotification() {
     if (ReminderAction.pending.value == null) return;
     _banner.hide();
@@ -176,6 +194,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
       _openPending();
       return;
     }
+    if (_showTour) return;
     _checking = true;
     try {
       final key = AppUtils.dateKey(now);
@@ -240,7 +259,7 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
       ),
     );
 
-    return Scaffold(
+    final dashboard = Scaffold(
       // extendBody lets the body go behind the nav bar — no gap
       extendBody: true,
       backgroundColor: Colors.white,
@@ -256,12 +275,38 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
         listenable: _profileChanges,
         builder:
             (_, _) => CustomBottomNavBar(
+              tour: _tour,
               theme: ToothRewards.read().theme,
               selectedIndex: _selectedIndex,
               onItemTapped: _onItemTapped,
               look: ProfileLook.from(HivService.getUser()?.gender),
             ),
       ),
+    );
+    if (_tour == null) return dashboard;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(
+          excluding: _showTour,
+          child: IgnorePointer(ignoring: _showTour, child: dashboard),
+        ),
+        if (_showTour)
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration:
+                MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 1050),
+            curve: const Interval(.62, 1, curve: Curves.easeOut),
+            builder:
+                (_, opacity, child) => IgnorePointer(
+                  ignoring: opacity == 0,
+                  child: Opacity(opacity: opacity, child: child),
+                ),
+            child: HomeTour(targets: _tour, onFinish: _finishTour),
+          ),
+      ],
     );
   }
 }

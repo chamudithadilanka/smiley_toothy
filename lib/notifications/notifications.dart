@@ -178,6 +178,16 @@ class Notifications {
   static String get _name => localization.t('brush_channel');
   static String get _description => localization.t('brush_channel_desc');
 
+  static bool _initialized = false;
+
+  static Future<void> startForProfile() async {
+    if (!_initialized) {
+      await init();
+      _initialized = true;
+    }
+    if (HivService.isRegistered()) await scheduleDailyReminders();
+  }
+
   static Future<void> init() async {
     if (defaultTargetPlatform == TargetPlatform.android) {
       _alarms.setMethodCallHandler((call) async {

@@ -62,6 +62,21 @@ class HivService {
     return userBox.containsKey('currentUser');
   }
 
+  // This belongs to the installation, not a particular player.
+  static bool get hasSeenGuide => getBool('seenToothyGuide');
+  static Future<void> markGuideSeen() => _settings.put('seenToothyGuide', true);
+
+  // Only a new registration queues the tour. Existing profiles on upgrade
+  // and subsequent registrations on the same installation stay undisturbed.
+  static bool get homeTourPending => getBool('homeTourPending');
+  static Future<void> queueFirstHomeTour() async {
+    if (!_settings.containsKey('homeTourPending')) {
+      await _settings.put('homeTourPending', true);
+    }
+  }
+
+  static Future<void> finishHomeTour() => _settings.put('homeTourPending', false);
+
   static Future<void> saveAvatarIndex(int index) =>
       _settings.put(_avatarIndexKey, index);
 
