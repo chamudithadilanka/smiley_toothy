@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'dart:math';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:flutter/material.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
+import 'package:smiley_toothy/color_theme/color_theme.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 
 class ToothFlightGame extends StatefulWidget {
   const ToothFlightGame({super.key});

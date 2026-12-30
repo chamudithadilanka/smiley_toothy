@@ -10,6 +10,7 @@ import '../../tooth_care/bedtime_scene.dart';
 import '../../tooth_care/pet_room.dart';
 import '../../tooth_care/tooth_wash_screen.dart';
 import '../../../service/tooth_care.dart';
+import '../../../service/tooth_rewards.dart';
 
 class BreathingTooth extends StatefulWidget {
   final ProfileLook look;
@@ -249,10 +250,14 @@ class _BreathingToothState extends State<BreathingTooth>
         dimension: widget.diameter,
         child: Transform.scale(
           scale: 1.12,
-          child: BedtimeScene(
-            asleep: true,
-            label: localization.t('care_dream'),
-            onToggle: () => _visit(care),
+          child: ListenableBuilder(
+            listenable: ToothRewards.changes,
+            builder: (_, _) => BedtimeScene(
+              asleep: true,
+              sheet: ToothRewards.read().sheet,
+              label: localization.t('care_dream'),
+              onToggle: () => _visit(care),
+            ),
           ),
         ),
       );

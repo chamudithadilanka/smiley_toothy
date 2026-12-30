@@ -48,6 +48,29 @@ void main() {
     await HivService.scheduleBox.clear();
   });
 
+  test('sheets use coins once and keep the hat, theme and XP', () async {
+    await settings.put('totalRewards', 50);
+    await ToothRewards.equip(Headwear.crown, purchase: true);
+    await ToothRewards.equip(SmileTheme.lagoon, purchase: true);
+    expect(ToothRewards.read().sheet, BedSheet.original);
+    expect(await ToothRewards.equip(BedSheet.rocket), isFalse);
+    expect(await ToothRewards.equip(BedSheet.bunny, purchase: true), isFalse);
+    expect(ToothRewards.read().coins, 20);
+    final attempts = await Future.wait([
+      ToothRewards.equip(BedSheet.rocket, purchase: true),
+      ToothRewards.equip(BedSheet.rocket, purchase: true),
+    ]);
+    expect(attempts, [true, false]);
+    expect(await ToothRewards.equip(BedSheet.original), isTrue);
+    expect(await ToothRewards.equip(BedSheet.rocket), isTrue);
+    final state = ToothRewards.read();
+    expect(state.sheet, BedSheet.rocket);
+    expect(state.coins, 0);
+    expect(state.xp, 50);
+    expect(state.hat, Headwear.crown);
+    expect(state.theme, SmileTheme.lagoon);
+  });
+
   UserModel profile(String id) => UserModel(
     name: 'Ara',
     lastName: 'Test',

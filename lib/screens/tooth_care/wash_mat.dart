@@ -163,7 +163,7 @@ class _WashMatState extends State<WashMat> {
               showEvolutionStars: false,
             )
             : _board(session);
-    return Stack(
+    final stage = Stack(
       children: [
         Positioned(
           left: session == null ? 51 : origin.dx,
@@ -171,16 +171,6 @@ class _WashMatState extends State<WashMat> {
           width: session == null ? 298 : side,
           height: session == null ? 298 : side,
           child: board,
-        ),
-        Positioned(
-          left: 3,
-          top: 91,
-          width: 98,
-          height: 213,
-          child: PasteCabinet(
-            selected: session?.paste,
-            onSelect: _canBrush ? _select : null,
-          ),
         ),
         Positioned(
           left: cup.dx,
@@ -225,6 +215,44 @@ class _WashMatState extends State<WashMat> {
           ),
         ),
       ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scale = math.min(box.maxWidth / 400, box.maxHeight / 470);
+        // Short screens have more wall beside the hat than above it.
+        final margin = (box.maxWidth - 400 * scale) / 2;
+        final wallHeight = box.maxHeight - 351 * scale;
+        final beside = wallHeight < box.maxWidth * .39;
+        final left = math.max(5.0, margin - 42 * scale);
+        final width = math.min(
+          112.0,
+          beside ? margin + 78 * scale - left : box.maxWidth * .255,
+        );
+        final height = math.min(
+          width * 2.04,
+          (beside ? box.maxHeight : wallHeight) * .90,
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            FittedBox(
+              fit: BoxFit.contain,
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(width: 400, height: 470, child: stage),
+            ),
+            Positioned(
+              top: math.min(22, wallHeight * .06),
+              left: left,
+              width: width,
+              height: height,
+              child: PasteCabinet(
+                selected: session?.paste,
+                onSelect: _canBrush ? _select : null,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

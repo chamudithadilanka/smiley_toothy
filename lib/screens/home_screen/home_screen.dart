@@ -115,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final double avatarSize = responsive(sw * 0.14, 80);
     final double iconSize = responsive(sw * 0.08, 38);
 
-    final double titleFont = responsive(sw * 0.045, 24);
+    final double titleFont = responsive(sw * 0.038, 24);
     final double subtitleFont = responsive(sw * 0.040, 20);
 
     final double outerCircle = sw * 0.78;
@@ -164,13 +164,17 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: Column(
               children: [
-                Text(
-                  formattedDate,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: kMainLoadingWhitContainerColor,
-                    fontSize: titleFont,
-                    fontWeight: FontWeight.w600,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    formattedDate,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: kMainLoadingWhitContainerColor,
+                      fontSize: titleFont,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 3),

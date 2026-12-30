@@ -36,51 +36,215 @@ void _box(
   );
 }
 
-class PasteCabinet extends StatelessWidget {
+class PasteCabinet extends StatefulWidget {
   const PasteCabinet({
     super.key,
     required this.selected,
     required this.onSelect,
   });
+
   final Paste? selected;
   final ValueChanged<Paste>? onSelect;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: const _Shelf(),
-    child: Stack(
-      children: [
-        for (final p in Paste.values)
-          Positioned(
-            left: 4 + (p.index % 2) * 45.0,
-            top: 14 + (p.index ~/ 2) * 96.0,
-            width: 45,
-            height: 89,
-            child: Semantics(
-              button: true,
-              selected: p == selected,
-              enabled: onSelect != null,
-              label: context.tr('paste_${p.name}'),
-              child: GestureDetector(
-                key: ValueKey('paste-${p.name}'),
-                behavior: HitTestBehavior.opaque,
-                onTap: onSelect == null ? null : () => onSelect!(p),
-                child: AnimatedScale(
-                  duration: Duration(
-                    milliseconds:
-                        MediaQuery.disableAnimationsOf(context) ? 0 : 180,
+  State<PasteCabinet> createState() => _PasteCabinetState();
+}
+
+class _PasteCabinetState extends State<PasteCabinet> {
+  bool _open = false;
+
+  void _close() {
+    if (_open) setState(() => _open = false);
+  }
+
+  void _pick(Paste paste) {
+    _close();
+    if (widget.onSelect == null) {
+      if (widget.selected == null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(context.tr('wash_locked'))));
+      }
+      return;
+    }
+    widget.onSelect!(paste);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return TapRegion(
+      onTapOutside: (_) => _close(),
+      child: RepaintBoundary(
+        child: Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            const CustomPaint(painter: _Shelf()),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(
+                children: [
+                  for (int row = 0; row < 2; row++)
+                    Expanded(
+                      child: Row(
+                        children: [
+                          for (final paste in Paste.values
+                              .skip(row * 2)
+                              .take(2))
+                            Expanded(child: _tube(context, paste, reduced)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            IgnorePointer(
+              ignoring: _open,
+              child: Semantics(
+                button: true,
+                label: context.tr('paste_cabinet'),
+                child: GestureDetector(
+                  key: const ValueKey('paste-cabinet-door'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _open = true),
+                  child: TweenAnimationBuilder<double>(
+                    duration: Duration(milliseconds: reduced ? 0 : 380),
+                    curve: Curves.easeInOutCubic,
+                    tween: Tween(end: _open ? 1 : 0),
+                    builder:
+                        (_, value, _) => Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final left in [true, false])
+                              Expanded(
+                                child: Transform(
+                                  alignment:
+                                      left
+                                          ? Alignment.centerLeft
+                                          : Alignment.centerRight,
+                                  transform:
+                                      Matrix4.identity()
+                                        ..setEntry(3, 2, .0017)
+                                        ..rotateY(
+                                          (left ? -1 : 1) * value * 1.53,
+                                        ),
+                                  child: CustomPaint(painter: _GlassDoor(left)),
+                                ),
+                              ),
+                          ],
+                        ),
                   ),
-                  curve: Curves.easeOutBack,
-                  scale: p == selected ? 1 : .89,
-                  alignment: Alignment.bottomCenter,
-                  child: CustomPaint(painter: _Tube(p, p == selected)),
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tube(BuildContext context, Paste paste, bool reduced) {
+    final selected = widget.selected == paste;
+    final tube = Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 5),
+      child: FittedBox(
+        child: SizedBox(
+          width: 45,
+          height: 89,
+          child: AnimatedScale(
+            duration: Duration(milliseconds: reduced ? 0 : 180),
+            curve: Curves.easeOutBack,
+            scale: selected ? 1 : .9,
+            alignment: Alignment.bottomCenter,
+            child: CustomPaint(painter: _Tube(paste, selected)),
           ),
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+    if (!_open) return tube;
+    return Semantics(
+      label: context.tr('paste_${paste.name}'),
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        key: ValueKey('paste-${paste.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _pick(paste),
+        child: SizedBox.expand(child: tube),
+      ),
+    );
+  }
+}
+
+class _GlassDoor extends CustomPainter {
+  const _GlassDoor(this.left);
+  final bool left;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final rect = (Offset.zero & size).deflate(1.5);
+    final frame = RRect.fromRectAndCorners(
+      rect,
+      topLeft: Radius.circular(left ? 9 : 2),
+      bottomLeft: Radius.circular(left ? 9 : 2),
+      topRight: Radius.circular(left ? 2 : 9),
+      bottomRight: Radius.circular(left ? 2 : 9),
+    );
+    c.drawRRect(
+      frame,
+      _shade(rect, const [
+        Color(0x6692e5ff),
+        Color(0x22ffffff),
+        Color(0x4486d3ff),
+      ]),
+    );
+    c.save();
+    c.clipRRect(frame);
+    final p = Paint()..style = PaintingStyle.stroke;
+    for (final top in [.32, .78]) {
+      final y = size.height * top;
+      for (final shift in [0.0, 7.0]) {
+        c.drawLine(
+          Offset(0, y + shift),
+          Offset(size.width, y + shift - size.width * .8),
+          p
+            ..strokeWidth = (shift == 0 ? 6 : 2)
+            ..color = Colors.white38,
+        );
+      }
+    }
+    c.restore();
+    c.drawRRect(
+      frame,
+      p
+        ..color = const Color(0xff397fa1)
+        ..strokeWidth = 3,
+    );
+    c.drawRRect(
+      frame.deflate(1),
+      p
+        ..color = const Color(0xffe3fbff)
+        ..strokeWidth = 2,
+    );
+    final handle = Rect.fromCenter(
+      center: Offset(left ? rect.right - 5 : rect.left + 5, size.height / 2),
+      width: 5.5,
+      height: 20,
+    );
+    _box(c, handle.shift(const Offset(0, 1.5)), 3, const [
+      Color(0xff8b5646),
+      Color(0xffa97650),
+    ]);
+    _box(c, handle, 3, const [
+      Color(0xffffed96),
+      Colors.white,
+      Color(0xffffac41),
+    ]);
+  }
+
+  @override
+  bool shouldRepaint(_GlassDoor old) => old.left != left;
 }
 
 class _Shelf extends CustomPainter {
@@ -88,6 +252,8 @@ class _Shelf extends CustomPainter {
 
   @override
   void paint(Canvas c, Size size) {
+    c.save();
+    c.scale(size.width / 98, size.height / 213);
     _box(c, const Rect.fromLTWH(0, 5, 98, 207), 15, const [
       Color(0xfffaffff),
       Color(0xff8ecee3),
@@ -105,6 +271,7 @@ class _Shelf extends CustomPainter {
         Color(0xffd78556),
       ], vertical: true);
     }
+    c.restore();
   }
 
   @override

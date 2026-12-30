@@ -473,32 +473,61 @@ class _FacePainter extends CustomPainter {
         ..addPath(_upperMask, Offset.zero)
         ..addRect(const Rect.fromLTRB(783, 333, 957, 477));
 
+  static final _cheek = Path()
+    ..moveTo(751, 309)
+    ..lineTo(840, 309)
+    ..cubicTo(856, 368, 854, 435, 838, 503)
+    ..lineTo(751, 503)
+    ..close();
+  // Feather both joins into intact enamel, outside the moving heart.
+  static final _cheekFade = ui.Vertices(
+    ui.VertexMode.triangleStrip,
+    [
+      for (final y in [309.0, 331.0, 479.0, 503.0]) ...[
+        Offset(751, y),
+        Offset(856, y),
+      ],
+    ],
+    colors: const [
+      Colors.transparent,
+      Colors.transparent,
+      Colors.white,
+      Colors.white,
+      Colors.white,
+      Colors.white,
+      Colors.transparent,
+      Colors.transparent,
+    ],
+  );
+  static final _cheekPaint = Paint()
+    ..shader = ui.Gradient.radial(
+      const Offset(426, 399),
+      425,
+      const [
+        Color(0x00e1f5ff),
+        Color(0xffcbeafa),
+        Color(0xff9ed3f3),
+        Color(0xff6bb9ed),
+        Color(0xff62b5eb),
+        Color(0xff8dccf6),
+        Color(0xffd9faff),
+      ],
+      const [.78, .85, .898, .94, .968, .988, 1],
+    );
+
   void _paintHappy(Canvas canvas) {
     final paint = Paint()..filterQuality = FilterQuality.medium;
     canvas.save();
-    canvas.clipPath(_faceMask, doAntiAlias: false);
+    canvas.clipPath(_faceMask);
     canvas.drawImage(image, Offset.zero, paint);
     canvas.restore();
 
-    canvas.drawPath(
-      Path()
-        ..moveTo(782, 332)
-        ..lineTo(845, 332)
-        ..quadraticBezierTo(859, 401, 843, 478)
-        ..lineTo(782, 478)
-        ..close(),
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [
-            Color(0xffc5e7fb),
-            Color(0xffa6d7f6),
-            Color(0xff6ab8ed),
-            Color(0xff65b1ec),
-            Color(0xffc9efff),
-          ],
-          stops: [0, .31, .62, .77, 1],
-        ).createShader(const Rect.fromLTRB(782, 332, 851, 478)),
-    );
+    // Follow the curved enamel rim rather than shading a flat rectangle.
+    // Blend into the original cheek before reaching the heart cutout.
+    canvas.save();
+    canvas.clipPath(_cheek);
+    canvas.drawVertices(_cheekFade, BlendMode.srcIn, _cheekPaint);
+    canvas.restore();
 
     final phase = idle.value * 8 * math.pi;
     final tap = math.sin(bounce.value * math.pi);

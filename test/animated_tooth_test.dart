@@ -167,6 +167,15 @@ void main() {
     await frame(0);
     final top = await sample(tester, upper, status.size);
     final bottom = await sample(tester, lower, status.size);
+    // The exposed cheek must stay solid and smoothly shaded across the
+    // former horizontal cut below the animated heart.
+    const cheek = Rect.fromLTRB(798, 475, 827, 485);
+    final pixels = await sample(tester, cheek, status.size);
+    final stride = cheek.width.toInt() * 4;
+    for (var i = stride; i < pixels.length; i += 4) {
+      expect(pixels[i + 3], 255);
+      expect((pixels[i] - pixels[i - stride]).abs(), lessThan(7));
+    }
     expect(top.any((value) => value != 0), isTrue);
     expect(bottom.any((value) => value != 0), isTrue);
     await frame(0.5);

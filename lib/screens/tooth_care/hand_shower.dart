@@ -7,6 +7,7 @@ import 'room_art.dart';
 
 /// Laid over the play area. Only the nozzle intercepts touches.
 class HandShower extends StatefulWidget {
+  static const sprayDuration = Duration(milliseconds: 2100);
   const HandShower({
     super.key,
     required this.onFlow,
@@ -77,7 +78,7 @@ class _HandShowerState extends State<HandShower> with TickerProviderStateMixin {
     widget.onFlow(true);
   }
 
-  void _stop() {
+  void _stop({bool finished = false}) {
     _tapTimer?.cancel();
     _dragging = false;
     _held = false;
@@ -89,13 +90,15 @@ class _HandShowerState extends State<HandShower> with TickerProviderStateMixin {
       _return.forward();
     }
     setState(() => _running = false);
-    widget.onFlow(false);
+    if (finished && widget.onRinsed != null) {
+      widget.onRinsed!();
+    } else {
+      widget.onFlow(false);
+    }
   }
 
   void _finish() {
-    if (!_running) return;
-    _stop();
-    widget.onRinsed?.call();
+    _stop(finished: true);
   }
 
   void _tap() {
@@ -104,7 +107,7 @@ class _HandShowerState extends State<HandShower> with TickerProviderStateMixin {
       return;
     }
     _start();
-    _tapTimer = Timer(const Duration(milliseconds: 2100), _finish);
+    _tapTimer = Timer(HandShower.sprayDuration, _finish);
   }
 
   @override
@@ -163,7 +166,9 @@ class _HandShowerState extends State<HandShower> with TickerProviderStateMixin {
                             () =>
                                 _offset = Offset(
                                   p.dx.clamp(-reach, reach),
-                                  p.dy.clamp(-10 * scale, size.height * .51),
+                                  // Keep the spray over the face, with the
+                                  // solid nozzle above the character's eyes.
+                                  p.dy.clamp(-10 * scale, size.height * .22),
                                 ),
                           );
                         },
