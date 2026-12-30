@@ -115,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final double avatarSize = responsive(sw * 0.14, 80);
     final double iconSize = responsive(sw * 0.08, 38);
 
-    final double titleFont = responsive(sw * 0.045, 24);
+    final double titleFont = responsive(sw * 0.038, 24);
     final double subtitleFont = responsive(sw * 0.040, 20);
 
     final double outerCircle = sw * 0.78;
