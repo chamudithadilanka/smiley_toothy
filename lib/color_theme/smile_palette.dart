@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'profile_look.dart';
+import 'package:flutter/material.dart';
 import '../service/tooth_rewards.dart';
 
 extension SmilePalette on SmileTheme {
@@ -33,6 +33,12 @@ extension SmilePalette on SmileTheme {
       this == SmileTheme.original ? look.calendarGradient() : dashboard(look);
   Color accent(ProfileLook look) =>
       this == SmileTheme.original ? look.primary : colors(look).first;
+  Color bubbleTint(ProfileLook look) => switch (this) {
+    SmileTheme.original => look.border,
+    SmileTheme.lagoon => const Color(0xff92ffed),
+    SmileTheme.sunset => const Color(0xffffd2a1),
+    SmileTheme.galaxy => const Color(0xffdcc4ff),
+  };
   Color base(ProfileLook look) =>
       this == SmileTheme.original ? look.calendarBase : colors(look).last;
 }
