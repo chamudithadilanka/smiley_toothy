@@ -31,7 +31,7 @@ void main() {
   test('children and teens receive child treatment, including at age 13', () {
     for (final age in [1, 6, 12, 13, 16, 17]) {
       final audience = AdAudience.fromAge(age)!;
-      expect(audience, AdAudience.minor);
+      expect(audience, age < 13 ? AdAudience.child : AdAudience.teen);
       expect(
         audience.configuration.ageRestrictedTreatment,
         AgeRestrictedTreatment.child,
@@ -64,8 +64,54 @@ void main() {
   const app = 'ca-app-pub-1111111111111111~1111111111';
   const unit = 'ca-app-pub-1111111111111111/2222222222';
   const demo = 'ca-app-pub-3940256099942544/6300978111';
-  test('test ads cover children, teens and adults, never unknown ages', () {
-    for (final age in [1, 8, 12, 13, 17, 18, 120]) {
+  test('under 13 uses banners only in the shop and all three cabinets', () {
+    for (final age in [1, 8, 12]) {
+      final audience = AdAudience.fromAge(age)!;
+      for (final release in [false, true]) {
+        final units = fullScreenUnitsFor(
+          audience,
+          release: release,
+          appId: app,
+          bannerId: unit,
+          interstitialId: 'ca-app-pub-1111111111111111/3333333333',
+          rewardedId: 'ca-app-pub-1111111111111111/4444444444',
+          familyInterstitialId: 'ca-app-pub-1111111111111111/5555555555',
+          familyRewardedId: 'ca-app-pub-1111111111111111/6666666666',
+        );
+        expect(units, (interstitial: null, rewarded: null));
+        for (final placement in [
+          AdPlacement.shop,
+          AdPlacement.fridge,
+          AdPlacement.toothpaste,
+          AdPlacement.sheets,
+        ]) {
+          final hasFullScreen =
+              units.interstitial != null ||
+              (placement == AdPlacement.shop && units.rewarded != null);
+          expect(
+            placement.showsBanner(
+              const Size(360, 800),
+              audience,
+              hasFullScreen: hasFullScreen,
+            ),
+            isTrue,
+            reason: '$age / $placement',
+          );
+          expect(
+            placement.showsBanner(
+              const Size(300, 800),
+              audience,
+              hasFullScreen: hasFullScreen,
+            ),
+            isFalse,
+          );
+        }
+      }
+    }
+  });
+
+  test('full-screen test units cover teens and adults, never unknown ages', () {
+    for (final age in [13, 17, 18, 120]) {
       final audience = AdAudience.fromAge(age)!;
       final units = fullScreenUnitsFor(audience, release: false);
       expect(units.interstitial, 'ca-app-pub-3940256099942544/1033173712');
@@ -99,7 +145,7 @@ void main() {
             familyInterstitialId: ad,
             familyRewardedId: video,
           );
-      for (final age in [8, 12, 13, 17]) {
+      for (final age in [13, 17]) {
         expect(resolve(age), (interstitial: null, rewarded: null));
         expect(resolve(age, video: familyReward), (
           interstitial: null,

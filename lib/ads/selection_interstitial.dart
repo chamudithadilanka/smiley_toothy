@@ -31,12 +31,14 @@ FullScreenUnits fullScreenUnitsFor(
     'ADMOB_ANDROID_FAMILY_REWARDED_ID',
   ),
 }) {
+  // Children use banners only, including in the shop and all three pickers.
   if (audience == null ||
+      audience == AdAudience.child ||
       androidBannerId(release: release, appId: appId, bannerId: bannerId) ==
           null) {
     return (interstitial: null, rewarded: null);
   }
-  final family = audience == AdAudience.minor;
+  final family = audience == AdAudience.teen;
   final full = family ? familyInterstitialId : interstitialId;
   final reward = family ? familyRewardedId : rewardedId;
   return (

@@ -15,28 +15,30 @@ part 'accessory_reward.dart';
 /// Use stricter child treatment for all minors, including teens. Do not pass
 /// exact ages, profile fields, brushing data or reward information to ads.
 enum AdAudience {
-  minor,
+  child,
+  teen,
   adult;
 
   static AdAudience? fromAge(int? age) {
     if (age == null || age < 1 || age > 120) return null;
-    return age < 18 ? minor : adult;
+    if (age < 13) return child;
+    return age < 18 ? teen : adult;
   }
 
   RequestConfiguration get configuration => RequestConfiguration(
     ageRestrictedTreatment:
-        this == minor
+        this != adult
             ? AgeRestrictedTreatment.child
             : AgeRestrictedTreatment.unspecified,
     maxAdContentRating: MaxAdContentRating.g,
   );
 
   ConsentRequestParameters get consentParameters =>
-      ConsentRequestParameters(tagForUnderAgeOfConsent: this == minor);
+      ConsentRequestParameters(tagForUnderAgeOfConsent: this != adult);
 
-  // Reserve a single ad placement per page for younger profiles.
+  // Under 13, use the banner slot even when family full-screen IDs are set.
   bool allowsBanner({required bool hasFullScreen}) =>
-      this == adult || !hasFullScreen;
+      this != teen || !hasFullScreen;
 }
 
 const familyAdRequest = AdRequest(nonPersonalizedAds: true);
@@ -80,6 +82,12 @@ enum AdPlacement {
   bool fits(Size size) =>
       size.width >= AdSize.banner.width &&
       size.height >= (isPicker ? 680 : 480);
+
+  bool showsBanner(
+    Size size,
+    AdAudience audience, {
+    required bool hasFullScreen,
+  }) => fits(size) && audience.allowsBanner(hasFullScreen: hasFullScreen);
 }
 
 /// A full-screen selection route keeps the ad separate from the game canvas.
@@ -133,9 +141,11 @@ class FamilyBanner extends StatelessWidget {
               MediaQuery.viewInsetsOf(context).bottom,
         );
         final hasFullScreen = selection?.canPrepare == true;
-        final showBanner =
-            placement.fits(available) &&
-            audience.allowsBanner(hasFullScreen: hasFullScreen);
+        final showBanner = placement.showsBanner(
+          available,
+          audience,
+          hasFullScreen: hasFullScreen,
+        );
         if (!showBanner && !hasFullScreen) {
           return const SizedBox.shrink();
         }
