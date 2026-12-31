@@ -119,7 +119,8 @@ class DentalHealthService {
     final added = ScheduleModel(
       title: title,
       time: morning ? '07:00 AM' : '09:00 PM',
-      durationMinutes: 2,
+      durationMinutes: key.compareTo(AppUtils.dateKey(DateTime.now())) < 0
+          ? 2 : HivService.defaultBrushMinutes ?? 2,
       isEnabled: true,
       dateKey: key,
     );

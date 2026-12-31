@@ -28,6 +28,15 @@ const tileTitle = TextStyle(
   fontWeight: FontWeight.w700,
 );
 
+ButtonStyle friendButtonStyle(Color accent) => FilledButton.styleFrom(
+  backgroundColor: accent,
+  foregroundColor: Colors.white,
+  minimumSize: const Size(48, 48),
+  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+  textStyle: heading.copyWith(fontSize: 15),
+);
+
 String shortDate(DateTime date) => '${date.day}/${date.month}/${date.year}';
 Duration motion(BuildContext context, [int ms = 480]) =>
     Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : ms);
@@ -137,7 +146,10 @@ class _HealthPageState extends State<HealthPage> with WidgetsBindingObserver {
             ? widget.look.header
             : theme.colors(widget.look);
     return Scaffold(
-      backgroundColor: widget.look.paper,
+      backgroundColor:
+          theme == SmileTheme.original
+              ? widget.look.paper
+              : Color.lerp(Colors.white, theme.accent(widget.look), .045),
       appBar: AppBar(
         backgroundColor: header.first,
         foregroundColor: Colors.white,

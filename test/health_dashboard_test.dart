@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/screens/ai_agent/tooth_chat_screen.dart';
+import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/color_theme/smile_palette.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/dental_health_model.dart';
@@ -79,18 +82,21 @@ void main() {
     },
   );
 
-  test('flossDays reads only in-range records without adding brushes', () async {
-    final end = DateTime(2026, 1, 7);
-    expect(DentalHealthService.report(now: end).flossDays, 0);
-    for (final key in ['2025-12-31', '2026-01-01', '2026-01-07']) {
-      await records.put(key, DentalHealthRecord(dateKey: key, flossed: true));
-    }
-    await session('2026-01-07');
-    final week = DentalHealthService.report(now: end);
-    expect(week.flossDays, 2);
-    expect(week.sessions, 1);
-    expect(week.consistency, 14);
-  });
+  test(
+    'flossDays reads only in-range records without adding brushes',
+    () async {
+      final end = DateTime(2026, 1, 7);
+      expect(DentalHealthService.report(now: end).flossDays, 0);
+      for (final key in ['2025-12-31', '2026-01-01', '2026-01-07']) {
+        await records.put(key, DentalHealthRecord(dateKey: key, flossed: true));
+      }
+      await session('2026-01-07');
+      final week = DentalHealthService.report(now: end);
+      expect(week.flossDays, 2);
+      expect(week.sessions, 1);
+      expect(week.consistency, 14);
+    },
+  );
 
   final future = DateTime.now().add(const Duration(days: 4));
   test(
@@ -262,6 +268,47 @@ void main() {
       await tap(tester, find.text('Save'));
       expect(HivService.scheduleBox.length, 3);
       expect(DentalHealthService.report().sessions, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Say hello and the friend time picker follow the equipped theme',
+    (tester) async {
+      await settings.put('toothStore', {
+        'theme': 'lagoon',
+        'owned': ['theme.lagoon'],
+      });
+      const look = ProfileLook.blossom;
+      final accent = SmileTheme.lagoon.accent(look);
+      await open(tester, const MyProgressScreen(look: look));
+      final hello = find.byKey(const ValueKey('friend-hello'));
+      expect(
+        tester.widget<FilledButton>(hello).style!.backgroundColor!.resolve({}),
+        accent,
+      );
+      await tap(tester, hello);
+      expect(find.byType(FunToothFriendScreen), findsOneWidget);
+      final save = find.byKey(const ValueKey('friend-save'));
+      expect(
+        tester.widget<FilledButton>(save).style!.backgroundColor!.resolve({}),
+        accent,
+      );
+      await tester.enterText(find.byType(TextField), '3:30 PM');
+      await tap(tester, find.byKey(const ValueKey('friend-pick-time')));
+      expect(
+        tester
+            .widget<TimePickerDialog>(find.byType(TimePickerDialog))
+            .initialTime,
+        const TimeOfDay(hour: 15, minute: 30),
+      );
+      await tap(tester, find.text('OK'));
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        '15:30',
+      );
+      await tap(tester, save);
+      expect(HivService.scheduleBox.values.last.time, '3:30 PM');
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

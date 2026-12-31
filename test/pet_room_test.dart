@@ -6,8 +6,11 @@ import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
+import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/animated_tooth.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/breething_tooth.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/tooth_shop_icon.dart';
+import 'package:smiley_toothy/screens/shop/tooth_shop_screen.dart';
 import 'package:smiley_toothy/screens/tooth_care/pet_room.dart';
 import 'package:smiley_toothy/screens/tooth_care/bedtime_scene.dart';
 import 'package:smiley_toothy/screens/tooth_care/care_sound.dart';
@@ -21,6 +24,8 @@ void main() {
   late ScheduleModel night;
   setUpAll(() async {
     Hive.registerAdapter(ScheduleModelAdapter());
+    Hive.registerAdapter(UserModelAdapter());
+    await Hive.openBox<UserModel>('userBox', bytes: Uint8List(0));
     await Hive.openBox<ScheduleModel>('scheduleBox', bytes: Uint8List(0));
     settings = await Hive.openBox('settingsBox', bytes: Uint8List(0));
   });
@@ -67,6 +72,25 @@ void main() {
     await t.pump(const Duration(milliseconds: 520));
     expect(find.byType(PetRoom), findsOneWidget);
   }
+
+  testWidgets('the wardrobe bag keeps a full touch target and opens the shop', (
+    t,
+  ) async {
+    await show(t, compact: true);
+    await press(t, 'room-style');
+    final button = item('wardrobe-shop');
+    await t.ensureVisible(button);
+    await t.pump();
+    expect(t.getSize(button), const Size.square(48));
+    expect(
+      find.descendant(of: button, matching: find.byType(ShopBagIcon)),
+      findsOneWidget,
+    );
+    expect(t.widget<IconButton>(button).tooltip, localization.t('pet_shop'));
+    await press(t, 'wardrobe-shop');
+    expect(find.byType(ToothShopScreen), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'room art fills the screen behind the controls up to the fixed tabs',

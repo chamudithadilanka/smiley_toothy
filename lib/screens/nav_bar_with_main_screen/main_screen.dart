@@ -49,8 +49,9 @@ class _MainScreenWithNavBarState extends State<MainScreenWithNavBar>
         key: day,
         tour: _tour,
         openCalendar: () => _onItemTapped(1),
+        selectTab: _onItemTapped,
       ),
-      1 => CalenderScreen(key: day),
+      1 => CalenderScreen(key: day, selectTab: _onItemTapped),
       _ => const ProfileScreen(),
     };
   }

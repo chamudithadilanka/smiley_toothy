@@ -12,6 +12,7 @@ import '../../models/schedule_model.dart';
 import '../../service/tooth_care.dart';
 import '../../service/tooth_rewards.dart';
 import '../home_screen/widgets/animated_tooth.dart';
+import '../home_screen/widgets/tooth_shop_icon.dart';
 import '../calender_screen/calender_screen.dart';
 import '../shop/tooth_shop_screen.dart';
 import 'bedtime_scene.dart';
@@ -1448,10 +1449,40 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
                 ),
               ),
             ),
-          IconButton.filledTonal(
+          IconButton(
+            key: const ValueKey('wardrobe-shop'),
             tooltip: context.tr('pet_shop'),
             onPressed: _shop,
-            icon: const Icon(Icons.shopping_bag_rounded),
+            padding: EdgeInsets.zero,
+            iconSize: 42,
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+            icon: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.5),
+                gradient: RadialGradient(
+                  center: const Alignment(-.32, -.52),
+                  radius: .87,
+                  colors: [
+                    Color.lerp(accent, Colors.white, .78)!,
+                    Color.lerp(accent, Colors.white, .24)!,
+                    accent,
+                    Color.lerp(accent, Colors.black, .22)!,
+                  ],
+                  stops: const [0, .54, .82, 1],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: .45),
+                    offset: const Offset(0, 2),
+                    blurRadius: 3,
+                  ),
+                ],
+              ),
+              child: const Center(child: ShopBagIcon(size: 30)),
+            ),
           ),
         ],
       ),

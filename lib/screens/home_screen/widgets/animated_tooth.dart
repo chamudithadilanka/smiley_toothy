@@ -194,8 +194,12 @@ class _AnimatedToothState extends State<AnimatedTooth>
           reducedMotion
               ? face
               : AnimatedBuilder(
+                // Happy hearts and expressions repaint on their own clocks.
+                // Only an actual bite should move the happy tooth and its hat.
                 animation:
-                    widget.bite == null
+                    happy
+                        ? widget.bite ?? const AlwaysStoppedAnimation<double>(0)
+                        : widget.bite == null
                         ? _motion
                         : Listenable.merge([_motion, widget.bite]),
                 child: AnimatedSwitcher(
@@ -205,41 +209,24 @@ class _AnimatedToothState extends State<AnimatedTooth>
                   child: face,
                 ),
                 builder: (context, child) {
-                  final phase = 2 * math.pi * _idle.value;
+                  final phase = happy ? 0.0 : 2 * math.pi * _idle.value;
                   final breath = math.sin(2 * phase);
-                  final tap = _bounce.value;
+                  final tap = happy ? 0.0 : _bounce.value;
                   final chew = _chew(widget.bite?.value ?? 0);
                   final bounce = math.sin(2 * math.pi * tap) * (1 - tap);
-                  final pulse = happy ? _heartbeat(_idle.value) : 0.0;
-                  final wiggle =
-                      happy
-                          ? math.sin(10 * math.pi * tap) *
-                              math.sin(math.pi * tap)
-                          : 0.0;
                   return FractionalTranslation(
                     translation: Offset(
-                      0.012 * wiggle,
+                      0,
                       -0.026 * breath - 0.09 * bounce + .024 * chew,
                     ),
                     child: Transform.rotate(
                       angle:
-                          0.035 * math.sin(phase) +
-                          0.08 * bounce +
-                          0.032 * wiggle +
-                          .036 * chew,
+                          0.035 * math.sin(phase) + 0.08 * bounce + .036 * chew,
                       child: Transform.scale(
                         scaleX:
-                            1 +
-                            0.009 * breath -
-                            0.045 * bounce +
-                            pulse +
-                            .042 * chew,
+                            1 + 0.009 * breath - 0.045 * bounce + .042 * chew,
                         scaleY:
-                            1 +
-                            0.022 * breath +
-                            0.075 * bounce +
-                            pulse -
-                            .055 * chew,
+                            1 + 0.022 * breath + 0.075 * bounce - .055 * chew,
                         child: child,
                       ),
                     ),
@@ -476,12 +463,13 @@ class _FacePainter extends CustomPainter {
         ..addPath(_upperMask, Offset.zero)
         ..addRect(const Rect.fromLTRB(783, 333, 957, 477));
 
-  static final _cheek = Path()
-    ..moveTo(751, 309)
-    ..lineTo(840, 309)
-    ..cubicTo(856, 368, 854, 435, 838, 503)
-    ..lineTo(751, 503)
-    ..close();
+  static final _cheek =
+      Path()
+        ..moveTo(751, 309)
+        ..lineTo(840, 309)
+        ..cubicTo(856, 368, 854, 435, 838, 503)
+        ..lineTo(751, 503)
+        ..close();
   // Feather both joins into intact enamel, outside the moving heart.
   static final _cheekFade = ui.Vertices(
     ui.VertexMode.triangleStrip,
@@ -502,21 +490,22 @@ class _FacePainter extends CustomPainter {
       Colors.transparent,
     ],
   );
-  static final _cheekPaint = Paint()
-    ..shader = ui.Gradient.radial(
-      const Offset(426, 399),
-      425,
-      const [
-        Color(0x00e1f5ff),
-        Color(0xffcbeafa),
-        Color(0xff9ed3f3),
-        Color(0xff6bb9ed),
-        Color(0xff62b5eb),
-        Color(0xff8dccf6),
-        Color(0xffd9faff),
-      ],
-      const [.78, .85, .898, .94, .968, .988, 1],
-    );
+  static final _cheekPaint =
+      Paint()
+        ..shader = ui.Gradient.radial(
+          const Offset(426, 399),
+          425,
+          const [
+            Color(0x00e1f5ff),
+            Color(0xffcbeafa),
+            Color(0xff9ed3f3),
+            Color(0xff6bb9ed),
+            Color(0xff62b5eb),
+            Color(0xff8dccf6),
+            Color(0xffd9faff),
+          ],
+          const [.78, .85, .898, .94, .968, .988, 1],
+        );
 
   void _paintHappy(Canvas canvas) {
     final paint = Paint()..filterQuality = FilterQuality.medium;

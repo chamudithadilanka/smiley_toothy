@@ -10,37 +10,45 @@ class ToothShopIcon extends StatelessWidget {
     child: SizedBox(
       width: 100,
       height: 80,
-      child: CustomPaint(
-        foregroundPainter: const _ShoppingBag(),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 5,
-              top: 2,
-              width: 88,
-              child: Transform.rotate(
-                angle: -.09,
-                child: PorcelainTooth.asset(
-                  'assets/image/normal.png',
-                  height: 88 * 624 / 720,
-                ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 5,
+            top: 2,
+            width: 88,
+            child: Transform.rotate(
+              angle: -.09,
+              child: PorcelainTooth.asset(
+                'assets/image/normal.png',
+                height: 88 * 624 / 720,
               ),
             ),
-            const Positioned(
-              left: 66.5,
-              top: 7,
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                color: Color(0xffffea8b),
-                size: 16,
-              ),
+          ),
+          const Positioned(
+            left: 66.5,
+            top: 7,
+            child: Icon(
+              Icons.auto_awesome_rounded,
+              color: Color(0xffffea8b),
+              size: 16,
             ),
-          ],
-        ),
+          ),
+          const Positioned(left: 53, top: 29, child: ShopBagIcon(size: 44)),
+        ],
       ),
     ),
   );
+}
+
+/// The same gold bag appears beside Toothy and on the wardrobe shortcut.
+class ShopBagIcon extends StatelessWidget {
+  const ShopBagIcon({super.key, required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: const _ShoppingBag());
 }
 
 class _ShoppingBag extends CustomPainter {
@@ -49,7 +57,8 @@ class _ShoppingBag extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.translate(75, 30);
+    canvas.scale(size.shortestSide / 44);
+    canvas.translate(22, 1);
     final bag =
         Path()
           ..moveTo(-14, 13)
@@ -62,14 +71,19 @@ class _ShoppingBag extends CustomPainter {
           ..lineTo(-17, 16)
           ..quadraticBezierTo(-17, 13, -14, 13)
           ..close();
-    canvas.drawShadow(bag, const Color(0x880b1451), 2, false);
+    canvas.drawPath(
+      bag.shift(const Offset(0, 1.6)),
+      Paint()
+        ..color = const Color(0x660f123e)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+    );
     canvas.drawPath(
       bag,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xfffff4a2), Color(0xffffc339), Color(0xffff8518)],
+          colors: [Color(0xfffff8bb), Color(0xffffc339), Color(0xffff8617)],
         ).createShader(const Rect.fromLTWH(-19, 13, 38, 29)),
     );
     canvas.drawPath(
@@ -89,6 +103,17 @@ class _ShoppingBag extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round;
+    // Raised lip and a soft reflection along the lit edge.
+    canvas.drawPath(
+      Path()
+        ..moveTo(-15.5, 27)
+        ..lineTo(-14.5, 17)
+        ..quadraticBezierTo(-14.5, 15, -12, 15)
+        ..lineTo(10, 15),
+      line
+        ..strokeWidth = 2
+        ..color = Colors.white60,
+    );
     canvas.drawPath(
       handle,
       line
@@ -101,12 +126,18 @@ class _ShoppingBag extends CustomPainter {
         ..strokeWidth = 2
         ..color = const Color(0xffffec95),
     );
+    final heart =
+        Path()
+          ..moveTo(-2, 37)
+          ..cubicTo(-20, 26, -8, 17, -2, 23)
+          ..cubicTo(4, 17, 16, 26, -2, 37)
+          ..close();
     canvas.drawPath(
-      Path()
-        ..moveTo(-2, 36)
-        ..cubicTo(-19, 26, -7, 18, -2, 24)
-        ..cubicTo(4, 18, 15, 26, -2, 36)
-        ..close(),
+      heart.shift(const Offset(0, 1.5)),
+      Paint()..color = const Color(0xffc35a24),
+    );
+    canvas.drawPath(
+      heart,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
