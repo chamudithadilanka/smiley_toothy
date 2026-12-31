@@ -1,10 +1,15 @@
-import 'dart:typed_data';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'package:smiley_toothy/core/utils/app_utils.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
+import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/screens/calender_screen/widgets/add_custom_schedule_sheet.dart';
@@ -25,6 +30,81 @@ void main() {
     await HivService.userBox.clear();
     await Hive.box('settingsBox').clear();
     await Hive.box<ScheduleModel>('scheduleBox').clear();
+  });
+
+  testWidgets('a completed night unlocks editing just the next morning', (
+    t,
+  ) async {
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    await Hive.box('settingsBox').put('native_brush_alarms', true);
+    final plans = <Map<String, dynamic>>[];
+    const channel = MethodChannel('smiley/brush_alarms');
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'replace') {
+        plans.add(jsonDecode(call.arguments as String));
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 568);
+    addTearDown(t.view.reset);
+    final now = DateTime.now();
+    String key(int offset) =>
+        AppUtils.dateKey(DateTime(now.year, now.month, now.day + offset));
+    final today = HivService.getSchedulesForDate(key(0));
+    final tomorrow = HivService.getSchedulesForDate(key(1));
+    final morning = tomorrow.first;
+    morning.time = '08:15 AM';
+    morning.durationMinutes = 4;
+    await morning.save();
+    await t.pumpWidget(const MaterialApp(home: CalenderScreen()));
+    await t.pump(const Duration(seconds: 1));
+    final plan = find.text(localization.t('plan_morning'));
+    expect(plan, findsNothing);
+    today.last.isCompleted = true;
+    await today.last.save();
+    await t.pump();
+    expect(plan, findsOneWidget);
+
+    Future<void> choose(TimeOfDay? time) async {
+      await t.tap(plan);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      final picker = find.byType(TimePickerDialog);
+      expect(
+        t.widget<TimePickerDialog>(picker).initialTime,
+        const TimeOfDay(hour: 8, minute: 15),
+      );
+      Navigator.pop(t.element(picker), time);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    await choose(null);
+    await choose(const TimeOfDay(hour: 12, minute: 0));
+    expect(find.text(localization.t('morning_range')), findsOneWidget);
+    expect(morning.time, '08:15 AM');
+    expect(plans, isEmpty);
+    await choose(const TimeOfDay(hour: 5, minute: 35));
+    expect(plans.single['days'][key(1)]['Morning']['minute'], 335);
+    expect(plans.single['defaults']['Morning']['minute'], 495);
+    expect(find.text('05:35 AM'), findsOneWidget);
+    expect(morning.time, '05:35 AM');
+    expect(morning.durationMinutes, 4);
+    expect(morning.isCompleted, isFalse);
+    expect(HivService.peekSchedulesForDate(key(1)), tomorrow);
+    expect(tomorrow.last.time, '09:00 PM');
+    expect(HivService.peekSchedulesForDate(key(2)).first.time, '08:15 AM');
+    expect(today.first.time, '07:00 AM');
+    expect(today.last.isCompleted, isTrue);
+    final at = DateTime(now.year, now.month, now.day + 1, 5, 35);
+    expect(BrushReminder.from(morning)!.alertsAfter(now).map((a) => a.at), [
+      at.subtract(const Duration(hours: 1)),
+      at.subtract(const Duration(minutes: 30)),
+      at,
+    ]);
   });
 
   test('female calendar and navigation end in the dashboard rose', () {

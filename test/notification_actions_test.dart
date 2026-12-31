@@ -64,6 +64,8 @@ void main() {
       expect(night['time'], localization.time('09:00 PM'));
       for (final lead in BrushReminder.leads) {
         final caption = plan['captions']['$lead'];
+        expect(caption['bubble'], localization.t('bubble_$lead'));
+        expect(caption['bubble'], isNot(contains('bubble_')));
         expect(caption['compact'], isNot(contains('brush_short_')));
         expect(caption['full'], isNot(contains('🦷')));
         expect(
