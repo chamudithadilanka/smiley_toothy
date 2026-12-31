@@ -13,7 +13,8 @@ import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.da
 import 'package:smiley_toothy/screens/calender_screen/widgets/add_custom_schedule_sheet.dart';
 
 class CalenderScreen extends StatefulWidget {
-  const CalenderScreen({super.key});
+  const CalenderScreen({super.key, this.selectTab});
+  final ValueChanged<int>? selectTab;
 
   @override
   State<CalenderScreen> createState() => _CalenderScreenState();
@@ -28,7 +29,6 @@ class _CalenderScreenState extends State<CalenderScreen> {
   // Keep the horizontal position and any running card timers intact.
   final _headerKey = GlobalKey();
   final _cardsKey = GlobalKey();
-  bool _isSidebarOpen = false;
 
   late final DateTime _appStartDate;
   late final List<DateTime> _allDays;
@@ -101,10 +101,6 @@ class _CalenderScreenState extends State<CalenderScreen> {
     final target = todayIndex * (width + 8) - (mq.size.width - width) / 2;
     final maxScroll = _scrollController.position.maxScrollExtent;
     _scrollController.jumpTo(target.clamp(0.0, maxScroll));
-  }
-
-  void _toggleSidebar() {
-    setState(() => _isSidebarOpen = !_isSidebarOpen);
   }
 
   @override
@@ -219,9 +215,14 @@ class _CalenderScreenState extends State<CalenderScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           // Menu Button
-                          GestureDetector(
-                            onTap: _toggleSidebar,
-                            child: Icon(
+                          IconButton(
+                            tooltip: context.tr('menu'),
+                            onPressed: () => HomeScreenSidebar.open(
+                              context,
+                              currentTab: 1,
+                              selectTab: widget.selectTab,
+                            ),
+                            icon: Icon(
                               Icons.menu_rounded,
                               color: accent,
                               size: sw * 0.060,
@@ -500,15 +501,6 @@ class _CalenderScreenState extends State<CalenderScreen> {
               return Column(children: [header, Expanded(child: schedule)]);
             },
           ),
-          // ================= SIDEBAR OVERLAY =================
-          if (_isSidebarOpen)
-            GestureDetector(
-              onTap: _toggleSidebar,
-              child: Container(color: Colors.black.withValues(alpha: 0.5)),
-            ),
-          // ================= SIDEBAR =================
-          if (_isSidebarOpen)
-            HomeScreenSidebar(onClose: _toggleSidebar, look: look),
         ],
       ),
     );

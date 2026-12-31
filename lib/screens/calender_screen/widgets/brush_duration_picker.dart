@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../custom_widgets/routine_page.dart';
 import '../../../l10n/localization_service.dart';
 import '../../../models/schedule_model.dart';
 
@@ -21,51 +22,29 @@ class BrushDurationPicker extends StatelessWidget {
   final Widget child;
 
   Future<void> _pick(BuildContext context) async {
-    final minutes = await showModalBottomSheet<int>(
+    final palette = RoutinePalette();
+    final minutes = await showRoutineSheet<int>(
       context: context,
-      showDragHandle: true,
-      useSafeArea: true,
+      palette: palette,
+      title: context.tr('duration_minutes'),
+      leading: const CircleAvatar(
+        radius: 23,
+        backgroundColor: Colors.white24,
+        child: Icon(Icons.timer_outlined, size: 27, color: Colors.white),
+      ),
       builder:
-          (context) => SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    context.tr('duration_minutes'),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
+          (sheet) => Padding(
+            padding: const EdgeInsets.fromLTRB(12, 20, 12, 22),
+            child: Row(
+              children: [
+                for (final value in [2, 3, 4, 5])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: _choice(sheet, palette, value),
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      for (final value in [2, 3, 4, 5])
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: ChoiceChip(
-                              key: ValueKey('brush-minutes-$value'),
-                              selected: schedule.durationMinutes == value,
-                              showCheckmark: false,
-                              label: Center(
-                                child: Text(
-                                  '$value',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              onSelected: (_) => Navigator.pop(context, value),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
     );
@@ -89,6 +68,65 @@ class BrushDurationPicker extends StatelessWidget {
       return;
     }
     if (context.mounted) onChanged();
+  }
+
+  Widget _choice(BuildContext context, RoutinePalette palette, int value) {
+    final selected = value == schedule.durationMinutes;
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      button: true,
+      child: Material(
+        color: palette.paper,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: selected ? palette.gradient : null,
+          ),
+          child: InkWell(
+            key: ValueKey('brush-minutes-$value'),
+            onTap: () {
+              if (ModalRoute.isCurrentOf(context) == true) {
+                Navigator.pop(context, value);
+              }
+            },
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 19,
+                    horizontal: 6,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$value',
+                      style: TextStyle(
+                        color: selected ? Colors.white : palette.accent,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+                if (selected)
+                  const Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Icon(
+                      Icons.check_circle_rounded,
+                      color: Colors.white,
+                      size: 15,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override

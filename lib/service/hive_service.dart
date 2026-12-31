@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:hive_flutter/hive_flutter.dart';
+import '../core/utils/app_utils.dart';
 import '../models/schedule_model.dart';
 import '../models/user_model.dart';
 import '../models/dental_health_model.dart';
@@ -120,7 +121,10 @@ class HivService {
 
       // Carry each routine's last duration forward without changing any
       // existing date or borrowing a duration from a future appointment.
+      final preferred = dateKey.compareTo(AppUtils.dateKey(DateTime.now())) < 0
+          ? null : defaultBrushMinutes;
       int lastDuration(List<ScheduleModel> sorted) =>
+          preferred ??
           sorted.reversed
               .where((s) => s.dateKey.compareTo(dateKey) < 0)
               .firstOrNull
@@ -186,6 +190,38 @@ class HivService {
   //──────────────────────────────────────────────
 
   static Box get _settings => Hive.box(_settingsBox);
+
+  // A preference only applies as a date is created. Never rewrite a timer
+  // that was already customized, started or completed.
+  static int? get defaultBrushMinutes {
+    if (!Hive.isBoxOpen(_settingsBox)) return null;
+    final value = _settings.get(activityKey('defaultBrushMinutes'));
+    return value is int && value >= 2 && value <= 5 ? value : null;
+  }
+
+  static Future<void> setDefaultBrushMinutes(int? value) {
+    final key = activityKey('defaultBrushMinutes');
+    if (value == null) return _settings.delete(key);
+    RangeError.checkValueInInterval(value, 2, 5, 'minutes');
+    return _settings.put(key, value);
+  }
+
+  static DateTime nextUnscheduledDay(DateTime now) {
+    // Reminder scheduling can already have created several future days.
+    final dates = schedules.map((s) => s.dateKey).toSet();
+    var date = DateTime(now.year, now.month, now.day);
+    while (dates.contains(AppUtils.dateKey(date))) {
+      date = DateTime(date.year, date.month, date.day + 1);
+    }
+    return date;
+  }
+
+  static bool get guideMuted => getBool(activityKey('guideMuted'));
+  static Future<void> setGuideMuted(bool value) =>
+      _settings.put(activityKey('guideMuted'), value);
+
+  static Future<void> setCareMuted(bool value) =>
+      _settings.put(activityKey('careMuted'), value);
 
   //──────────────────────────────────────────────
   // GENERIC SETTINGS HELPERS
