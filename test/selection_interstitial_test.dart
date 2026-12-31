@@ -26,6 +26,14 @@ class _Ad extends Fake implements InterstitialAd {
 
 class _Failure extends Fake implements AdError {}
 
+class _LoadFailure extends Fake implements LoadAdError {
+  _LoadFailure(this.code);
+  @override
+  final int code;
+  @override
+  String get message => 'test error';
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
@@ -72,6 +80,78 @@ void main() {
       }
     },
   );
+
+  testWidgets('No Fill buffers a Google demo only for the next eligible tap', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    final context = tester.element(find.byType(Scaffold));
+    final primary = <InterstitialAdLoadCallback>[];
+    final demo = <InterstitialAdLoadCallback>[];
+    final session = SelectionSession(
+      frequency: SelectionFrequency(),
+      allowed: () => true,
+      load: (cb) async => primary.add(cb),
+      loadDemo: (cb) async => demo.add(cb),
+    );
+    try {
+      await session.preload();
+      primary.single.onAdFailedToLoad(_LoadFailure(3));
+      final firstTap = session.onTap(context);
+      final ad = _Ad();
+      demo.single.onAdLoaded(ad);
+      firstTap();
+      expect(ad.shows, 0);
+      session.onTap(context)();
+      expect(ad.shows, 1);
+      ad.close();
+      expect(ad.disposals, 1);
+      expect(primary, hasLength(2));
+      primary.last.onAdFailedToLoad(_LoadFailure(3));
+      demo.last.onAdFailedToLoad(_LoadFailure(3));
+      expect(demo, hasLength(2));
+      await tester.pump(const Duration(seconds: 30));
+      expect(primary, hasLength(3));
+      primary.last.onAdFailedToLoad(_LoadFailure(3));
+      expect(demo, hasLength(2));
+      await tester.pump(const Duration(seconds: 59));
+      expect(primary, hasLength(3));
+      await tester.pump(const Duration(seconds: 1));
+      expect(primary, hasLength(4));
+    } finally {
+      session.dispose();
+    }
+  });
+
+  testWidgets('no demo after disposal or when there is no demo loader', (
+    tester,
+  ) async {
+    final primary = <InterstitialAdLoadCallback>[];
+    final session = SelectionSession(
+      frequency: SelectionFrequency(),
+      allowed: () => true,
+      load: (cb) async => primary.add(cb),
+    );
+    await session.preload();
+    primary.single.onAdFailedToLoad(_LoadFailure(3));
+    await tester.pump(const Duration(seconds: 29));
+    expect(primary, hasLength(1));
+    session.dispose();
+    final demo = <InterstitialAdLoadCallback>[];
+    final another = SelectionSession(
+      frequency: SelectionFrequency(),
+      allowed: () => true,
+      load: (cb) async => primary.add(cb),
+      loadDemo: (cb) async => demo.add(cb),
+    );
+    await another.preload();
+    primary.last.onAdFailedToLoad(_LoadFailure(2));
+    expect(demo, isEmpty);
+    await tester.pump(const Duration(seconds: 30));
+    another.dispose();
+    primary.last.onAdFailedToLoad(_LoadFailure(3));
+    expect(demo, isEmpty);
+  });
 
   testWidgets('show failure replaces the ad without consuming a display', (
     tester,

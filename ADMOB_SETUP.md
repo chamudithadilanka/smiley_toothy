@@ -17,11 +17,17 @@ Run `flutter run` on an Android emulator. Register with a test profile, then ope
 
 ## If test ads stop loading on the Windows emulator
 
+Normal Android debug runs (`flutter run` or `flutter build apk --debug`) select the [Google Mobile Ads Next-Gen SDK](https://developers.google.com/admob/flutter/android-next) in the ads plugin's Gradle project. This was verified on Pixel_9a where the legacy SDK returned repeated no-fill responses for interstitial samples. Use a full rebuild after changing SDKs. Hot reload cannot change the native Android dependency. Profile and release builds retain their default SDK. Verify the signed build separately before launch.
+
 If Logcat reports unresolved hosts, check whether the emulator can resolve `www.google.com` and `googleads.g.doubleclick.net`. A loaded banner or a previously cached full-screen ad can remain visible during a DNS outage.
 
 Run `.\tool\start-emulator.ps1 -CheckOnly` in PowerShell to test the current Windows DNS server without starting a device. When Pixel_9a is stopped, run `.\tool\start-emulator.ps1` to start it with that DNS server. This uses Android's [emulator DNS launch option](https://developer.android.com/studio/run/emulator-troubleshooting) for that run only. The script does not stop a running device, wipe user data or change Windows DNS. Run `flutter run` in another terminal after boot.
 
 In a debug build, filter Logcat for `[AdMob]` to distinguish load failures, timeout, readiness, display and skipped selections. A network retry never launches a full-screen ad on its own.
+
+If you see `No fill (3)`, Google received the request but returned no ad. Banners and interstitials have separate responses. The Android debug build tries the [Google Ad Manager interstitial sample](https://developers.google.com/ad-manager/mobile-ads-sdk/flutter/interstitial) once if the [AdMob sample](https://developers.google.com/admob/flutter/interstitial) returns no fill. If both fail, the open menu retries the primary unit after 30 seconds, then 60 seconds, then every 120 seconds. A successful load resets this backoff. Release builds never use the demo fallback.
+
+To verify display, wait for `interstitial ready` in the log, then equip a different unlocked accessory with an adult test profile. Look for `interstitial displayed`, dismiss the test ad and check that a replacement loads. If both sample units consistently return no fill, collect the SDK version, device model, test unit ID and time of the requests for the [Google Mobile Ads SDK forum](https://groups.google.com/g/google-admob-ads-sdk).
 
 ## Before enabling live ads
 

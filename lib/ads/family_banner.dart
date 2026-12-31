@@ -317,9 +317,15 @@ class _PlacementBannerState extends State<_PlacementBanner> {
       final permitted = await consent.canRequestAds();
       if (!permitted || !_active) return;
       final ads = MobileAds.instance;
+      // Next-Gen needs initialization before it can read request settings.
+      const nextGen = kDebugMode || bool.fromEnvironment('USE_NEXT_GEN_SDK');
+      if (nextGen) {
+        await (_sdk ??= ads.initialize());
+        if (!_active) return;
+      }
       await ads.updateRequestConfiguration(widget.audience.configuration);
       if (!_active) return;
-      await (_sdk ??= ads.initialize());
+      if (!nextGen) await (_sdk ??= ads.initialize());
       if (!_active) return;
       prepared = true;
       if (!bannerOnly && widget.audience == AdAudience.adult) {
