@@ -21,7 +21,8 @@ import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_
 import 'widgets/home_tour.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.openCalendar, this.tour});
+  const HomeScreen({super.key, this.openCalendar, this.tour, this.selectTab});
+  final ValueChanged<int>? selectTab;
   final VoidCallback? openCalendar;
   final HomeTourTargets? tour;
 
@@ -31,12 +32,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final _profileChanges = HivService.profileChanges;
-  bool _isSidebarOpen = false;
   late final _notificationChanges = HivService.notificationChanges;
-
-  void _toggleSidebar() {
-    setState(() => _isSidebarOpen = !_isSidebarOpen);
-  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -86,13 +82,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          if (_isSidebarOpen)
-            GestureDetector(
-              onTap: _toggleSidebar,
-              child: Container(color: Colors.black.withValues(alpha: 0.5)),
-            ),
-          if (_isSidebarOpen)
-            HomeScreenSidebar(onClose: _toggleSidebar, look: look),
         ],
       ),
     );
@@ -134,10 +123,16 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
+          IconButton(
             key: widget.tour?[HomeTip.menu],
-            onTap: _toggleSidebar,
-            child: Container(
+            tooltip: context.tr('menu'),
+            padding: EdgeInsets.zero,
+            onPressed: () => HomeScreenSidebar.open(
+              context,
+              currentTab: 0,
+              selectTab: widget.selectTab,
+            ),
+            icon: Container(
               width: avatarSize,
               height: avatarSize,
               decoration: BoxDecoration(

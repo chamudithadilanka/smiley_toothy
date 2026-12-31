@@ -95,6 +95,42 @@ void main() {
     expect(tester.getCenter(image).dy, closeTo(center.dy, 0.01));
   });
 
+  testWidgets('happy enamel and hat stay still through heartbeats and taps', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(),
+        child: Center(
+          child: SizedBox.square(
+            dimension: 228,
+            child: PetStyle(
+              hat: Headwear.cap,
+              stage: Growth.seed,
+              child: AnimatedTooth(
+                frame: ToothFrame.dashboard,
+                status: ToothStatus.happy,
+                onTap: () => taps++,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final outfit = find.byType(ToothOutfit);
+    final bounds = tester.getRect(outfit);
+    for (final delay in [200, 110, 270, 500]) {
+      await tester.pump(Duration(milliseconds: delay));
+      expect(tester.getRect(outfit), bounds);
+    }
+    await tester.tap(find.byType(AnimatedTooth));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.getRect(outfit), bounds);
+    expect(taps, 1);
+  });
+
   testWidgets('all four faces crossfade and paint during a blink', (
     tester,
   ) async {

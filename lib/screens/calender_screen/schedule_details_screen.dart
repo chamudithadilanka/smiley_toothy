@@ -12,6 +12,7 @@ import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/service/dental_health_service.dart';
 import '../../service/tooth_care.dart';
+import '../../service/hive_service.dart';
 import '../tooth_care/care_builder.dart';
 import '../tooth_care/tooth_wash_screen.dart';
 

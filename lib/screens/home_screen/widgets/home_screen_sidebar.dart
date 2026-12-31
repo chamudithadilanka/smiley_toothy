@@ -1,257 +1,269 @@
-import 'package:smiley_toothy/color_theme/profile_look.dart';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:smiley_toothy/l10n/localization_service.dart';
-import 'package:smiley_toothy/color_theme/color_theme.dart';
-import 'package:smiley_toothy/screens/ai_agent/tooth_chat_screen.dart';
-import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
-import 'package:smiley_toothy/screens/brush_history_screen/brush_history_screen.dart';
-import 'package:smiley_toothy/screens/calender_screen/calender_screen.dart';
-import 'package:smiley_toothy/screens/help_support/help_support_screen.dart';
-import 'package:smiley_toothy/screens/profile_screen/profile_screen.dart';
-import 'package:smiley_toothy/custom_widgets/premium_page_route.dart';
 
-class HomeScreenSidebar extends StatefulWidget {
-  final VoidCallback onClose;
+import '../../../custom_widgets/premium_page_route.dart';
+import '../../../custom_widgets/routine_page.dart';
+import '../../../l10n/localization_service.dart';
+import '../../../service/hive_service.dart';
+import '../../ai_agent/tooth_chat_screen.dart';
+import '../../brush_history_screen/brush_history_screen.dart';
+import '../../calender_screen/calender_screen.dart';
+import '../../health_dashboard/health_dashboard_screen.dart';
+import '../../help_support/help_support_screen.dart';
+import '../../profile_screen/profile_screen.dart';
+import '../../settings_screen/settings_screen.dart';
+import '../home_screen.dart';
 
-  final ProfileLook look;
-  const HomeScreenSidebar({super.key, required this.onClose,this.look=ProfileLook.classic});
+enum _Destination {
+  home('home', Icons.home_rounded, 0),
+  calendar('calendar', Icons.calendar_month_rounded, 1),
+  history('brush_history', Icons.history_rounded),
+  progress('my_progress', Icons.insights_rounded),
+  friend('fun_friend', Icons.emoji_emotions_rounded),
+  profile('profile', Icons.person_rounded, 2),
+  settings('settings', Icons.settings_rounded),
+  help('help_support', Icons.help_outline_rounded);
 
-  @override
-  State<HomeScreenSidebar> createState() => _HomeScreenSidebarState();
-}
-
-class _HomeScreenSidebarState extends State<HomeScreenSidebar>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 300),
-      vsync: this,
-    );
-    _animationController.forward();
-  }
-
-  @override
-  void dispose() {
-    _animationController.dispose();
-    super.dispose();
-  }
-
-  void _navigateTo(Widget page) {
-    Navigator.of(context, rootNavigator: true).push(
-      PremiumPageRoute(page: page),
-    );
-    widget.onClose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final sw = size.width;
-    final sh = size.height;
-
-    return SlideTransition(
-      position: Tween<Offset>(
-        begin: const Offset(-1.0, 0.0),
-        end: Offset.zero,
-      ).animate(
-        CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-      ),
-      child: Container(
-        width: sw * 0.75,
-        height: sh,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              widget.look.background.first.withValues(alpha: 0.95),
-              widget.look.background.last.withValues(alpha: 0.95),
-            ],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3),
-              blurRadius: 20,
-              spreadRadius: 5,
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              // ── Header ──
-              Padding(
-                padding: EdgeInsets.all(sw * 0.05),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      localization.t('menu'),
-                      style: TextStyle(
-                        color: kMainLoadingWhitContainerColor,
-                        fontSize: sw * 0.06,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: widget.onClose,
-                      child: Icon(
-                        Icons.close,
-                        color: kMainLoadingWhitContainerColor,
-                        size: sw * 0.07,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              Divider(
-                color: kMainLoadingWhitContainerColor.withValues(alpha: 0.2),
-                thickness: 1,
-                indent: sw * 0.05,
-                endIndent: sw * 0.05,
-              ),
-
-              // ── Menu Items ──
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.symmetric(vertical: sh * 0.02),
-                  children: [
-                    _SidebarMenuItem(
-                      icon: Icons.home_rounded,
-                      label: localization.t('home'),
-                      onTap: widget.onClose,
-                      sw: sw,
-                    ),
-                    _SidebarMenuItem(
-                      icon: Icons.calendar_today_rounded,
-                      label: localization.t('calendar'),
-                      onTap: () => _navigateTo(const CalenderScreen()),
-                      sw: sw,
-                    ),
-                    _SidebarMenuItem(
-                      icon: Icons.history_rounded,
-                      label: localization.t('brush_history'),
-                      onTap: () => _navigateTo(const BrushHistoryScreen()),
-                      sw: sw,
-                    ),
-                    _SidebarMenuItem(
-                      icon: Icons.person_rounded,
-                      label: localization.t('profile'),
-                      onTap: () => _navigateTo(const ProfileScreen()),
-                      sw: sw,
-                    ),
-                    _SidebarMenuItem(
-                      icon: Icons.insights_rounded,
-                      label: localization.t('my_progress'),
-                      onTap: () => _navigateTo(MyProgressScreen(look: widget.look)),
-                      sw: sw,
-                    ),
-                    _SidebarMenuItem(
-                      icon: Icons.emoji_emotions_rounded,
-                      label: localization.t('fun_friend'),
-                      onTap: () => _navigateTo(FunToothFriendScreen(look: widget.look)),
-                      sw: sw,
-                    ),
-                    _SidebarMenuItem(
-                      icon: Icons.settings_rounded,
-                      label: localization.t('settings'),
-                      onTap: widget.onClose,
-                      sw: sw,
-                    ),
-                    _SidebarMenuItem(
-                      icon: Icons.help_rounded,
-                      label: localization.t('help_support'),
-                      onTap: () => _navigateTo(const HelpSupportScreen()),
-                      sw: sw,
-                    ),
-                  ],
-                ),
-              ),
-
-              // ── Footer ──
-              Padding(
-                padding: EdgeInsets.all(sw * 0.05),
-                child: Column(
-                  children: [
-                    Divider(
-                      color: kMainLoadingWhitContainerColor.withValues(alpha: 0.2),
-                      thickness: 1,
-                    ),
-                    SizedBox(height: sh * 0.02),
-                    Text(
-                      'v1.0.0',
-                      style: TextStyle(
-                        color: kMainLoadingWhitContainerColor.withValues(alpha: 0.6),
-                        fontSize: sw * 0.03,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SidebarMenuItem extends StatelessWidget {
-  final IconData icon;
+  const _Destination(this.label, this.icon, [this.tab]);
   final String label;
-  final VoidCallback onTap;
-  final double sw;
+  final IconData icon;
+  final int? tab;
+}
 
-  const _SidebarMenuItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    required this.sw,
-  });
+class HomeScreenSidebar extends StatelessWidget {
+  const HomeScreenSidebar({super.key, required this.currentTab});
+  final int currentTab;
+
+  static Future<void> open(
+    BuildContext context, {
+    required int currentTab,
+    ValueChanged<int>? selectTab,
+  }) async {
+    if (ModalRoute.isCurrentOf(context) == false) return;
+    final destination = await showGeneralDialog<_Destination>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: const Color(0x850b1836),
+      transitionDuration:
+          MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 270),
+      pageBuilder: (_, _, _) => HomeScreenSidebar(currentTab: currentTab),
+      transitionBuilder:
+          (_, animation, _, child) => SlideTransition(
+            position: Tween(
+              begin: const Offset(-1, 0),
+              end: Offset.zero,
+            ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(animation),
+            child: child,
+          ),
+    );
+    if (!context.mounted ||
+        destination == null ||
+        currentTab == destination.tab) {
+      return;
+    }
+    if (destination.tab != null && selectTab != null) {
+      selectTab(destination.tab!);
+      return;
+    }
+    final look = RoutinePalette().look;
+    final page = switch (destination) {
+      _Destination.home => const HomeScreen(),
+      _Destination.calendar => const CalenderScreen(),
+      _Destination.profile => const ProfileScreen(),
+      _Destination.history => const BrushHistoryScreen(),
+      _Destination.progress => MyProgressScreen(look: look),
+      _Destination.friend => FunToothFriendScreen(look: look),
+      _Destination.settings => const SettingsScreen(),
+      _Destination.help => const HelpSupportScreen(),
+    };
+    final navigator = Navigator.of(context, rootNavigator: true);
+    if (destination == _Destination.home && navigator.canPop()) {
+      navigator.popUntil((route) => route.isFirst);
+    } else {
+      await navigator.push(PremiumPageRoute<void>(page: page));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: EdgeInsets.symmetric(
-          horizontal: sw * 0.04,
-          vertical: sw * 0.02,
-        ),
-        padding: EdgeInsets.symmetric(
-          horizontal: sw * 0.04,
-          vertical: sw * 0.035,
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.1),
-            width: 1,
+    final palette = RoutinePalette();
+    final rewards = palette.rewards;
+    final name = HivService.getUser()?.name.trim() ?? '';
+    void choose([_Destination? item]) {
+      if (ModalRoute.isCurrentOf(context) == true) Navigator.pop(context, item);
+    }
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SizedBox(
+        width: math.min(360, MediaQuery.sizeOf(context).width * .85),
+        height: double.infinity,
+        child: Material(
+          color: Colors.white,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: const BorderRadius.horizontal(
+            right: Radius.circular(30),
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              color: kMainLoadingIndicatorYellowdark,
-              size: sw * 0.06,
-            ),
-            SizedBox(width: sw * 0.04),
-            Expanded(child: Text(
-              label,
-              style: TextStyle(
-                color: kMainLoadingWhitContainerColor,
-                fontSize: sw * 0.04,
-                fontWeight: FontWeight.w500,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(gradient: palette.gradient),
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 12, 22),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                context.tr('menu'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  fontSize: 22,
+                                ),
+                              ),
+                            ),
+                            CloseButton(
+                              color: Colors.white,
+                              onPressed: () => choose(),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            palette.avatar(64),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    name.isEmpty
+                                        ? context.tr('app_name')
+                                        : name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        localization.format('pet_level', {
+                                          'n': rewards.stage.index + 1,
+                                        }),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.monetization_on_rounded,
+                                            color: Color(0xffffdd76),
+                                            size: 18,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '${rewards.coins}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            )),
-          ],
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 20),
+                  child: Column(
+                    children: [
+                      for (final item in _Destination.values) ...[
+                        if (item == _Destination.profile)
+                          const Divider(
+                            height: 24,
+                            indent: 12,
+                            endIndent: 12,
+                            color: Color(0xffe9edf6),
+                          ),
+                        ListTile(
+                          key: ValueKey('menu-${item.label}'),
+                          selected: item.tab == currentTab,
+                          selectedTileColor: palette.accent.withValues(
+                            alpha: .09,
+                          ),
+                          selectedColor: palette.accent,
+                          textColor: routineInk,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(17),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 2,
+                          ),
+                          leading: RoutineIcon(item.icon, switch (item) {
+                            _Destination.history => const Color(0xff008578),
+                            _Destination.progress => const Color(0xff7355c9),
+                            _Destination.friend => const Color(0xffc36a12),
+                            _ => palette.accent,
+                          }),
+                          title: Text(
+                            context.tr(item.label),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                            ),
+                          ),
+                          trailing: Icon(
+                            item.tab == currentTab
+                                ? Icons.check_circle_rounded
+                                : Icons.chevron_right_rounded,
+                            color:
+                                item.tab == currentTab
+                                    ? palette.accent
+                                    : const Color(0xff9aa8bf),
+                            size: 20,
+                          ),
+                          onTap: () => choose(item),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

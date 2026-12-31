@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../color_theme/profile_look.dart';
+import '../../color_theme/smile_palette.dart';
 import '../../custom_widgets/tooth_outfit.dart';
 import '../../l10n/localization_service.dart';
 import '../../service/dental_health_service.dart';
@@ -24,6 +25,7 @@ class MyProgressScreen extends StatelessWidget {
     content: (context) {
       final week = DentalHealthService.report();
       final rewards = ToothRewards.read();
+      final accent = rewards.theme.accent(look);
       final today = week.days.last;
       return [
         Panel(
@@ -48,11 +50,10 @@ class MyProgressScreen extends StatelessWidget {
                                   value: v,
                                   strokeWidth: 8,
                                   strokeCap: StrokeCap.round,
-                                  backgroundColor: look.border,
-                                  color:
-                                      week.activeDays == 7
-                                          ? mint
-                                          : look.primary,
+                                  backgroundColor: accent.withValues(
+                                    alpha: .14,
+                                  ),
+                                  color: week.activeDays == 7 ? mint : accent,
                                 ),
                           ),
                         ),
@@ -98,7 +99,7 @@ class MyProgressScreen extends StatelessWidget {
             children: [
               HealthRow(
                 Icons.flag_rounded,
-                look.primary,
+                accent,
                 context.tr('daily_challenges'),
                 subtitle: challengeStatus(today),
                 onTap:
@@ -137,15 +138,24 @@ class MyProgressScreen extends StatelessWidget {
                   children: [
                     Text(context.tr('fun_friend'), style: heading),
                     Text(context.tr('friend_intro'), style: detail),
-                    const SizedBox(height: 6),
-                    FilledButton.tonalIcon(
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      key: const ValueKey('friend-hello'),
+                      style: friendButtonStyle(accent),
                       onPressed:
                           () => openHealthPage(
                             context,
                             FunToothFriendScreen(look: look),
                           ),
-                      icon: const Icon(Icons.waving_hand_rounded, size: 17),
-                      label: Text(context.tr('say_hello')),
+                      icon: const Icon(
+                        Icons.waving_hand_rounded,
+                        size: 20,
+                        color: Color(0xffffde87),
+                      ),
+                      label: Text(
+                        context.tr('say_hello'),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ],
                 ),

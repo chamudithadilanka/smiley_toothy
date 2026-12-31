@@ -25,7 +25,8 @@ class _BrushingGuideScreenState extends State<_BrushingGuideScreen>
   int _elapsed = 0;
   int _voiceRequest = 0;
   int _activeSeconds = 0;
-  bool _muted = false;
+  // Settings controls the initial state. Muting one session stays temporary.
+  bool _muted = HivService.guideMuted;
   bool _manualPause = false;
   bool _background = false;
   bool _overlay = false;
