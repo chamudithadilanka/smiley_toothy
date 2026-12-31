@@ -11,12 +11,55 @@ String? selectionUnitId({
   return androidBannerId(release: true, appId: appId, bannerId: interstitialId);
 }
 
-final _selectionUnit = selectionUnitId(
-  release: kReleaseMode,
-  appId: const String.fromEnvironment('ADMOB_ANDROID_APP_ID'),
-  bannerId: const String.fromEnvironment('ADMOB_ANDROID_BANNER_ID'),
-  interstitialId: const String.fromEnvironment('ADMOB_ANDROID_INTERSTITIAL_ID'),
-);
+/// The SDK controls the close button. Configure family units only for inventory
+/// that supports dismissal within five seconds. Never fall back to adult IDs.
+typedef FullScreenUnits = ({String? interstitial, String? rewarded});
+
+FullScreenUnits fullScreenUnitsFor(
+  AdAudience? audience, {
+  bool release = kReleaseMode,
+  String appId = const String.fromEnvironment('ADMOB_ANDROID_APP_ID'),
+  String bannerId = const String.fromEnvironment('ADMOB_ANDROID_BANNER_ID'),
+  String interstitialId = const String.fromEnvironment(
+    'ADMOB_ANDROID_INTERSTITIAL_ID',
+  ),
+  String rewardedId = const String.fromEnvironment('ADMOB_ANDROID_REWARDED_ID'),
+  String familyInterstitialId = const String.fromEnvironment(
+    'ADMOB_ANDROID_FAMILY_INTERSTITIAL_ID',
+  ),
+  String familyRewardedId = const String.fromEnvironment(
+    'ADMOB_ANDROID_FAMILY_REWARDED_ID',
+  ),
+}) {
+  if (audience == null ||
+      androidBannerId(release: release, appId: appId, bannerId: bannerId) ==
+          null) {
+    return (interstitial: null, rewarded: null);
+  }
+  final family = audience == AdAudience.minor;
+  final full = family ? familyInterstitialId : interstitialId;
+  final reward = family ? familyRewardedId : rewardedId;
+  return (
+    interstitial: selectionUnitId(
+      release: release,
+      appId: appId,
+      bannerId: bannerId,
+      interstitialId: full,
+    ),
+    rewarded: accessoryRewardUnitId(
+      release: release,
+      appId: appId,
+      bannerId: bannerId,
+      interstitialId: full,
+      rewardedId: reward,
+    ),
+  );
+}
+
+final _units = {
+  for (final audience in AdAudience.values)
+    audience: fullScreenUnitsFor(audience),
+};
 
 /// Shared across the shop and every cabinet. The user already opened a menu
 /// and chose an item before the first opportunity. Skip at least one further
@@ -39,30 +82,51 @@ class SelectionFrequency {
 /// One controller per menu. No ad can open from a load callback, a timer,
 /// cancelling a picker, previewing an item, or dragging food.
 class SelectionAd {
+  SelectionAd({this.accessoryReward});
+
+  final AccessoryReward? accessoryReward;
   static final _frequency = SelectionFrequency();
   static int _privacyVersion = 0;
   SelectionSession? _session;
 
-  static bool get enabled =>
-      androidAdsEnabled &&
-      _selectionUnit != null &&
-      AdAudience.fromAge(HivService.getUser()?.age) == AdAudience.adult;
+  static AdAudience? get _audience =>
+      androidAdsEnabled ? AdAudience.fromAge(HivService.getUser()?.age) : null;
 
-  void _authorized() {
-    if (!enabled) return;
+  static bool get enabled => _units[_audience]?.interstitial != null;
+
+  bool get canPrepare =>
+      enabled ||
+      (accessoryReward != null && _units[_audience]?.rewarded != null);
+
+  void _authorized(AdAudience audience) {
     _reset();
+    if (audience != _audience) return;
+    final units = _units[audience]!;
     final player = HivService.getUser()?.playerId;
     final consent = _privacyVersion;
+    bool sameSession() =>
+        audience == _audience &&
+        consent == _privacyVersion &&
+        player == HivService.getUser()?.playerId;
+    if (units.rewarded case final rewardId?) {
+      accessoryReward?._prepare(
+        allowed: sameSession,
+        load:
+            (callback) => RewardedAd.load(
+              adUnitId: rewardId,
+              request: familyAdRequest,
+              rewardedAdLoadCallback: callback,
+            ),
+      );
+    }
+    final interstitialId = units.interstitial;
+    if (interstitialId == null) return;
     _session = SelectionSession(
       frequency: _frequency,
-      allowed:
-          () =>
-              enabled &&
-              consent == _privacyVersion &&
-              player == HivService.getUser()?.playerId,
+      allowed: sameSession,
       load:
           (callback) => InterstitialAd.load(
-            adUnitId: _selectionUnit!,
+            adUnitId: interstitialId,
             request: familyAdRequest,
             adLoadCallback: callback,
           ),
@@ -79,6 +143,7 @@ class SelectionAd {
   }
 
   void _reset() {
+    accessoryReward?._reset();
     _session?.dispose();
     _session = null;
   }

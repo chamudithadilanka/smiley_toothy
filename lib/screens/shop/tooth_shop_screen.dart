@@ -150,11 +150,18 @@ class ToothShopScreen extends StatefulWidget {
 
 class _ToothShopScreenState extends State<ToothShopScreen> {
   int tab = 0;
-  final _selection = SelectionAd();
+  final _reward = AccessoryReward();
+  late final _selection = SelectionAd(accessoryReward: _reward);
   bool busy = false;
   late final changes = HivService.profileChanges;
   ProfileLook get look => ProfileLook.from(HivService.getUser()?.gender);
   String get asset => avatarAssetForIndex(HivService.getAvatarIndex());
+
+  @override
+  void dispose() {
+    _reward.dispose();
+    super.dispose();
+  }
 
   Future<void> _save(Future<bool> Function() write, String message) async {
     if (busy) return;
@@ -201,12 +208,9 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
   );
 
   Future<void> _preview(Enum item) async {
-    final state = ToothRewards.read();
-    final hat = item is Headwear ? item : state.hat;
-    final theme = item is SmileTheme ? item : state.theme;
-    final price = state.owns(item) ? 0 : ToothRewards.price(item);
-    final need = price - state.coins;
-    final active = state.wearing(item);
+    final purchase = !ToothRewards.read().owns(item);
+    if (purchase && item is Headwear) _reward.preload();
+    String? feedback;
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
@@ -215,166 +219,242 @@ class _ToothShopScreenState extends State<ToothShopScreen> {
       backgroundColor: Colors.white,
       constraints: const BoxConstraints(maxWidth: 480),
       builder:
-          (ctx) => SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Text(
-                      ctx.tr('pet_preview'),
-                      style: const TextStyle(
-                        color: _sub,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: theme.dashboard(look),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: _portrait(
-                          hat,
-                          state.stage,
-                          152,
-                          showStars: item is! Headwear,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 6,
+          (ctx) => StatefulBuilder(
+            builder: (ctx, refresh) {
+              final state = ToothRewards.read();
+              final hat = item is Headwear ? item : state.hat;
+              final theme = item is SmileTheme ? item : state.theme;
+              final price = state.owns(item) ? 0 : ToothRewards.price(item);
+              final need = price - state.coins;
+              final active = state.wearing(item);
+              Future<void> earn() async {
+                String result;
+                try {
+                  await ToothRewards.creditAccessoryAd();
+                  result = localization.format('pet_ad_earned', {
+                    'n': ToothRewards.accessoryAdCoins,
+                  });
+                } catch (_) {
+                  result = localization.t('save_failed');
+                }
+                if (ctx.mounted) refresh(() => feedback = result);
+              }
+
+              return SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        _title(item),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 21,
-                          color: _ink,
+                      Center(
+                        child: Text(
+                          ctx.tr('pet_preview'),
+                          style: const TextStyle(
+                            color: _sub,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                      if (price > 0) _Coins(price),
-                    ],
-                  ),
-                  if (item is SmileTheme)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        ctx.tr('pet_themeHint'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: _sub),
-                      ),
-                    ),
-                  if (need > 0 && item is Headwear) ...[
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.monetization_on_rounded,
-                          color: Color(0xffe7940d),
-                          size: 20,
+                      const SizedBox(height: 10),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: theme.dashboard(look),
+                          borderRadius: BorderRadius.circular(24),
                         ),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: Text(
-                            ctx.tr('pet_coins'),
-                            style: const TextStyle(
-                              color: _ink,
-                              fontWeight: FontWeight.w600,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: _portrait(
+                              hat,
+                              state.stage,
+                              152,
+                              showStars: item is! Headwear,
                             ),
                           ),
                         ),
-                        Text(
-                          '${state.coins} / $price',
-                          style: const TextStyle(
-                            color: _ink,
-                            fontWeight: FontWeight.w800,
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 6,
+                        children: [
+                          Text(
+                            _title(item),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 21,
+                              color: _ink,
+                            ),
                           ),
+                          if (price > 0) _Coins(price),
+                        ],
+                      ),
+                      if (item is SmileTheme)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            ctx.tr('pet_themeHint'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: _sub),
+                          ),
+                        ),
+                      if (need > 0 && item is Headwear) ...[
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.monetization_on_rounded,
+                              color: Color(0xffe7940d),
+                              size: 20,
+                            ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                ctx.tr('pet_coins'),
+                                style: const TextStyle(
+                                  color: _ink,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${state.coins} / $price',
+                              style: const TextStyle(
+                                color: _ink,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(
+                            begin: 0,
+                            end: (state.coins / price).clamp(0.0, 1.0),
+                          ),
+                          duration:
+                              MediaQuery.disableAnimationsOf(ctx)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 460),
+                          curve: Curves.easeOutCubic,
+                          builder:
+                              (_, value, _) => LinearProgressIndicator(
+                                key: const ValueKey('shop-savings'),
+                                value: value,
+                                color: theme.accent(look),
+                                backgroundColor: theme
+                                    .accent(look)
+                                    .withValues(alpha: .12),
+                                borderRadius: BorderRadius.circular(8),
+                                minHeight: 8,
+                              ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          ctx.tr('pet_hint'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 13, color: _sub),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 6),
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(
-                        begin: 0,
-                        end: (state.coins / price).clamp(0.0, 1.0),
-                      ),
-                      duration:
-                          MediaQuery.disableAnimationsOf(ctx)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 460),
-                      curve: Curves.easeOutCubic,
-                      builder:
-                          (_, value, _) => LinearProgressIndicator(
-                            key: const ValueKey('shop-savings'),
-                            value: value,
-                            color: theme.accent(look),
-                            backgroundColor: theme
-                                .accent(look)
-                                .withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(8),
-                            minHeight: 8,
+                      if (item is Headwear && price > 0)
+                        ListenableBuilder(
+                          listenable: _reward,
+                          builder: (context, _) {
+                            if (feedback != null) {
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Text(
+                                  feedback!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              );
+                            }
+                            if (!_reward.ready && !_reward.loading) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('shop-accessory-reward'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: theme.accent(look),
+                                  side: BorderSide(color: theme.accent(look)),
+                                  minimumSize: const Size(0, 48),
+                                ),
+                                onPressed:
+                                    _reward.ready
+                                        ? () => _reward.show(ctx, earn)
+                                        : null,
+                                icon:
+                                    _reward.loading
+                                        ? const SizedBox.square(
+                                          dimension: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                        : const Icon(
+                                          Icons.ondemand_video_rounded,
+                                        ),
+                                label: Text(
+                                  localization.format('pet_watch_ad', {
+                                    'n': ToothRewards.accessoryAdCoins,
+                                  }),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        key: const ValueKey('shop-confirm'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: theme.accent(look),
+                          minimumSize: const Size(0, 52),
+                        ),
+                        onPressed:
+                            active || need > 0
+                                ? null
+                                : () => Navigator.pop(ctx, true),
+                        child: SelectionLabel(
+                          enabled: !active && need <= 0,
+                          child: Text(
+                            need > 0
+                                ? localization.format('pet_need', {'n': need})
+                                : ctx.tr(
+                                  active
+                                      ? 'pet_active'
+                                      : price > 0
+                                      ? 'pet_buy'
+                                      : item is Headwear
+                                      ? 'pet_wear'
+                                      : 'pet_apply',
+                                ),
+                            textAlign: TextAlign.center,
                           ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      ctx.tr('pet_hint'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 13, color: _sub),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    key: const ValueKey('shop-confirm'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: theme.accent(look),
-                      minimumSize: const Size(0, 52),
-                    ),
-                    onPressed:
-                        active || need > 0
-                            ? null
-                            : () => Navigator.pop(ctx, true),
-                    child: SelectionLabel(
-                      enabled: !active && need <= 0,
-                      child: Text(
-                        need > 0
-                            ? localization.format('pet_need', {'n': need})
-                            : ctx.tr(
-                              active
-                                  ? 'pet_active'
-                                  : price > 0
-                                  ? 'pet_buy'
-                                  : item is Headwear
-                                  ? 'pet_wear'
-                                  : 'pet_apply',
-                            ),
-                        textAlign: TextAlign.center,
+                        ),
                       ),
-                    ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(ctx.tr('cancel')),
+                      ),
+                    ],
                   ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(ctx.tr('cancel')),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
     );
     if (mounted && confirmed == true) {
       await _save(
-        () => ToothRewards.equip(item, purchase: price > 0),
+        () => ToothRewards.equip(item, purchase: purchase),
         '${_title(item)} · ${context.tr("pet_active")}',
       );
     }

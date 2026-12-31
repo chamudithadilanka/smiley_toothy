@@ -100,6 +100,7 @@ enum Trophy {
 class ToothRewards {
   ToothRewards._(this._data, this.washes, this.daily, this.best);
   static const washCoins = 5;
+  static const accessoryAdCoins = 10;
   static Box get _box => Hive.box('settingsBox');
   static String get _shop => playerKey('toothStore');
   static String get _washes => playerKey('toothWashes');
@@ -223,6 +224,14 @@ class ToothRewards {
       if (cost > 0) 'owned': [...state.owned, _id(item)],
     });
     return true;
+  }
+
+  static Future<void> creditAccessoryAd() async {
+    final state = read();
+    await _box.put(_shop, {
+      ...state._data,
+      'bonus': (state._data['bonus'] as int? ?? 0) + accessoryAdCoins,
+    });
   }
 
   static Future<bool> claim(Trophy trophy) async {

@@ -11,12 +11,37 @@ import 'package:smiley_toothy/models/dental_health_model.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:smiley_toothy/ads/family_banner.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+
+class _RewardAd extends Fake implements RewardedAd {
+  @override
+  FullScreenContentCallback<RewardedAd>? fullScreenContentCallback;
+  late OnUserEarnedRewardCallback grant;
+  int shown = 0, disposed = 0;
+
+  @override
+  Future<void> show({
+    required OnUserEarnedRewardCallback onUserEarnedReward,
+  }) async {
+    shown++;
+    grant = onUserEarnedReward;
+  }
+
+  void earn() => grant(this, RewardItem(1, 'test'));
+  void close() =>
+      fullScreenContentCallback!.onAdDismissedFullScreenContent!(this);
+
+  @override
+  Future<void> dispose() async {
+    disposed++;
+  }
+}
 
 Future<void> tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
@@ -318,6 +343,115 @@ void main() {
       expect(ToothRewards.read().coins, 0);
       expect(ToothRewards.read().hat, item);
     }
+  });
+
+  testWidgets(
+    'an optional rewarded ad credits once and enables buying in place',
+    (t) async {
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 568);
+      addTearDown(t.view.reset);
+      await localization.setLanguage('si');
+      await t.pumpWidget(const MaterialApp(home: ToothShopScreen()));
+      final shop = t.widget<FamilyBanner>(find.byType(FamilyBanner));
+      final ad = _RewardAd();
+      late RewardedAdLoadCallback request;
+      shop.selection!.accessoryReward!.prepareForTest(
+        allowed: () => true,
+        load: (cb) async => request = cb,
+      );
+      final watch = find.byKey(const ValueKey('shop-accessory-reward'));
+      final buy = find.byKey(const ValueKey('shop-confirm'));
+      await tap(t, find.byKey(const ValueKey('shop-cap')));
+      expect(watch, findsNothing);
+      await tap(t, buy);
+      await tap(t, find.byKey(const ValueKey('shop-crown')));
+      expect(ad.shown, 0);
+      expect(t.widget<FilledButton>(buy).onPressed, isNull);
+      expect(t.widget<OutlinedButton>(watch).onPressed, isNull);
+      final buyPosition = t.getCenter(buy);
+      request.onAdLoaded(ad);
+      await t.pump();
+      expect(t.getCenter(buy), buyPosition);
+      await tap(t, watch);
+      expect(ad.shown, 1);
+      expect(ToothRewards.read().coins, 0);
+      ad.earn();
+      ad.earn();
+      ad.close();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(ad.disposed, 1);
+      expect(watch, findsNothing);
+      expect(ToothRewards.read().coins, 10);
+      expect(ToothRewards.read().xp, 0);
+      expect(ToothRewards.read().hat, Headwear.cap);
+      expect(t.widget<FilledButton>(buy).onPressed, isNotNull);
+      await tap(t, buy);
+      expect(ToothRewards.read().hat, Headwear.crown);
+      expect(ToothRewards.read().coins, 0);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('closing early or changing profile never credits another user', (
+    t,
+  ) async {
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpWidget(const MaterialApp(home: Scaffold()));
+    final ctx = t.element(find.byType(Scaffold));
+    final offer = AccessoryReward();
+    addTearDown(offer.dispose);
+    var allowed = true;
+    var credits = 0;
+    for (final change in [false, true]) {
+      final ad = _RewardAd();
+      offer.prepareForTest(
+        allowed: () => allowed,
+        load: (cb) async => cb.onAdLoaded(ad),
+      );
+      await offer.show(ctx, () => credits++);
+      await offer.show(ctx, () => credits++);
+      expect(ad.shown, 1);
+      if (change) {
+        allowed = false;
+        ad.earn();
+      }
+      ad.close();
+      expect(credits, 0);
+      expect(ad.disposed, 1);
+    }
+  });
+
+  testWidgets('failed load, late load and consent denial keep reward hidden', (
+    t,
+  ) async {
+    final offer = AccessoryReward();
+    final requests = <RewardedAdLoadCallback>[];
+    var allowed = false;
+    offer.prepareForTest(
+      allowed: () => allowed,
+      load: (cb) async => requests.add(cb),
+    );
+    expect(requests, isEmpty);
+    allowed = true;
+    await offer.preload();
+    expect(requests, hasLength(1));
+    await t.pump(const Duration(seconds: 61));
+    final lateAd = _RewardAd();
+    requests.first.onAdLoaded(lateAd);
+    expect(lateAd.disposed, 1);
+    expect(offer.ready, isFalse);
+    await offer.preload();
+    expect(requests, hasLength(1));
+    await t.pump(const Duration(seconds: 30));
+    await offer.preload();
+    expect(requests, hasLength(2));
+    offer.dispose();
+    final disposedAd = _RewardAd();
+    requests.last.onAdLoaded(disposedAd);
+    expect(disposedAd.disposed, 1);
   });
 
   testWidgets('a locked accessory previews savings and cannot overspend', (

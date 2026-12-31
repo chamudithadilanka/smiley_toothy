@@ -9,6 +9,7 @@ import '../l10n/localization_service.dart';
 import '../service/hive_service.dart';
 
 part 'selection_interstitial.dart';
+part 'accessory_reward.dart';
 
 /// The age field is blank at registration, with no suggested or preferred age.
 /// Use stricter child treatment for all minors, including teens. Do not pass
@@ -32,6 +33,10 @@ enum AdAudience {
 
   ConsentRequestParameters get consentParameters =>
       ConsentRequestParameters(tagForUnderAgeOfConsent: this == minor);
+
+  // Reserve a single ad placement per page for younger profiles.
+  bool allowsBanner({required bool hasFullScreen}) =>
+      this == adult || !hasFullScreen;
 }
 
 const familyAdRequest = AdRequest(nonPersonalizedAds: true);
@@ -127,8 +132,11 @@ class FamilyBanner extends StatelessWidget {
           MediaQuery.sizeOf(context).height -
               MediaQuery.viewInsetsOf(context).bottom,
         );
-        final showBanner = placement.fits(available);
-        if (!showBanner && (selection == null || !SelectionAd.enabled)) {
+        final hasFullScreen = selection?.canPrepare == true;
+        final showBanner =
+            placement.fits(available) &&
+            audience.allowsBanner(hasFullScreen: hasFullScreen);
+        if (!showBanner && !hasFullScreen) {
           return const SizedBox.shrink();
         }
         return _PlacementBanner(
@@ -184,7 +192,7 @@ class _PlacementBannerState extends State<_PlacementBanner> {
         DateTime.now().difference(last) < const Duration(minutes: 1);
     _showBanner = widget.showBanner && !recent;
     _pending = _showBanner;
-    if (!_showBanner && (widget.selection == null || !SelectionAd.enabled)) {
+    if (!_showBanner && widget.selection?.canPrepare != true) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -328,8 +336,8 @@ class _PlacementBannerState extends State<_PlacementBanner> {
       if (!nextGen) await (_sdk ??= ads.initialize());
       if (!_active) return;
       prepared = true;
-      if (!bannerOnly && widget.audience == AdAudience.adult) {
-        widget.selection?._authorized();
+      if (!bannerOnly) {
+        widget.selection?._authorized(widget.audience);
       }
       if (!_showBanner) return;
       final ad = BannerAd(

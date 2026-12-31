@@ -64,6 +64,96 @@ void main() {
   const app = 'ca-app-pub-1111111111111111~1111111111';
   const unit = 'ca-app-pub-1111111111111111/2222222222';
   const demo = 'ca-app-pub-3940256099942544/6300978111';
+  test('test ads cover children, teens and adults, never unknown ages', () {
+    for (final age in [1, 8, 12, 13, 17, 18, 120]) {
+      final audience = AdAudience.fromAge(age)!;
+      final units = fullScreenUnitsFor(audience, release: false);
+      expect(units.interstitial, 'ca-app-pub-3940256099942544/1033173712');
+      expect(units.rewarded, 'ca-app-pub-3940256099942544/5224354917');
+      expect(audience.allowsBanner(hasFullScreen: true), age >= 18);
+      expect(audience.allowsBanner(hasFullScreen: false), isTrue);
+    }
+    for (final age in [null, 0, -1, 121]) {
+      expect(fullScreenUnitsFor(AdAudience.fromAge(age), release: false), (
+        interstitial: null,
+        rewarded: null,
+      ));
+    }
+  });
+
+  test(
+    'release family formats are independent and never inherit adult units',
+    () {
+      const full = 'ca-app-pub-1111111111111111/3333333333';
+      const reward = 'ca-app-pub-1111111111111111/4444444444';
+      const familyFull = 'ca-app-pub-1111111111111111/5555555555';
+      const familyReward = 'ca-app-pub-1111111111111111/6666666666';
+      FullScreenUnits resolve(int age, {String video = '', String ad = ''}) =>
+          fullScreenUnitsFor(
+            AdAudience.fromAge(age),
+            release: true,
+            appId: app,
+            bannerId: unit,
+            interstitialId: full,
+            rewardedId: reward,
+            familyInterstitialId: ad,
+            familyRewardedId: video,
+          );
+      for (final age in [8, 12, 13, 17]) {
+        expect(resolve(age), (interstitial: null, rewarded: null));
+        expect(resolve(age, video: familyReward), (
+          interstitial: null,
+          rewarded: familyReward,
+        ));
+        expect(resolve(age, ad: familyFull), (
+          interstitial: familyFull,
+          rewarded: null,
+        ));
+        expect(resolve(age, ad: familyFull, video: familyReward), (
+          interstitial: familyFull,
+          rewarded: familyReward,
+        ));
+        expect(resolve(age, ad: unit, video: demo), (
+          interstitial: null,
+          rewarded: null,
+        ));
+      }
+      expect(resolve(18, ad: familyFull, video: familyReward), (
+        interstitial: full,
+        rewarded: reward,
+      ));
+      expect(resolve(0, ad: familyFull, video: familyReward), (
+        interstitial: null,
+        rewarded: null,
+      ));
+    },
+  );
+
+  test('rewarded ads require a separate live unit from the same publisher', () {
+    const full = 'ca-app-pub-1111111111111111/3333333333';
+    const reward = 'ca-app-pub-1111111111111111/4444444444';
+    String? resolve(String id, {bool release = true}) => accessoryRewardUnitId(
+      release: release,
+      appId: app,
+      bannerId: unit,
+      interstitialId: full,
+      rewardedId: id,
+    );
+    expect(
+      resolve('', release: false),
+      'ca-app-pub-3940256099942544/5224354917',
+    );
+    for (final id in [
+      '',
+      unit,
+      full,
+      demo,
+      reward.replaceFirst('1111', '8888'),
+    ]) {
+      expect(resolve(id), isNull);
+    }
+    expect(resolve(reward), reward);
+  });
   test(
     'interstitials use a separate Google test unit and validate live IDs',
     () {
