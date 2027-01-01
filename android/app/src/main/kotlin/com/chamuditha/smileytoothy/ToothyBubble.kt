@@ -1,4 +1,4 @@
-package com.example.smiley_toothy
+package com.chamuditha.smileytoothy
 
 import android.animation.ValueAnimator
 import android.app.Activity

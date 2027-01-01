@@ -109,14 +109,16 @@ class _CustomDropdownState extends State<CustomDropdown> {
         ),
       ),
       items:
-          ["Male", "Female"].map((item) {
+          ["Male", "Female", ""].map((item) {
             return DropdownMenuItem(
               value: item,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  localization.t(item.toLowerCase()),
+                  localization.t(
+                    item.isEmpty ? 'unspecified' : item.toLowerCase(),
+                  ),
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w500,

@@ -1,4 +1,4 @@
-package com.example.smiley_toothy
+package com.chamuditha.smileytoothy
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -18,7 +18,7 @@ import java.time.ZonedDateTime
 /** Keep each lead independent so a delayed alarm cannot block the next one. */
 class BrushAlarms : BroadcastReceiver() {
     companion object {
-        const val OPEN = "com.example.smiley_toothy.OPEN_BRUSH_REMINDER"
+        const val OPEN = "com.chamuditha.smileytoothy.OPEN_BRUSH_REMINDER"
         private const val STORE = "brush_alarms"
         private const val PLAN = "plan"
         private val sessions = listOf("Morning", "Night")

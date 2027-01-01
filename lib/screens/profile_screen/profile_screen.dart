@@ -400,6 +400,7 @@ class _Badge extends StatelessWidget {
 }
 
 String _genderLabel(String value) => switch (value.toLowerCase()) {
+  '' => localization.t('unspecified'),
   'male' || 'female' => localization.t(value.toLowerCase()),
   _ => value,
 };
@@ -483,7 +484,7 @@ class _Details extends StatelessWidget {
                       Icons.person_outline_rounded,
                       const Color(0xff7754c8),
                       'last_name',
-                      user.lastName,
+                      user.lastName.isEmpty ? '—' : user.lastName,
                     ),
                     field(
                       Icons.cake_rounded,

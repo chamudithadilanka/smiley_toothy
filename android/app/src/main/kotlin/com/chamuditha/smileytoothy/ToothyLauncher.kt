@@ -1,4 +1,4 @@
-package com.example.smiley_toothy
+package com.chamuditha.smileytoothy
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -11,7 +11,7 @@ import android.util.Log
 
 /** Only launcher aliases change. MainActivity remains available to reminders. */
 internal object ToothyLauncher {
-    const val REFRESH = "com.example.smiley_toothy.REFRESH_ICON"
+    const val REFRESH = "com.chamuditha.smileytoothy.REFRESH_ICON"
     private val aliases = mapOf(
         "normal" to "ToothyNormal",
         "sad" to "ToothySad",

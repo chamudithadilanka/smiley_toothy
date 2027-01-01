@@ -3,7 +3,6 @@ class AppConstants {
   // App Info
   static const String appName = 'Smiley Toothy';
   static const String appVersion = 'v1.0.0';
-  static const String releaseDate = 'January 2024';
   static const String appDescription =
       'Track your toothbrush replacement schedule and maintain optimal oral hygiene';
 
@@ -37,8 +36,7 @@ class AppConstants {
   static const double subtitleFontMultiplier = 0.040;
 
   // Support Info
-  static const String supportEmail = 'support@smileytoothy.com';
-  static const String website = 'www.smileytoothy.com';
+  static const String supportEmail = 'chamudithadevelop@gmail.com';
 
   // Sound Assets
   static const String soundSuccess = 'assets/sounds/success.mp3';

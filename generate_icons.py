@@ -10,7 +10,7 @@ def generate_icon_instructions():
     =============================================
     
     App Name: Smiley Toothy
-    Package: com.example.smiley_toothy
+    Package: com.chamuditha.smileytoothy
     
     Icon Requirements:
     -----------------

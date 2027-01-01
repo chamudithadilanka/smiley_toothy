@@ -148,16 +148,6 @@ class _HelpSupportScreenRefactoredState
         ),
         SizedBox(height: context.screenHeight * 0.01),
         AnimateOnOpen(
-          delay: AppConstants.delay250,
-          child: InfoCard(
-            icon: Icons.calendar_today_rounded,
-            title: localization.t('release'),
-            subtitle: localization.t('release_month'),
-            iconSize: context.screenWidth * 0.06,
-          ),
-        ),
-        SizedBox(height: context.screenHeight * 0.01),
-        AnimateOnOpen(
           delay: AppConstants.delay300,
           child: InfoCard(
             icon: Icons.description_rounded,
@@ -222,15 +212,6 @@ class _HelpSupportScreenRefactoredState
             icon: Icons.email_rounded,
             title: localization.t('email_help'),
             subtitle: AppConstants.supportEmail,
-          ),
-        ),
-        SizedBox(height: context.screenHeight * 0.01),
-        AnimateOnOpen(
-          delay: AppConstants.delay550,
-          child: _SupportItemWidget(
-            icon: Icons.language_rounded,
-            title: localization.t('website'),
-            subtitle: AppConstants.website,
           ),
         ),
         SizedBox(height: context.screenHeight * 0.01),

@@ -52,6 +52,25 @@ void main() {
     await HivService.scheduleBox.clear();
   });
 
+  testWidgets('nickname and age are enough for a classic profile', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, '  Pip  ');
+    await tester.enterText(fields.at(2), '10');
+    await tap(tester, find.byType(CustomButtonRegister));
+    expect(find.text(localization.t('choose_avatar')), findsOneWidget);
+    await tap(tester, find.byType(CustomButtonRegister));
+    final user = HivService.getUser()!;
+    expect(user.fullName, 'Pip');
+    expect(user.lastName, isEmpty);
+    expect(user.age, 10);
+    expect(ProfileLook.from(user.gender), ProfileLook.classic);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'compact Sinhala registration validates age and saves a male avatar',
     (tester) async {
