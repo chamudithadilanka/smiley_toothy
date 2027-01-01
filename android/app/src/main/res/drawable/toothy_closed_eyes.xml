@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="94dp"
+    android:viewportWidth="720" android:viewportHeight="624">
+    <!-- Same eye centres as the dashboard's normal.png and bedtime scene. -->
+    <path android:fillColor="#F6FCFF"
+        android:pathData="M200,228 a66,65 0,1 0,132 0 a66,65 0,1 0,-132 0 M387,228 a66,65 0,1 0,132 0 a66,65 0,1 0,-132 0" />
+    <path android:strokeColor="#142961" android:strokeWidth="16" android:strokeLineCap="round"
+        android:pathData="M219,222 Q266,257 313,222 M406,222 Q453,257 500,222" />
+    <path android:fillColor="#FFBCD2"
+        android:pathData="M187,283 a33,14 0,1 0,66 0 a33,14 0,1 0,-66 0 M467,283 a33,14 0,1 0,66 0 a33,14 0,1 0,-66 0" />
+    <path android:strokeColor="#473788" android:strokeWidth="18" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:pathData="M471,67 h48 l-48,48 h48" />
+    <path android:strokeColor="#FFE895" android:strokeWidth="11" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:pathData="M471,67 h48 l-48,48 h48" />
+</vector>

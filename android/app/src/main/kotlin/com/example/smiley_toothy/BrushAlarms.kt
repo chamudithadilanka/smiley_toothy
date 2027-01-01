@@ -132,6 +132,11 @@ class BrushAlarms : BroadcastReceiver() {
             val prefs = preferences(context)
             val deliveryKey = if (lead == 0) session else "$session:$lead"
             if (prefs.getLong(deliveryKey, 0) == trigger) return
+            // Only a real, outstanding routine becoming due changes Toothy.
+            // Advance alerts, custom reminders and stale alarms keep the icon.
+            if (lead == 0 && session in sessions) {
+                ToothyLauncher.update(context, "sad")
+            }
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return
             val id = cardId(item, date, session)
@@ -186,6 +191,14 @@ class BrushAlarms : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ToothyLauncher.REFRESH) {
+            ToothyLauncher.refresh(context)
+            return
+        }
+        if (intent.action?.startsWith("android.") == true ||
+            intent.action == "com.htc.intent.action.QUICKBOOT_POWERON") {
+            ToothyLauncher.refresh(context)
+        }
         val plan = preferences(context).getString(PLAN, null)?.let { JSONObject(it) } ?: return
         val session = intent.action
         if (session != null && (session in sessions || session in plan.customSessions())) {
