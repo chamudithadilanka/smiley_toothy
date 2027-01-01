@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../l10n/localization_service.dart';
@@ -42,6 +43,34 @@ enum AdAudience {
 }
 
 const familyAdRequest = AdRequest(nonPersonalizedAds: true);
+
+// The UMP plugin uses async void and only forwards PlatformException to its
+// failure callback. Forward other channel errors to the caller's awaited Future.
+Future<bool> refreshAdConsent(
+  ConsentInformation consent,
+  ConsentRequestParameters parameters,
+) {
+  final result = Completer<bool>();
+  runZonedGuarded(
+    () => consent.requestConsentInfoUpdate(
+      parameters,
+      () => result.complete(true),
+      (error) {
+        if (kDebugMode) {
+          debugPrint('[AdMob] consent refresh failed (${error.errorCode})');
+        }
+        result.complete(false);
+      },
+    ),
+    (error, stack) {
+      if (!result.isCompleted) result.completeError(error, stack);
+    },
+  );
+  return result.future.timeout(
+    const Duration(seconds: 15),
+    onTimeout: () => false,
+  );
+}
 
 /// Dev builds use only Google's fixed-size test banner. A release with missing,
 /// mismatched or demo IDs stays ad-free.
@@ -295,20 +324,9 @@ class _PlacementBannerState extends State<_PlacementBanner> {
       } else if (!bannerOnly) {
         // Refresh UMP before the first possible ad on each visit. Never fall
         // back to a previous profile's consent when the refresh fails.
-        final refreshed = Completer<bool>();
-        consent.requestConsentInfoUpdate(
+        final updated = await refreshAdConsent(
+          consent,
           widget.audience.consentParameters,
-          () => refreshed.complete(true),
-          (error) {
-            if (kDebugMode) {
-              debugPrint('[AdMob] consent refresh failed (${error.errorCode})');
-            }
-            refreshed.complete(false);
-          },
-        );
-        final updated = await refreshed.future.timeout(
-          const Duration(seconds: 15),
-          onTimeout: () => false,
         );
         if (!updated) {
           _retryNetwork();
@@ -383,10 +401,16 @@ class _PlacementBannerState extends State<_PlacementBanner> {
     } catch (error) {
       if (!mounted) return;
       if (kDebugMode) {
-        debugPrint('[AdMob] preparation failed (${error.runtimeType})');
+        debugPrint(
+          error is MissingPluginException
+              ? '[AdMob] Native plugin unavailable. Rebuild and reinstall the app.'
+              : '[AdMob] preparation failed (${error.runtimeType})',
+        );
       }
       setState(_clear);
-      if (!edit) _retryNetwork(bannerOnly: prepared);
+      if (!edit && error is! MissingPluginException) {
+        _retryNetwork(bannerOnly: prepared);
+      }
       if (edit) {
         ScaffoldMessenger.of(
           context,

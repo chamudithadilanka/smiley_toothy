@@ -1,10 +1,45 @@
-import 'dart:ui' show Size;
-
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:smiley_toothy/ads/family_banner.dart';
 
 void main() {
+  const umpChannel = 'plugins.flutter.io/google_mobile_ads/ump';
+  testWidgets(
+    'missing native UMP reaches the caller without an unhandled error',
+    (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      // A null reply is Android's response for an unregistered method.
+      messenger.setMockMessageHandler(umpChannel, (_) async => null);
+      addTearDown(() => messenger.setMockMessageHandler(umpChannel, null));
+      await expectLater(
+        refreshAdConsent(
+          ConsentInformation.instance,
+          AdAudience.child.consentParameters,
+        ),
+        throwsA(isA<MissingPluginException>()),
+      );
+    },
+  );
+
+  testWidgets('successful UMP callback completes the consent refresh', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMessageHandler(
+      umpChannel,
+      (_) async => const StandardMethodCodec().encodeSuccessEnvelope(null),
+    );
+    addTearDown(() => messenger.setMockMessageHandler(umpChannel, null));
+    expect(
+      await refreshAdConsent(
+        ConsentInformation.instance,
+        AdAudience.adult.consentParameters,
+      ),
+      isTrue,
+    );
+  });
+
   test('compact screens prioritize game controls over banners', () {
     for (final placement in AdPlacement.values) {
       expect(placement.fits(const Size(319, 840)), isFalse);
