@@ -36,9 +36,9 @@ enum AdAudience {
   ConsentRequestParameters get consentParameters =>
       ConsentRequestParameters(tagForUnderAgeOfConsent: this != adult);
 
-  // Under 13, use the banner slot even when family full-screen IDs are set.
+  // Use only one ad placement per screen for child-directed requests.
   bool allowsBanner({required bool hasFullScreen}) =>
-      this != teen || !hasFullScreen;
+      this == adult || !hasFullScreen;
 }
 
 const familyAdRequest = AdRequest(nonPersonalizedAds: true);

@@ -64,7 +64,8 @@ void main() {
   const app = 'ca-app-pub-1111111111111111~1111111111';
   const unit = 'ca-app-pub-1111111111111111/2222222222';
   const demo = 'ca-app-pub-3940256099942544/6300978111';
-  test('under 13 uses banners only in the shop and all three cabinets', () {
+  test('under 13 uses only family interstitials in the shop and pickers', () {
+    const familyFull = 'ca-app-pub-1111111111111111/5555555555';
     for (final age in [1, 8, 12]) {
       final audience = AdAudience.fromAge(age)!;
       for (final release in [false, true]) {
@@ -75,10 +76,14 @@ void main() {
           bannerId: unit,
           interstitialId: 'ca-app-pub-1111111111111111/3333333333',
           rewardedId: 'ca-app-pub-1111111111111111/4444444444',
-          familyInterstitialId: 'ca-app-pub-1111111111111111/5555555555',
+          familyInterstitialId: familyFull,
           familyRewardedId: 'ca-app-pub-1111111111111111/6666666666',
         );
-        expect(units, (interstitial: null, rewarded: null));
+        expect(
+          units.interstitial,
+          release ? familyFull : 'ca-app-pub-3940256099942544/1033173712',
+        );
+        expect(units.rewarded, isNull);
         for (final placement in [
           AdPlacement.shop,
           AdPlacement.fridge,
@@ -94,8 +99,16 @@ void main() {
               audience,
               hasFullScreen: hasFullScreen,
             ),
-            isTrue,
+            isFalse,
             reason: '$age / $placement',
+          );
+          expect(
+            placement.showsBanner(
+              const Size(360, 800),
+              audience,
+              hasFullScreen: false,
+            ),
+            isTrue,
           );
           expect(
             placement.showsBanner(
@@ -104,6 +117,16 @@ void main() {
               hasFullScreen: hasFullScreen,
             ),
             isFalse,
+          );
+        }
+        for (final placement in [AdPlacement.history, AdPlacement.streak]) {
+          expect(
+            placement.showsBanner(
+              const Size(360, 800),
+              audience,
+              hasFullScreen: false,
+            ),
+            isTrue,
           );
         }
       }
@@ -145,6 +168,20 @@ void main() {
             familyInterstitialId: ad,
             familyRewardedId: video,
           );
+      for (final id in [
+        '',
+        unit,
+        full,
+        reward,
+        familyReward,
+        demo,
+        familyFull.replaceFirst('1111', '8888'),
+      ]) {
+        expect(resolve(12, ad: id, video: familyReward), (
+          interstitial: null,
+          rewarded: null,
+        ));
+      }
       for (final age in [13, 17]) {
         expect(resolve(age), (interstitial: null, rewarded: null));
         expect(resolve(age, video: familyReward), (

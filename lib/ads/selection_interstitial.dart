@@ -31,23 +31,31 @@ FullScreenUnits fullScreenUnitsFor(
     'ADMOB_ANDROID_FAMILY_REWARDED_ID',
   ),
 }) {
-  // Children use banners only, including in the shop and all three pickers.
   if (audience == null ||
-      audience == AdAudience.child ||
       androidBannerId(release: release, appId: appId, bannerId: bannerId) ==
           null) {
     return (interstitial: null, rewarded: null);
   }
-  final family = audience == AdAudience.teen;
+  final family = audience != AdAudience.adult;
   final full = family ? familyInterstitialId : interstitialId;
   final reward = family ? familyRewardedId : rewardedId;
+  final interstitial = selectionUnitId(
+    release: release,
+    appId: appId,
+    bannerId: bannerId,
+    interstitialId: full,
+  );
+  if (audience == AdAudience.child) {
+    // Never reuse an adult or rewarded unit for a child's interstitial.
+    final conflict =
+        release &&
+        (full == interstitialId ||
+            full == rewardedId ||
+            full == familyRewardedId);
+    return (interstitial: conflict ? null : interstitial, rewarded: null);
+  }
   return (
-    interstitial: selectionUnitId(
-      release: release,
-      appId: appId,
-      bannerId: bannerId,
-      interstitialId: full,
-    ),
+    interstitial: interstitial,
     rewarded: accessoryRewardUnitId(
       release: release,
       appId: appId,
