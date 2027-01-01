@@ -1,0 +1,18 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/toothy_blue" />
+    <!-- Insets account for transparent padding in this pose, within the 66dp safe zone. -->
+    <foreground>
+        <inset android:drawable="@drawable/toothy_mascot"
+            android:insetLeft="15%" android:insetRight="15%"
+            android:insetTop="20%" android:insetBottom="19.33%" />
+    </foreground>
+    <monochrome>
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+                android:pathData="M54,30 C42,30 38,23 32,34 C24,47 34,54 35,64 C36,73 39,81 44,81 C50,81 49,65 54,65 C59,65 58,81 64,81 C69,81 72,73 73,64 C74,54 84,47 76,34 C70,23 66,30 54,30 Z
+                    M39,47 a4.5,5 0,1 0,9 0 a4.5,5 0,1 0,-9 0 M60,47 a4.5,5 0,1 0,9 0 a4.5,5 0,1 0,-9 0
+                    M46,55 Q54,61 62,55 Q63,54 63,56 Q54,67 45,56 Q45,54 46,55 Z" />
+        </vector>
+    </monochrome>
+</adaptive-icon>

@@ -16,6 +16,8 @@ class ToothCare {
     this.bothDone, {
     this.friendSlot,
     this.asleep = false,
+    this.normalAt,
+    this.sadAt,
   });
 
   final double plaque;
@@ -24,6 +26,10 @@ class ToothCare {
   // Play is cosmetic. Only a pending wash can earn coins or clean the dashboard.
   final ScheduleModel? friendSlot;
   final bool asleep;
+  // The launcher can follow the same mood changes while Flutter is paused.
+  static const sadThreshold = .62;
+  final DateTime? normalAt;
+  final DateTime? sadAt;
 
   static String get _morning => HivService.activityKey('toothWashMorning');
   static String get _night => HivService.activityKey('toothWashNight');
@@ -62,15 +68,16 @@ class ToothCare {
     // Once the night routine is due, a leftover morning game must not
     // clean the tooth for the night routine.
     if (night?.isCompleted == true) {
-      return washed(_night) == null
-          ? ToothCare._(1, night, amDone)
-          : ToothCare._(
-            0,
-            null,
-            amDone,
-            friendSlot: night,
-            asleep: _settings.get(_bedtime) == day,
-          );
+      if (washed(_night) == null) return ToothCare._(1, night, amDone);
+      final asleep = _settings.get(_bedtime) == day;
+      return ToothCare._(
+        0,
+        null,
+        amDone,
+        friendSlot: night,
+        asleep: asleep,
+        sadAt: DateTime(now.year, now.month, now.day + 1, asleep ? 6 : 0),
+      );
     }
     // Keep the previous night's bed through midnight, but never cover a
     // new morning session. Early risers can wake the tooth themselves.
@@ -94,12 +101,14 @@ class ToothCare {
                 )
                 .firstOrNull;
         if (previous != null) {
+          final six = DateTime(now.year, now.month, now.day, 6);
           return ToothCare._(
             0,
             null,
             false,
             friendSlot: previous,
             asleep: true,
+            sadAt: sunrise != null && sunrise.isBefore(six) ? sunrise : six,
           );
         }
       }
@@ -123,11 +132,20 @@ class ToothCare {
     final evening = nightAt ?? DateTime(now.year, now.month, now.day, 21);
     final span = evening.difference(start).inMinutes.clamp(60, 1440);
     final amount = (now.difference(start).inMinutes / span).clamp(0.0, 1.0);
+    // Plaque uses whole minutes, so the first nonzero value is minute one.
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    final sad = [
+      start.add(Duration(minutes: (span * sadThreshold).ceil())),
+      if (nightAt != null) nightAt,
+      midnight,
+    ].reduce((a, b) => a.isBefore(b) ? a : b);
     return ToothCare._(
       amount,
       null,
       false,
       friendSlot: amount == 0 ? morning : null,
+      normalAt: amount == 0 ? start.add(const Duration(minutes: 1)) : null,
+      sadAt: sad,
     );
   }
 

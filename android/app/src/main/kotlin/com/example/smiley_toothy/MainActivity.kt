@@ -57,6 +57,11 @@ class MainActivity : FlutterActivity() {
             .also { channel = it }
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "launcherIcon" -> result.success(ToothyLauncher.update(
+                        this, call.argument<String>("mood") ?: "normal",
+                        call.argument<Number>("normalAt")?.toLong() ?: 0L,
+                        call.argument<Number>("sadAt")?.toLong() ?: 0L
+                    ))
                     "bubbleStatus" -> result.success(ToothyBubble.status(this))
                     "setBubble" -> result.success(ToothyBubble.setEnabled(this, call.arguments == true))
                     "bubblePermission" -> {
