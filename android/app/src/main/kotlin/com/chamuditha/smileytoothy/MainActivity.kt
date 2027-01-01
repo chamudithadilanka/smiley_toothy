@@ -1,5 +1,6 @@
-package com.example.smiley_toothy
+package com.chamuditha.smileytoothy
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -53,6 +54,16 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "smiley/privacy")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "clearLocalData" -> {
+                        // Android clears storage, notifications and alarms, then stops the process.
+                        result.success(getSystemService(ActivityManager::class.java).clearApplicationUserData())
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "smiley/brush_alarms")
             .also { channel = it }
             .setMethodCallHandler { call, result ->

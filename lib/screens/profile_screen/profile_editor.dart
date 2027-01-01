@@ -175,7 +175,11 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         textInputAction: age ? TextInputAction.done : TextInputAction.next,
         validator: (raw) {
           final value = raw?.trim() ?? '';
-          if (!age) return value.isEmpty ? t('name_required') : null;
+          if (!age) {
+            return controller == _first && value.isEmpty
+                ? t('name_required')
+                : null;
+          }
           final number = int.tryParse(value);
           return number == null || number < 1 || number > 120
               ? t('valid_age')
@@ -194,12 +198,12 @@ class _ProfileEditorState extends State<_ProfileEditor> {
             _SheetTitle(t('edit_profile'), saving: _saving),
             const SizedBox(height: 14),
             entry('first_name', _first),
-            entry('last_name', _last),
+            entry('optional_last_name', _last),
             entry('age', _age, age: true),
             DropdownButtonFormField<String>(
               initialValue: _gender,
               isExpanded: true,
-              decoration: decoration('gender').copyWith(
+              decoration: decoration('optional_gender').copyWith(
                 prefixIcon: Padding(
                   padding: const EdgeInsets.all(6),
                   child: SizedBox.square(
@@ -212,10 +216,13 @@ class _ProfileEditorState extends State<_ProfileEditor> {
                 ),
               ),
               items: [
-                for (final value in {'Male', 'Female', widget.user.gender})
+                for (final value in {'Male', 'Female', '', widget.user.gender})
                   DropdownMenuItem(
                     value: value,
-                    child: Text(_genderLabel(value)),
+                    child: Text(
+                      _genderLabel(value),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
               onChanged:

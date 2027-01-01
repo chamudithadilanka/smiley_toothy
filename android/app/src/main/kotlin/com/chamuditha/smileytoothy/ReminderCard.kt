@@ -1,4 +1,4 @@
-package com.example.smiley_toothy
+package com.chamuditha.smileytoothy
 
 import android.content.Context
 import android.widget.RemoteViews

@@ -131,7 +131,6 @@ class _SoundButtonState extends State<_SoundButton> {
 
   void _playSound() async {
     setState(() => _isPlaying = true);
-    print('Testing sound: ${widget.soundPath}');
     await AppUtils.playSound(widget.soundPath);
     await Future.delayed(const Duration(milliseconds: 500));
     if (mounted) {

@@ -178,12 +178,16 @@ class Notifications {
   static String get _name => localization.t('brush_channel');
   static String get _description => localization.t('brush_channel_desc');
 
-  static bool _initialized = false;
+  // Registration and the first frame may both request setup. Share the same
+  // platform initialization and let a later launch retry a failed attempt.
+  static Future<void>? _setup;
 
   static Future<void> startForProfile() async {
-    if (!_initialized) {
-      await init();
-      _initialized = true;
+    try {
+      await (_setup ??= init());
+    } catch (_) {
+      _setup = null;
+      rethrow;
     }
     if (HivService.isRegistered()) await scheduleDailyReminders();
   }
@@ -284,6 +288,8 @@ class Notifications {
   }
 
   static Future<void> refreshLanguage() async {
+    if (_setup == null) return;
+    await _setup;
     if (_plugin
             .resolvePlatformSpecificImplementation<
               IOSFlutterLocalNotificationsPlugin
@@ -345,7 +351,9 @@ class Notifications {
   static Future<void> cancelSpecificDeliveredNotification(
     Map<String, dynamic> item,
   ) async {
+    if (_setup == null) return;
     try {
+      await _setup;
       final rawId = item['id'];
       if (rawId == null) return;
 
@@ -502,7 +510,16 @@ class Notifications {
   static Future<void> stopBrushing() async {
     await _queue;
     try {
-      if (_android != null) await _alarms.invokeMethod<void>('replace');
+      // A native alarm plan can outlive a failed Flutter plugin startup.
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          await _alarms.invokeMethod<void>('replace');
+        } on MissingPluginException {
+          // No Android alarm host on this platform.
+        }
+      }
+      if (_setup == null) return;
+      await _setup;
       for (final request in await _plugin.pendingNotificationRequests()) {
         if (_isBrushId(request.id)) await _plugin.cancel(request.id);
       }
@@ -513,6 +530,11 @@ class Notifications {
   }
 
   static Future<void> _refresh() async {
+    // Native schedule edits can also run independently of profile startup.
+    if (_setup != null) {
+      await _setup;
+      if (!HivService.isRegistered()) return;
+    }
     final now = DateTime.now();
     final slots = <ScheduleModel>[];
     for (var i = 0; i < 7; i++) {
@@ -576,13 +598,16 @@ class Notifications {
   static Future<void> finishRoutine(ScheduleModel slot) async {
     final reminder = BrushReminder.from(slot, includeCustom: true);
     if (reminder == null) return;
-    try {
-      if (_android != null) await scheduleDailyReminders();
-      for (final lead in BrushReminder.leads) {
-        await _plugin.cancel(reminder.requestId(lead));
+    if (_setup != null) {
+      try {
+        await _setup;
+        if (_android != null) await scheduleDailyReminders();
+        for (final lead in BrushReminder.leads) {
+          await _plugin.cancel(reminder.requestId(lead));
+        }
+      } catch (error) {
+        debugPrint('Could not dismiss reminder: $error');
       }
-    } catch (error) {
-      debugPrint('Could not dismiss reminder: $error');
     }
     try {
       await syncPastNotifications();
@@ -684,7 +709,9 @@ class Notifications {
   }
 
   static Future<void> clearDeliveredNotifications({String? historyId}) async {
+    if (_setup == null) return;
     try {
+      await _setup;
       final pending =
           (await _plugin.pendingNotificationRequests())
               .map((p) => p.id)
