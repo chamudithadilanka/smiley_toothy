@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../custom_widgets/privacy_notice.dart';
 import '../../custom_widgets/routine_page.dart';
 import '../../l10n/localization_service.dart';
 import '../../l10n/translations.dart';
@@ -17,6 +20,47 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _saving = false;
+
+  Future<void> _confirmErase() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialog) => AlertDialog(
+            scrollable: true,
+            title: Text(dialog.tr('erase_local')),
+            content: Text(dialog.tr('erase_confirm')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: Text(dialog.tr('cancel')),
+              ),
+              FilledButton(
+                key: const ValueKey('confirm-erase'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xffb42338),
+                ),
+                onPressed: () => Navigator.pop(dialog, true),
+                child: Text(dialog.tr('delete')),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || confirmed != true || _saving) return;
+    setState(() => _saving = true);
+    try {
+      const privacy = MethodChannel('smiley/privacy');
+      if (await privacy.invokeMethod<bool>('clearLocalData') == true) return;
+    } on PlatformException {
+      // Device policy may prevent clearing storage.
+    } on MissingPluginException {
+      // An older Android host may still be running after a hot reload.
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.tr('erase_failed'))));
+  }
 
   Future<void> _save(Future<void> Function() write) async {
     if (_saving) return;
@@ -252,12 +296,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: Text(context.tr('privacy'), style: title),
                 childrenPadding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
                 children: [
-                  Text(
-                    context.tr('routine_privacy'),
+                  DefaultTextStyle.merge(
                     style: const TextStyle(color: routineMuted, height: 1.55),
+                    child: const PrivacyNotice(),
                   ),
                 ],
               ),
+              if (!kIsWeb &&
+                  defaultTargetPlatform == TargetPlatform.android) ...[
+                line,
+                ListTile(
+                  key: const ValueKey('erase-local-data'),
+                  leading: const RoutineIcon(
+                    Icons.delete_outline_rounded,
+                    Color(0xffb42338),
+                  ),
+                  title: Text(
+                    context.tr('erase_local'),
+                    style: title.copyWith(color: const Color(0xffb42338)),
+                  ),
+                  onTap: _saving ? null : _confirmErase,
+                ),
+              ],
             ],
           ),
         ),

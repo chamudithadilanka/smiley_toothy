@@ -1,14 +1,16 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:smiley_toothy/core/constants/app_constants.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/dental_health_model.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/models/user_model.dart';
 import 'package:smiley_toothy/screens/brush_history_screen/brush_history_screen.dart';
+import 'package:smiley_toothy/screens/help_support/help_support_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
 import 'package:smiley_toothy/screens/settings_screen/settings_screen.dart';
 import 'package:smiley_toothy/screens/tooth_care/care_sound.dart';
@@ -85,6 +87,62 @@ void main() {
     await Hive.box<DentalHealthRecord>('dentalHealthBox').clear();
     await profile('one');
     localization.init();
+  });
+
+  testWidgets(
+    'Android data deletion requires confirmation and handles refusal',
+    (tester) async {
+      const channel = MethodChannel('smiley/privacy');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return false;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(app(const SettingsScreen()));
+      final erase = find.byKey(const ValueKey('erase-local-data'));
+      await tap(tester, erase);
+      expect(find.text(localization.t('erase_confirm')), findsOneWidget);
+      await tap(tester, find.text(localization.t('cancel')));
+      expect(calls, isEmpty);
+      expect(HivService.isRegistered(), isTrue);
+      await tap(tester, erase);
+      await tap(tester, find.byKey(const ValueKey('confirm-erase')));
+      expect(calls, ['clearLocalData']);
+      expect(find.text(localization.t('erase_failed')), findsOneWidget);
+      expect(HivService.isRegistered(), isTrue);
+    },
+  );
+
+  testWidgets('Help copies the support email and opens privacy separately', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    String? copied;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = call.arguments['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(app(const HelpSupportScreen()));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text(AppConstants.supportEmail));
+    expect(copied, AppConstants.supportEmail);
+    expect(find.text(localization.t('email_copied')), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tap(tester, find.text(localization.t('privacy')));
+    expect(find.byType(AlertDialog), findsOneWidget);
+    for (final key in ['routine_privacy', 'privacy_details', 'ad_disclosure']) {
+      expect(find.text(localization.t(key)), findsOneWidget);
+    }
+    await tap(tester, find.byType(TextButton));
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   test('calendar boundaries, duplicates, custom sessions and grace time', () {
@@ -262,6 +320,7 @@ void main() {
       HivService.getSchedulesForDate(AppUtils.dateKey(DateTime.now()));
       for (final screen in [
         const SettingsScreen(),
+        const HelpSupportScreen(),
         const BrushHistoryScreen(),
         const HomeScreenSidebar(currentTab: 0),
       ]) {

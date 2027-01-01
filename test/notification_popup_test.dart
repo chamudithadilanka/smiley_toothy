@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
@@ -25,6 +24,22 @@ void main() {
     localization.init();
   });
   tearDownAll(Hive.close);
+
+  testWidgets('logout clears native alarms even before plugin startup', (
+    tester,
+  ) async {
+    const alarms = MethodChannel('smiley/brush_alarms');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(alarms, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(alarms, null));
+    await Notifications.stopBrushing();
+    expect(calls.single.method, 'replace');
+    expect(calls.single.arguments, isNull);
+  });
 
   test('Android plan retains future exceptions and defaults beyond a week', () {
     final now = DateTime(2026, 12, 24, 8);

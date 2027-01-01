@@ -67,7 +67,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final first = _name.text.trim();
     final last = _lastName.text.trim();
     final age = int.tryParse(_age.text);
-    if (first.isEmpty || last.isEmpty || _age.text.isEmpty || _gender == null) {
+    if (first.isEmpty || _age.text.isEmpty) {
       setState(() => _validationError = 'fill_fields');
       return;
     }
@@ -83,7 +83,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         name: first,
         lastName: last,
         age: age,
-        gender: _gender!,
+        gender: _gender ?? '',
       );
     });
   }
@@ -264,7 +264,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
     final gender = CustomDropdown(
       selectedGender: _gender,
-      hintText: context.tr('gender'),
+      hintText: context.tr('optional_gender'),
       prefixIcon: Icons.wc_outlined,
       onChanged: (value) => setState(() => _gender = value),
     );
@@ -283,7 +283,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const SizedBox(height: 14),
         CustomTextInputRegisterScreen(
           controller: _lastName,
-          hintText: context.tr('last_name'),
+          hintText: context.tr('optional_last_name'),
           isNumber: false,
           prefixIcon: Icons.person_outline_rounded,
         ),

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:smiley_toothy/core/constants/app_constants.dart';
+import 'package:smiley_toothy/custom_widgets/privacy_notice.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
@@ -58,12 +61,14 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                           ),
                         ),
                         SizedBox(width: sw * 0.04),
-                        Text(
-                          localization.t('help_support'),
-                          style: TextStyle(
-                            color: kMainLoadingWhitContainerColor,
-                            fontSize: sw * 0.06,
-                            fontWeight: FontWeight.bold,
+                        Expanded(
+                          child: Text(
+                            localization.t('help_support'),
+                            style: TextStyle(
+                              color: kMainLoadingWhitContainerColor,
+                              fontSize: sw * 0.06,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ],
@@ -100,19 +105,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     child: _InfoCard(
                       icon: Icons.tag_rounded,
                       title: localization.t('version'),
-                      subtitle: 'v1.0.0',
-                      sw: sw,
-                    ),
-                  ),
-
-                  SizedBox(height: sh * 0.01),
-
-                  AnimateOnOpen(
-                    delay: const Duration(milliseconds: 250),
-                    child: _InfoCard(
-                      icon: Icons.calendar_today_rounded,
-                      title: localization.t('release'),
-                      subtitle: localization.t('release_month'),
+                      subtitle: AppConstants.appVersion,
                       sw: sw,
                     ),
                   ),
@@ -134,10 +127,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   // ── FAQ Section ──
                   AnimateOnOpen(
                     delay: const Duration(milliseconds: 350),
-                    child: _SectionTitle(
-                      title: localization.t('faq'),
-                      sw: sw,
-                    ),
+                    child: _SectionTitle(title: localization.t('faq'), sw: sw),
                   ),
 
                   SizedBox(height: sh * 0.015),
@@ -159,51 +149,21 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
 
                   AnimateOnOpen(
                     delay: const Duration(milliseconds: 550),
-                    child: _SupportCard(
-                      icon: Icons.email_rounded,
-                      title: localization.t('email_help'),
-                      subtitle: 'support@smileytoothy.com',
-                      sw: sw,
-                    ),
-                  ),
-
-                  SizedBox(height: sh * 0.01),
-
-                  AnimateOnOpen(
-                    delay: const Duration(milliseconds: 600),
-                    child: _SupportCard(
-                      icon: Icons.language_rounded,
-                      title: localization.t('website'),
-                      subtitle: 'www.smileytoothy.com',
-                      sw: sw,
-                    ),
-                  ),
-
-                  SizedBox(height: sh * 0.01),
-
-                  AnimateOnOpen(
-                    delay: const Duration(milliseconds: 650),
                     child: InkWell(
-                      onTap: () => showDialog<void>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          scrollable: true,
-                          title: Text(ctx.tr('privacy')),
-                          content: Text(
-                            '${ctx.tr('routine_privacy')}\n\n${ctx.tr('ad_disclosure')}',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              child: Text(MaterialLocalizations.of(ctx).closeButtonLabel),
-                            ),
-                          ],
-                        ),
-                      ),
+                      onTap: () async {
+                        await Clipboard.setData(
+                          const ClipboardData(text: AppConstants.supportEmail),
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(context.tr('email_copied'))),
+                        );
+                      },
                       child: _SupportCard(
-                        icon: Icons.privacy_tip_rounded,
-                        title: localization.t('privacy'),
-                        subtitle: localization.t('view_privacy'),
+                        icon: Icons.email_rounded,
+                        actionIcon: Icons.copy_rounded,
+                        title: localization.t('email_help'),
+                        subtitle: AppConstants.supportEmail,
                         sw: sw,
                       ),
                     ),
@@ -212,12 +172,34 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   SizedBox(height: sh * 0.01),
 
                   AnimateOnOpen(
-                    delay: const Duration(milliseconds: 700),
-                    child: _SupportCard(
-                      icon: Icons.description_rounded,
-                      title: localization.t('terms'),
-                      subtitle: localization.t('view_terms'),
-                      sw: sw,
+                    delay: const Duration(milliseconds: 650),
+                    child: InkWell(
+                      onTap:
+                          () => showDialog<void>(
+                            context: context,
+                            builder:
+                                (ctx) => AlertDialog(
+                                  scrollable: true,
+                                  title: Text(ctx.tr('privacy')),
+                                  content: const PrivacyNotice(),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx),
+                                      child: Text(
+                                        MaterialLocalizations.of(
+                                          ctx,
+                                        ).closeButtonLabel,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                          ),
+                      child: _SupportCard(
+                        icon: Icons.privacy_tip_rounded,
+                        title: localization.t('privacy'),
+                        subtitle: localization.t('view_privacy'),
+                        sw: sw,
+                      ),
                     ),
                   ),
 
@@ -282,10 +264,7 @@ class _SectionTitle extends StatelessWidget {
   final String title;
   final double sw;
 
-  const _SectionTitle({
-    required this.title,
-    required this.sw,
-  });
+  const _SectionTitle({required this.title, required this.sw});
 
   @override
   Widget build(BuildContext context) {
@@ -327,11 +306,7 @@ class _InfoCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            icon,
-            color: kMainLoadingIndicatorYellowdark,
-            size: sw * 0.06,
-          ),
+          Icon(icon, color: kMainLoadingIndicatorYellowdark, size: sw * 0.06),
           SizedBox(width: sw * 0.04),
           Expanded(
             child: Column(
@@ -340,7 +315,9 @@ class _InfoCard extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    color: kMainLoadingWhitContainerColor.withValues(alpha: 0.7),
+                    color: kMainLoadingWhitContainerColor.withValues(
+                      alpha: 0.7,
+                    ),
                     fontSize: sw * 0.03,
                     fontWeight: FontWeight.w500,
                   ),
@@ -386,14 +363,16 @@ class _FAQItem extends StatelessWidget {
         duration: const Duration(milliseconds: 300),
         padding: EdgeInsets.all(sw * 0.04),
         decoration: BoxDecoration(
-          color: isExpanded
-              ? Colors.white.withValues(alpha: 0.12)
-              : Colors.white.withValues(alpha: 0.08),
+          color:
+              isExpanded
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isExpanded
-                ? kMainLoadingIndicatorYellowdark.withValues(alpha: 0.5)
-                : Colors.white.withValues(alpha: 0.1),
+            color:
+                isExpanded
+                    ? kMainLoadingIndicatorYellowdark.withValues(alpha: 0.5)
+                    : Colors.white.withValues(alpha: 0.1),
             width: 1,
           ),
         ),
@@ -439,11 +418,13 @@ class _FAQItem extends StatelessWidget {
 
 class _SupportCard extends StatelessWidget {
   final IconData icon;
+  final IconData actionIcon;
   final String title;
   final String subtitle;
   final double sw;
 
   const _SupportCard({
+    this.actionIcon = Icons.arrow_forward_rounded,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -464,11 +445,7 @@ class _SupportCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            icon,
-            color: kMainLoadingIndicatorYellowdark,
-            size: sw * 0.06,
-          ),
+          Icon(icon, color: kMainLoadingIndicatorYellowdark, size: sw * 0.06),
           SizedBox(width: sw * 0.04),
           Expanded(
             child: Column(
@@ -486,7 +463,9 @@ class _SupportCard extends StatelessWidget {
                 Text(
                   subtitle,
                   style: TextStyle(
-                    color: kMainLoadingWhitContainerColor.withValues(alpha: 0.7),
+                    color: kMainLoadingWhitContainerColor.withValues(
+                      alpha: 0.7,
+                    ),
                     fontSize: sw * 0.03,
                   ),
                 ),
@@ -494,7 +473,7 @@ class _SupportCard extends StatelessWidget {
             ),
           ),
           Icon(
-            Icons.arrow_forward_rounded,
+            actionIcon,
             color: kMainLoadingIndicatorYellowdark,
             size: sw * 0.05,
           ),

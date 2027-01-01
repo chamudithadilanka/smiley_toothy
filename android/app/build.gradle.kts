@@ -1,4 +1,5 @@
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -15,8 +16,14 @@ val releaseAdMobApp = providers.gradleProperty("dart-defines").orNull
     ?.firstOrNull { it.startsWith("ADMOB_ANDROID_APP_ID=") }
     ?.substringAfter('=')?.takeIf { it.matches(Regex("ca-app-pub-[0-9]{16}~[0-9]{10}")) }
 
+val uploadProperties = Properties()
+val uploadFile = rootProject.file("key.properties")
+if (uploadFile.isFile) {
+    uploadFile.inputStream().use { uploadProperties.load(it) }
+}
+
 android {
-    namespace = "com.example.smiley_toothy"
+    namespace = "com.chamuditha.smileytoothy"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
@@ -24,7 +31,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
 
-        // ✅ ADD THIS
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -33,7 +39,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.smiley_toothy"
+        applicationId = "com.chamuditha.smileytoothy"
         manifestPlaceholders["adMobAppId"] = sampleAdMobApp
 
         minSdk = flutter.minSdkVersion
@@ -43,15 +49,32 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = uploadProperties.getProperty("storeFile")?.let { rootProject.file(it) }
+            storePassword = uploadProperties.getProperty("storePassword")
+            keyAlias = uploadProperties.getProperty("keyAlias")
+            keyPassword = uploadProperties.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
             manifestPlaceholders["adMobAppId"] = releaseAdMobApp ?: sampleAdMobApp
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
 
-// ✅ ADD THIS ENTIRE BLOCK
+// Allow debug builds without local credentials, but never publish unsigned output.
+val hasUploadKey = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !uploadProperties.getProperty(it).isNullOrBlank() }
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(hasUploadKey) { "Restore android/key.properties and your upload keystore for release builds." }
+    }
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

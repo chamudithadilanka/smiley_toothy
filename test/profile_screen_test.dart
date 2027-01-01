@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smiley_toothy/color_theme/profile_look.dart';
 import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
@@ -286,13 +285,23 @@ void main() {
   testWidgets(
     'logout only removes user after confirmation and clears navigation',
     (tester) async {
+      const alarms = MethodChannel('smiley/brush_alarms');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final cancellations = <MethodCall>[];
+      messenger.setMockMethodCallHandler(alarms, (call) async {
+        if (call.method == 'replace') cancellations.add(call);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(alarms, null));
       await openProfile(tester);
       await tap(tester, find.text('Logout'));
       await tap(tester, find.text('Cancel'));
       expect(HivService.isRegistered(), isTrue);
+      expect(cancellations, isEmpty);
       await tap(tester, find.text('Logout'));
       await tap(tester, find.widgetWithText(FilledButton, 'Logout'));
       expect(HivService.isRegistered(), isFalse);
+      expect(cancellations.single.arguments, isNull);
       expect(find.byType(RegisterScreen), findsOneWidget);
       expect(
         Navigator.canPop(tester.element(find.byType(RegisterScreen))),
@@ -579,7 +588,7 @@ void main() {
     await openProfile(tester);
     expect(find.text('No profile saved'), findsOneWidget);
     expect(find.text(localization.t('active')), findsNothing);
-    await tap(tester, find.text('Create Account'));
+    await tap(tester, find.text(localization.t('create_account')));
     expect(find.byType(RegisterScreen), findsOneWidget);
   });
 }

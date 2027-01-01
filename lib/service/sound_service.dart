@@ -1,40 +1,23 @@
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 class SoundService {
   static final SoundService _instance = SoundService._internal();
-  late AudioPlayer _audioPlayer;
-  bool _isInitialized = false;
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
   factory SoundService() {
     return _instance;
   }
 
-  SoundService._internal() {
-    _audioPlayer = AudioPlayer();
-    _initialize();
-  }
-
-  Future<void> _initialize() async {
-    try {
-      _isInitialized = true;
-      print('SoundService initialized');
-    } catch (e) {
-      print('Error initializing AudioPlayer: $e');
-    }
-  }
+  SoundService._internal();
 
   /// Play a sound file
   Future<void> playSound(String soundPath) async {
     try {
-      if (!_isInitialized) {
-        await _initialize();
-      }
-      print('Playing sound: $soundPath');
       await _audioPlayer.setAsset(soundPath);
       await _audioPlayer.play();
-      print('Sound playing successfully');
     } catch (e) {
-      print('Error playing sound: $e');
+      if (kDebugMode) debugPrint('Error playing sound: $e');
     }
   }
 
@@ -43,7 +26,7 @@ class SoundService {
     try {
       await _audioPlayer.stop();
     } catch (e) {
-      print('Error stopping sound: $e');
+      if (kDebugMode) debugPrint('Error stopping sound: $e');
     }
   }
 
@@ -52,7 +35,7 @@ class SoundService {
     try {
       await _audioPlayer.setVolume(volume.clamp(0.0, 1.0));
     } catch (e) {
-      print('Error setting volume: $e');
+      if (kDebugMode) debugPrint('Error setting volume: $e');
     }
   }
 
@@ -61,7 +44,7 @@ class SoundService {
     try {
       await _audioPlayer.dispose();
     } catch (e) {
-      print('Error disposing AudioPlayer: $e');
+      if (kDebugMode) debugPrint('Error disposing AudioPlayer: $e');
     }
   }
 }

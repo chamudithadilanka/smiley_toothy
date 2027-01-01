@@ -26,5 +26,5 @@ class UserModel extends HiveObject {
     required this.gender,
   });
 
-  String get fullName => '$name $lastName';
+  String get fullName => '$name $lastName'.trim();
 }

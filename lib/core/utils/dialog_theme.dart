@@ -17,7 +17,9 @@ class DialogTheme {
       context: context,
       builder: (context) => Theme(
         data: Theme.of(context).copyWith(
-          dialogBackgroundColor: kMainBackgroundBlueDark,
+          dialogTheme: Theme.of(context).dialogTheme.copyWith(
+            backgroundColor: kMainBackgroundBlueDark,
+          ),
         ),
         child: AlertDialog(
           backgroundColor: kMainBackgroundBlueDark,
