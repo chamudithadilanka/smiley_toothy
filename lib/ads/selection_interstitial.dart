@@ -73,14 +73,17 @@ final _units = {
 
 /// Shared across the shop and every cabinet. The user already opened a menu
 /// and chose an item before the first opportunity. Skip at least one further
-/// completion and wait two minutes between displays.
+/// completion and enforce the same one-minute interval for every age group.
 class SelectionFrequency {
   DateTime? _last;
   bool _skipped = false;
 
-  bool eligible(DateTime now) =>
-      _last == null ||
-      (_skipped && now.difference(_last!) >= const Duration(minutes: 2));
+  static const interval = Duration(seconds: 60);
+
+  bool eligible(DateTime now) {
+    final last = _last;
+    return last == null || (_skipped && now.difference(last) >= interval);
+  }
 
   void completedWithoutAd() => _skipped = true;
   void displayed(DateTime now) {

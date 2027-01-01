@@ -42,44 +42,46 @@ void main() {
     );
   });
 
-  testWidgets(
-    'a second ad is ready on the next eligible tap, not shown by the timer',
-    (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
-      final context = tester.element(find.byType(Scaffold));
-      final ads = <_Ad>[];
-      final session = SelectionSession(
-        frequency: SelectionFrequency(),
-        allowed: () => true,
-        now: tester.binding.clock.now,
-        load: (callback) async {
-          ads.add(_Ad());
-          callback.onAdLoaded(ads.last);
-        },
-      );
-      try {
-        await session.preload();
-        final first = session.onTap(context);
-        first();
-        first();
-        expect(ads.single.shows, 1);
-        ads.first.close();
-        expect(ads.first.disposals, 1);
-        expect(ads, hasLength(2));
-        session.onTap(context)();
-        expect(ads.last.disposals, 0);
-        await tester.pump(const Duration(minutes: 2));
-        expect(ads.last.shows, 0);
-        session.onTap(context)();
-        expect(ads[1].shows, 1);
-        ads[1].close();
-        expect(ads, hasLength(3));
-        expect(ads.last.shows, 0);
-      } finally {
-        session.dispose();
-      }
-    },
-  );
+  testWidgets('a full-screen interstitial waits for a tap after 60 seconds', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    final context = tester.element(find.byType(Scaffold));
+    final ads = <_Ad>[];
+    final session = SelectionSession(
+      frequency: SelectionFrequency(),
+      allowed: () => true,
+      now: tester.binding.clock.now,
+      load: (callback) async {
+        ads.add(_Ad());
+        callback.onAdLoaded(ads.last);
+      },
+    );
+    try {
+      await session.preload();
+      final first = session.onTap(context);
+      first();
+      first();
+      expect(ads.single.shows, 1);
+      ads.first.close();
+      expect(ads.first.disposals, 1);
+      expect(ads, hasLength(2));
+      session.onTap(context)();
+      expect(ads.last.disposals, 0);
+      await tester.pump(const Duration(seconds: 59));
+      session.onTap(context)();
+      expect(ads.last.shows, 0);
+      await tester.pump(const Duration(seconds: 1));
+      expect(ads.last.shows, 0);
+      session.onTap(context)();
+      expect(ads[1].shows, 1);
+      ads[1].close();
+      expect(ads, hasLength(3));
+      expect(ads.last.shows, 0);
+    } finally {
+      session.dispose();
+    }
+  });
 
   testWidgets('No Fill buffers a Google demo only for the next eligible tap', (
     tester,

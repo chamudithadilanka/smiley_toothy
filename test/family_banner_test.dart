@@ -294,18 +294,21 @@ void main() {
     },
   );
 
-  test('selections need both a skipped completion and a two-minute break', () {
+  test('all age groups share the same 60-second interstitial interval', () {
     final gate = SelectionFrequency();
     final start = DateTime(2026, 12, 30);
+    final next = start.add(const Duration(seconds: 60));
     expect(gate.eligible(start), isTrue);
     gate.displayed(start);
-    expect(gate.eligible(start.add(const Duration(minutes: 3))), isFalse);
+    expect(gate.eligible(next), isFalse);
     gate.completedWithoutAd();
-    expect(gate.eligible(start.add(const Duration(seconds: 119))), isFalse);
-    final next = start.add(const Duration(minutes: 2));
+    expect(
+      gate.eligible(next.subtract(const Duration(milliseconds: 1))),
+      isFalse,
+    );
     expect(gate.eligible(next), isTrue);
     gate.displayed(next);
-    expect(gate.eligible(next), isFalse);
+    expect(gate.eligible(next.add(const Duration(minutes: 2))), isFalse);
   });
 
   test('non-release builds force the Google test banner', () {
