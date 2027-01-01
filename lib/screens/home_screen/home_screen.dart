@@ -19,6 +19,7 @@ import 'package:smiley_toothy/screens/notification_screen/notification_screen.da
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box_left.dart';
 import 'widgets/home_tour.dart';
+import 'widgets/tooth_water_bubble.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.openCalendar, this.tour, this.selectTab});
@@ -251,39 +252,12 @@ class _HomeScreenState extends State<HomeScreen> {
           alignment: Alignment.topCenter,
           clipBehavior: Clip.none,
           children: [
-            Container(
+            ToothWaterBubble(
               key: const ValueKey('home-ring'),
-              width: outerCircle,
-              height: outerCircle,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: look.border, width: 4),
-              ),
-              child: Center(
-                child: Container(
-                  key: widget.tour?[HomeTip.toothy],
-                  width: innerCircle,
-                  height: innerCircle,
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      colors: [
-                        Colors.white.withValues(alpha: .58),
-                        look.border.withValues(alpha: .52),
-                      ],
-                    ),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: kMainLoadingWhitContainerColor.withValues(
-                          alpha: 0.25,
-                        ),
-                        blurRadius: 30,
-                        spreadRadius: 8,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              diameter: outerCircle,
+              innerDiameter: innerCircle,
+              tint: rewards.theme.bubbleTint(look),
+              targetKey: widget.tour?[HomeTip.toothy],
             ),
             Padding(
               padding: EdgeInsets.only(top: (outerCircle - innerCircle) / 2),

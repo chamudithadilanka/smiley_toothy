@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
+import 'package:smiley_toothy/notifications/notifications.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
@@ -89,24 +89,11 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
   }
 
   void _update() {
-    final dateKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    final schedules = HivService.getSchedulesForDate(dateKey);
     final now = DateTime.now();
+    final schedules = HivService.getSchedulesForDate(AppUtils.dateKey(now));
 
     final pending =
         schedules.where((s) => s.isEnabled && !s.isCompleted).toList();
-
-    if (pending.isEmpty) {
-      _allDone = true;
-      _label = localization.t('tomorrow_morning');
-      final tomorrowMorning = DateTime(now.year, now.month, now.day + 1, 7, 0);
-      setState(() {
-        _remaining = tomorrowMorning.difference(now);
-      });
-      return;
-    }
-
-    _allDone = false;
 
     ScheduleModel? next;
     DateTime? nextTime;
@@ -124,6 +111,7 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
 
     if (next != null && nextTime != null) {
       setState(() {
+        _allDone = false;
         _label = switch (next!.title) {
           'Morning' => localization.t('morning_brush'),
           'Night' => localization.t('night_brush'),
@@ -132,9 +120,15 @@ class _HomeScreenContainerBoxLeftState extends State<HomeScreenContainerBoxLeft>
         _remaining = nextTime!.difference(now);
       });
     } else {
-      final tomorrowMorning = DateTime(now.year, now.month, now.day + 1, 7, 0);
+      final tomorrow = DateTime(now.year, now.month, now.day + 1);
+      final morning = HivService.peekSchedulesForDate(AppUtils.dateKey(tomorrow))
+          .where((s) => s.title == 'Morning' && s.isEnabled && !s.isCompleted)
+          .firstOrNull;
+      final scheduled = morning == null ? null : BrushReminder.from(morning)?.at;
+      final tomorrowMorning = scheduled ??
+          DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 7);
       setState(() {
-        _label = localization.t('tomorrow');
+        _label = localization.t(pending.isEmpty ? 'tomorrow_morning' : 'tomorrow');
         _remaining = tomorrowMorning.difference(now);
         _allDone = true;
       });

@@ -14,6 +14,7 @@ import '../../service/tooth_rewards.dart';
 import '../home_screen/widgets/animated_tooth.dart';
 import '../home_screen/widgets/tooth_shop_icon.dart';
 import '../calender_screen/calender_screen.dart';
+import '../calender_screen/widgets/next_morning_button.dart';
 import '../shop/tooth_shop_screen.dart';
 import 'bedtime_scene.dart';
 import 'bedroom_curtains.dart';
@@ -1252,13 +1253,19 @@ class _PetRoomState extends State<PetRoom> with TickerProviderStateMixin {
       ),
       Activity.wash when wash != null && wash.idle => Row(
         children: [
-          if (canSleep)
+          if (canSleep) ...[
+            NextMorningButton(
+              night: care.friendSlot!,
+              accent: accent,
+              compact: true,
+            ),
             IconButton.filledTonal(
               key: const ValueKey('care_bed'),
               tooltip: context.tr('care_sleep'),
               onPressed: () => _switch(Activity.sleep),
               icon: const Icon(Icons.bedtime_rounded),
             ),
+          ],
           Expanded(
             child: action(
               'done',

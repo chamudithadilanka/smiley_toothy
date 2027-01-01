@@ -512,7 +512,7 @@ class _Bed extends CustomPainter {
         RRect.fromLTRBR(28, 87, 332, 332, const Radius.circular(50)),
         shade(const Rect.fromLTRB(28, 87, 332, 138), [
           const Color(0x00202066),
-          const Color(0xff202066).withValues(alpha: .13 * sleep),
+          const Color(0xff202066).withValues(alpha: .05 * sleep),
         ]),
       );
     }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,8 @@ import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/custom_widgets/animate_on_open.dart';
 import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
+import 'package:smiley_toothy/screens/calender_screen/widgets/next_morning_button.dart';
+import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.dart';
 import 'package:smiley_toothy/screens/calender_screen/widgets/add_custom_schedule_sheet.dart';
 
@@ -22,7 +25,9 @@ class CalenderScreen extends StatefulWidget {
 
 class _CalenderScreenState extends State<CalenderScreen> {
   late final _profileChanges = HivService.profileChanges;
-  final DateTime _today = DateTime.now();
+  DateTime _today = DateTime.now();
+  Timer? _midnight;
+  late final AppLifecycleListener _lifecycle;
   DateTime _selectedDay = DateTime.now();
   late final ScrollController _scrollController;
   // The compact layout moves these subtrees into a shared scroll view.
@@ -31,7 +36,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
   final _cardsKey = GlobalKey();
 
   late final DateTime _appStartDate;
-  late final List<DateTime> _allDays;
+  late List<DateTime> _allDays;
   late DateTime _visibleMonth;
   String get _visibleMonthLabel => localization.date(_visibleMonth, 'MMMM y');
 
@@ -42,11 +47,35 @@ class _CalenderScreenState extends State<CalenderScreen> {
     _appStartDate = HivService.getOrSetAppStartDate();
     _allDays = _buildAllDays();
     _visibleMonth = _today;
+    _lifecycle = AppLifecycleListener(onResume: _refreshDay);
+    _refreshDay();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollToTodayCenter();
       _setupScrollListener();
     });
+  }
+
+  void _refreshDay() {
+    final now = DateTime.now();
+    _midnight?.cancel();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now), _refreshDay);
+    if (_isToday(now)) return;
+    final followToday = _isToday(_selectedDay);
+    setState(() {
+      _today = now;
+      _allDays = _buildAllDays();
+      if (followToday) {
+        _selectedDay = now;
+        _visibleMonth = now;
+      }
+    });
+    if (followToday) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToTodayCenter();
+      });
+    }
   }
 
   List<DateTime> _buildAllDays() {
@@ -105,6 +134,8 @@ class _CalenderScreenState extends State<CalenderScreen> {
 
   @override
   void dispose() {
+    _midnight?.cancel();
+    _lifecycle.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -449,7 +480,7 @@ class _CalenderScreenState extends State<CalenderScreen> {
               final cards = Padding(
                 key: _cardsKey,
                 padding: EdgeInsets.only(bottom: mq.padding.bottom + 16),
-                child: _buildScheduleContent(schedules, sw, sh, look),
+                child: _buildScheduleContent(schedules, sw, sh, look, accent),
               );
               final schedule = Container(
                 width: double.infinity,
@@ -507,10 +538,11 @@ class _CalenderScreenState extends State<CalenderScreen> {
   }
 
   Widget _buildScheduleContent(
-    List schedules,
+    List<ScheduleModel> schedules,
     double sw,
     double sh,
     ProfileLook look,
+    Color accent,
   ) {
     // ── FUTURE ──
     if (_isFuture(_selectedDay)) {
@@ -662,10 +694,17 @@ class _CalenderScreenState extends State<CalenderScreen> {
       );
     }
 
+    final night = schedules.where((s) => s.title == 'Night').firstOrNull;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (night != null)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: sw * 0.058),
+            child: NextMorningButton(night: night, accent: accent),
+          ),
         ListView.builder(
+          key: ValueKey(_dateKey(_selectedDay)),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           padding: EdgeInsets.symmetric(horizontal: sw * 0.020),

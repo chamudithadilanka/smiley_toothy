@@ -2,6 +2,7 @@ import 'dart:async';
 import 'brushing_routine.dart';
 import 'widgets/brushing_scene.dart';
 import 'widgets/brush_duration_picker.dart';
+import 'widgets/next_morning_button.dart';
 import 'widgets/mouth_demo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -295,6 +296,11 @@ class _ScheduleDetailsScreenState extends State<ScheduleDetailsScreen> {
                             ),
                           );
                         },
+                      ),
+                    if (_done && _night && _day == 0 && schedule.isInBox)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: NextMorningButton(night: schedule, accent: accent),
                       ),
                     Wrap(
                       alignment: WrapAlignment.center,

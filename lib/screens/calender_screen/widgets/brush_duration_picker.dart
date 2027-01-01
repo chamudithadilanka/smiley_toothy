@@ -13,6 +13,7 @@ class BrushDurationPicker extends StatelessWidget {
     required this.onChanged,
     required this.color,
     required this.child,
+    this.iconOnly = false,
   });
 
   final ScheduleModel schedule;
@@ -20,6 +21,7 @@ class BrushDurationPicker extends StatelessWidget {
   final VoidCallback onChanged;
   final Color color;
   final Widget child;
+  final bool iconOnly;
 
   Future<void> _pick(BuildContext context) async {
     final palette = RoutinePalette();
@@ -132,19 +134,33 @@ class BrushDurationPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!enabled) return child;
+    const editKey = ValueKey('edit-brush-duration');
+    final label = context.tr('duration_minutes');
+    final icon = Icon(Icons.tune_rounded, size: 19, color: color);
+    if (iconOnly) {
+      // Let the surrounding card handle taps on the time and empty space.
+      return Row(
+        children: [
+          Flexible(child: child),
+          IconButton(
+            key: editKey,
+            tooltip: label,
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _pick(context),
+            icon: icon,
+          ),
+        ],
+      );
+    }
     return Tooltip(
-      message: context.tr('duration_minutes'),
+      message: label,
       child: InkWell(
-        key: const ValueKey('edit-brush-duration'),
+        key: editKey,
         borderRadius: BorderRadius.circular(14),
         onTap: () => _pick(context),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(child: child),
-            const SizedBox(width: 6),
-            Icon(Icons.tune_rounded, size: 19, color: color),
-          ],
+          children: [Flexible(child: child), const SizedBox(width: 6), icon],
         ),
       ),
     );
