@@ -18,8 +18,8 @@ extension SheetArt on BedSheet {
     BedSheet.rocket => const [
       Color(0xff5843aa),
       Color(0xff9974fd),
-      Color(0xff543aca),
-      Color(0xff271664),
+      Color(0xff6047d2),
+      Color(0xff382780),
     ],
     BedSheet.bunny => const [
       Color(0xffe76894),

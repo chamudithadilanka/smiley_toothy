@@ -1,0 +1,19 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/toothy_blue" />
+    <!-- The tooth itself is centered in the square frame, independent of the hearts. -->
+    <foreground>
+        <inset android:drawable="@drawable/toothy_happy"
+            android:insetLeft="19.5%" android:insetRight="19.5%"
+            android:insetTop="19.5%" android:insetBottom="19.5%" />
+    </foreground>
+    <monochrome>
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+                android:pathData="M54,30 C42,30 38,23 32,34 C24,47 34,54 35,64 C36,73 39,81 44,81 C50,81 49,65 54,65 C59,65 58,81 64,81 C69,81 72,73 73,64 C74,54 84,47 76,34 C70,23 66,30 54,30 Z
+                    M38,49 C38,39 50,39 50,49 Q49,51 47,49 Q44,43 41,49 Q39,51 38,49 Z M58,49 C58,39 70,39 70,49 Q69,51 67,49 Q64,43 61,49 Q59,51 58,49 Z
+                    M45,54 Q54,57 63,54 C61,66 47,66 45,54 Z
+                    M60,35 C60,31 64,31 66,34 C69,30 73,32 72,36 L66,41 Q60,37 60,35 Z" />
+        </vector>
+    </monochrome>
+</adaptive-icon>

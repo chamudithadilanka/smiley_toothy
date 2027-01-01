@@ -5,7 +5,7 @@ import '../home_screen/widgets/animated_tooth.dart';
 
 extension CompanionMood on ToothCare {
   ToothStatus get mood =>
-      plaque >= .62
+      plaque >= ToothCare.sadThreshold
           ? ToothStatus.sad
           : plaque > 0
           ? ToothStatus.normal

@@ -6,6 +6,7 @@ import 'package:smiley_toothy/ads/family_banner.dart';
 import 'package:hive/hive.dart';
 import 'package:smiley_toothy/core/utils/app_utils.dart';
 import 'package:smiley_toothy/custom_widgets/tooth_outfit.dart';
+import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/models/schedule_model.dart';
 import 'package:smiley_toothy/screens/calender_screen/schedule_details_screen.dart';
 import 'package:smiley_toothy/screens/calender_screen/widgets/schedule_card.dart';
@@ -233,6 +234,22 @@ void main() {
     await t.pump();
   }
 
+  testWidgets('night details and the clean wash room offer the same alarm', (
+    t,
+  ) async {
+    final night = today().last;
+    night.isCompleted = true;
+    await night.save();
+    await show(t, ScheduleDetailsScreen(schedule: night));
+    expect(find.text(localization.t('plan_morning')), findsOneWidget);
+    await ToothCare.wash(night);
+    await show(t, ToothWashScreen(slot: night));
+    await tap(t, find.byIcon(Icons.alarm_add_rounded));
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    expect(find.text(localization.t('plan_morning')), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('home and direct game access stay locked before completion', (
     t,
   ) async {
@@ -441,6 +458,39 @@ void main() {
     await tap(t, find.byIcon(Icons.close_rounded));
     expect(find.text('Brushing Completed!'), findsOneWidget);
     expect(ToothCare.today().pending, slot);
+  });
+
+  testWidgets('only the tune button edits minutes on a calendar card', (
+    t,
+  ) async {
+    final slot = today().first..time = '07:00 AM';
+    await show(t, Scaffold(body: BrushingTimerCard(schedule: slot)));
+    final timer = find.text('02 : 00');
+    final edit = find.byIcon(Icons.tune_rounded);
+    final details = find.byType(ScheduleDetailsScreen);
+    final choice = find.byKey(const ValueKey('brush-minutes-3'));
+    for (final blankSpace in [false, true]) {
+      final timeRect = t.getRect(timer);
+      final cardRect = t.getRect(find.byType(BrushingTimerCard));
+      await t.tapAt(
+        blankSpace
+            ? Offset(cardRect.right - 40, timeRect.center.dy)
+            : timeRect.center,
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      expect(choice, findsNothing);
+      expect(t.widget<ScheduleDetailsScreen>(details).schedule, same(slot));
+      Navigator.pop(t.element(details));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump();
+    }
+    await tap(t, edit);
+    expect(details, findsNothing);
+    await tap(t, choice);
+    expect(slot.durationMinutes, 3);
+    expect(find.text('03 : 00'), findsOneWidget);
   });
 
   testWidgets('calendar timer launches the game for a night session', (

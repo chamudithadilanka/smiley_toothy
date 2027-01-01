@@ -756,6 +756,7 @@ class _BrushingTimerCardState extends State<BrushingTimerCard> {
         
                     // Row 2: Timer display
                     BrushDurationPicker(
+                      iconOnly: true,
                       schedule: widget.schedule,
                       enabled:
                           !_isRunning && !_isCompleted && !widget.forcePastDay,

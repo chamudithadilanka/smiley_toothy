@@ -6,6 +6,7 @@ import '../../l10n/translations.dart';
 import '../../service/hive_service.dart';
 import '../catch_up_screen/onboarding_guide_screen.dart';
 import '../tooth_care/care_sound.dart';
+import 'floating_toothy_setting.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -223,6 +224,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+        FloatingToothySetting(accent: accent),
         const SizedBox(height: 16),
         RoutinePanel(
           child: Column(

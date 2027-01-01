@@ -1,5 +1,7 @@
+import 'widgets/home_tour.dart';
 import 'package:flutter/material.dart';
 import '../../service/hive_service.dart';
+import 'widgets/tooth_water_bubble.dart';
 import 'package:smiley_toothy/service/tooth_rewards.dart';
 import 'package:smiley_toothy/color_theme/color_theme.dart';
 import 'package:smiley_toothy/color_theme/profile_look.dart';
@@ -18,7 +20,6 @@ import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_sidebar.da
 import 'package:smiley_toothy/screens/notification_screen/notification_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/home_screen_container_box_left.dart';
-import 'widgets/home_tour.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.openCalendar, this.tour, this.selectTab});
@@ -214,7 +215,35 @@ class _HomeScreenState extends State<HomeScreen> {
                   isLabelVisible: count > 0,
                   backgroundColor: const Color(0xffff4568),
                   label: Text(count > 99 ? '99+' : '$count'),
-                  child: Icon(Icons.notifications, size: iconSize),
+                  child: ShaderMask(
+                    blendMode: BlendMode.modulate,
+                    shaderCallback: const RadialGradient(
+                      center: Alignment(-.22, -.32),
+                      radius: .63,
+                      colors: [
+                        Colors.white,
+                        Color(0xfff8fbff),
+                        Color(0xffd2e3fa),
+                        Colors.white,
+                      ],
+                      stops: [0, .42, .80, 1],
+                    ).createShader,
+                    child: Icon(
+                      Icons.notifications,
+                      size: iconSize,
+                      shadows: [
+                        Shadow(
+                          color: const Color(0x55082052),
+                          offset: Offset(0, iconSize * .09),
+                          blurRadius: iconSize * .11,
+                        ),
+                        Shadow(
+                          color: const Color(0xffb4cbed),
+                          offset: Offset(0, iconSize * .045),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               );
             },
@@ -251,39 +280,12 @@ class _HomeScreenState extends State<HomeScreen> {
           alignment: Alignment.topCenter,
           clipBehavior: Clip.none,
           children: [
-            Container(
+            ToothWaterBubble(
               key: const ValueKey('home-ring'),
-              width: outerCircle,
-              height: outerCircle,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: look.border, width: 4),
-              ),
-              child: Center(
-                child: Container(
-                  key: widget.tour?[HomeTip.toothy],
-                  width: innerCircle,
-                  height: innerCircle,
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      colors: [
-                        Colors.white.withValues(alpha: .58),
-                        look.border.withValues(alpha: .52),
-                      ],
-                    ),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: kMainLoadingWhitContainerColor.withValues(
-                          alpha: 0.25,
-                        ),
-                        blurRadius: 30,
-                        spreadRadius: 8,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              diameter: outerCircle,
+              innerDiameter: innerCircle,
+              tint: rewards.theme.bubbleTint(look),
+              targetKey: widget.tour?[HomeTip.toothy],
             ),
             Padding(
               padding: EdgeInsets.only(top: (outerCircle - innerCircle) / 2),

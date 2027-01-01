@@ -485,11 +485,13 @@ class Notifications {
         (key, reminder) => MapEntry(key, content(reminder)),
       ),
       'channel': _channel,
+      'dismiss': localization.t('dismiss'),
       'captions': {
         for (final lead in BrushReminder.leads)
           '$lead': {
             'full': BrushReminder.caption(lead).replaceAll(' 🦷', ''),
             'compact': localization.t('brush_short_$lead'),
+            'bubble': localization.t('bubble_$lead'),
           },
       },
       for (final key in [ReminderAction.reschedule, ReminderAction.view])

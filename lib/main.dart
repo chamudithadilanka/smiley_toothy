@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/service/launcher_icon.dart';
 import 'package:smiley_toothy/l10n/localization_service.dart';
 import 'package:smiley_toothy/notifications/notifications.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:smiley_toothy/screens/splash_screen/dart/splash_screen.dart';
 import 'package:smiley_toothy/screens/loading_screen/bloc_loading_screen/loading_bloc.dart';
 
@@ -32,14 +33,18 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  final _launcher = LauncherIconSync();
+
   @override
   void initState() {
     super.initState();
     localization.addListener(_onLanguageChanged);
+    _launcher.start();
   }
 
   @override
   void dispose() {
+    _launcher.dispose();
     localization.removeListener(_onLanguageChanged);
     super.dispose();
   }

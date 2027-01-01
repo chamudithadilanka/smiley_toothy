@@ -13,6 +13,7 @@ import 'package:smiley_toothy/screens/calender_screen/calender_screen.dart';
 import 'package:smiley_toothy/screens/health_dashboard/health_dashboard_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/home_screen.dart';
 import 'package:smiley_toothy/screens/home_screen/widgets/tooth_shop_icon.dart';
+import 'package:smiley_toothy/screens/home_screen/widgets/tooth_water_bubble.dart';
 import 'package:smiley_toothy/screens/shop/tooth_shop_screen.dart';
 import 'package:smiley_toothy/screens/notification_screen/notification_screen.dart';
 import 'package:smiley_toothy/screens/nav_bar_with_main_screen/main_screen.dart';
@@ -20,6 +21,8 @@ import 'package:smiley_toothy/screens/nav_bar_with_main_screen/widgets/custom_bo
 import 'package:smiley_toothy/screens/profile_screen/profile_screen.dart';
 import 'package:smiley_toothy/screens/register_screen/register_screen.dart';
 import 'package:smiley_toothy/service/hive_service.dart';
+import 'package:smiley_toothy/service/player_store.dart';
+import 'package:smiley_toothy/service/tooth_rewards.dart';
 
 Future<void> openProfile(
   WidgetTester tester, {
@@ -81,6 +84,34 @@ void main() {
     await HivService.saveUser(
       UserModel(name: 'Amal', lastName: 'Fernando', age: 26, gender: 'Male'),
     );
+  });
+
+  testWidgets('the home bubble follows equipped themes without moving', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(365, 770);
+    addTearDown(tester.view.reset);
+    await settings.put(playerKey('totalRewards'), 150);
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 1));
+    final ring = find.byType(ToothWaterBubble);
+    final initial = tester.getRect(ring);
+    Color tint() => tester.widget<ToothWaterBubble>(ring).tint;
+    final original = tint();
+    expect(original, ProfileLook.ocean.border);
+    final colors = {original};
+    for (final theme in SmileTheme.values.skip(1)) {
+      expect(await ToothRewards.equip(theme, purchase: true), isTrue);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(colors.add(tint()), isTrue);
+      expect(tester.getRect(ring), initial);
+    }
+    await ToothRewards.equip(SmileTheme.original);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tint(), original);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('replaying the guide returns to the same profile', (tester) async {

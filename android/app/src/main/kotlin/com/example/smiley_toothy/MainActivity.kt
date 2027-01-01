@@ -14,6 +14,18 @@ class MainActivity : FlutterActivity() {
     private var pendingTap: Map<String, String>? = null
     private var channel: MethodChannel? = null
 
+    override fun onStart() {
+        super.onStart()
+        ToothyBubble.appVisible = true
+        ToothyBubble.hide()
+    }
+
+    override fun onStop() {
+        ToothyBubble.appVisible = false
+        ToothyBubble.hide()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         if (savedInstanceState == null &&
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
@@ -45,6 +57,24 @@ class MainActivity : FlutterActivity() {
             .also { channel = it }
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "launcherIcon" -> result.success(ToothyLauncher.update(
+                        this, call.argument<String>("mood") ?: "normal",
+                        call.argument<Number>("normalAt")?.toLong() ?: 0L,
+                        call.argument<Number>("sadAt")?.toLong() ?: 0L
+                    ))
+                    "bubbleStatus" -> result.success(ToothyBubble.status(this))
+                    "setBubble" -> result.success(ToothyBubble.setEnabled(this, call.arguments == true))
+                    "bubblePermission" -> {
+                        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName"))
+                        startActivity(intent)
+                        result.success(null)
+                    }
+                    "previewBubble" -> {
+                        ToothyBubble.preview(this, call.argument<String>("text")!!,
+                            call.argument<Boolean>("night") == true, call.argument<String>("dismiss")!!)
+                        result.success(null)
+                    }
                     "takeTap" -> {
                         result.success(pendingTap)
                         pendingTap = null

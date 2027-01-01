@@ -30,6 +30,7 @@ class BrushAlarms : BroadcastReceiver() {
             context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 
         fun replace(context: Context, json: String?) {
+            ToothyBubble.hide()
             val old = preferences(context).getString(PLAN, null)?.let { JSONObject(it) }
             val plan = json?.let { JSONObject(it) }
             preferences(context).edit().putString(PLAN, json).apply()
@@ -131,29 +132,34 @@ class BrushAlarms : BroadcastReceiver() {
             val prefs = preferences(context)
             val deliveryKey = if (lead == 0) session else "$session:$lead"
             if (prefs.getLong(deliveryKey, 0) == trigger) return
+            // Only a real, outstanding routine becoming due changes Toothy.
+            // Advance alerts, custom reminders and stale alarms keep the icon.
+            if (lead == 0 && session in sessions) {
+                ToothyLauncher.update(context, "sad")
+            }
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return
             val id = cardId(item, date, session)
 
-            fun tap(action: String?, index: Int): PendingIntent {
-                val intent = Intent(context, MainActivity::class.java)
+            fun open(action: String?) = Intent(context, MainActivity::class.java)
                     .setAction(OPEN)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     .putExtra("notificationId", id)
                     .putExtra("payload", "brush:$date:$session")
                     .putExtra("actionId", action)
+            fun tap(action: String?, index: Int): PendingIntent {
                 val code = if (session in sessions) id * 16 else id
-                return PendingIntent.getActivity(context, code + index, intent,
+                return PendingIntent.getActivity(context, code + index, open(action),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             }
 
             val body = item.optString(if (lead == 0) "body" else "before$lead")
             if (body.isEmpty()) return
+            val night = session == "Night" ||
+                (session !in sessions && (due.hour >= 18 || due.hour < 6))
+            val caption = plan.optJSONObject("captions")?.optJSONObject(lead.toString())
             val message = NotificationCompat.Builder(context, plan.getString("channel"))
                 .also { builder ->
-                    val night = session == "Night" ||
-                        (session !in sessions && (due.hour >= 18 || due.hour < 6))
-                    val caption = plan.optJSONObject("captions")?.optJSONObject(lead.toString())
                     ReminderCard.apply(builder, context, item, body, night, caption)
                 }
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -171,11 +177,28 @@ class BrushAlarms : BroadcastReceiver() {
                 prefs.edit().putLong(deliveryKey, trigger).apply()
             } catch (_: SecurityException) {
                 Log.i(STORE, "Notification access disabled")
+                return
+            }
+            try {
+                val text = caption?.optString("bubble").orEmpty().ifBlank { body }
+                ToothyBubble.remind(context, plan.getString("channel"), text, night,
+                    plan.optString("dismiss", "Dismiss"), open(null))
+            } catch (error: RuntimeException) {
+                // Access can be revoked between the permission check and addView.
+                Log.w(STORE, "Floating reminder unavailable", error)
             }
         }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ToothyLauncher.REFRESH) {
+            ToothyLauncher.refresh(context)
+            return
+        }
+        if (intent.action?.startsWith("android.") == true ||
+            intent.action == "com.htc.intent.action.QUICKBOOT_POWERON") {
+            ToothyLauncher.refresh(context)
+        }
         val plan = preferences(context).getString(PLAN, null)?.let { JSONObject(it) } ?: return
         val session = intent.action
         if (session != null && (session in sessions || session in plan.customSessions())) {
